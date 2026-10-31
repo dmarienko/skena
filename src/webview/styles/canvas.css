@@ -445,3 +445,8 @@ body.vscode-dark, body.vscode-high-contrast {
   border: calc(1px / var(--skena-zoom)) solid var(--skena-mark); background: var(--skena-mark-pin-fill);
   box-shadow: 0 0 calc(6px / var(--skena-zoom)) var(--skena-mark-glow);
 }
+
+/* - an output cell holding a plotly chart is its own compositing layer: its SVG is thousands of paint
+     chunks, and without the layer the browser re-groups all of them into layers on every pan frame and
+     every focus change. Only these cells: a layer for every node overruns Chromium's layer budget */
+.skena-cell--figure { will-change: transform; }

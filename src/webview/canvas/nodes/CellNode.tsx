@@ -12,6 +12,7 @@ import { NodeLabelBadge } from '../../components/NodeLabelBadge';
 import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
 import { PlotlyRenderer } from '../../renderers/PlotlyRenderer';
 import { usePlotlyParts } from '../../renderers/usePlotlyParts';
+import { PLOTLY_PART_CLASS } from '../../../shared/plotlyParts';
 import { ScrollableContent } from '../../components/ScrollableContent';
 import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, focusRingStyle, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
@@ -129,6 +130,7 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   const selecting = useSelectMode(cellRef, textRef, selected, node.format === 'html' || node.format === 'markdown');
   // - the plotly figures a stacked output holds, drawn into their placeholders
   usePlotlyParts(textRef, node.format === 'html' ? htmlContent : '');
+  const hasFigure = node.format === 'plotly' || (node.format === 'html' && htmlContent.includes(PLOTLY_PART_CLASS));
   const textProps = selecting ? { onMouseDown: onTextMouseDown } : {};
   // - dashed, not solid: sets output cells apart from other node types at a glance; solid while its
   //   text is in select mode
@@ -139,7 +141,7 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
     <NodeLabelBadge label={node.nodeLabel} />
     <div
       ref={cellRef}
-      className={`skena-node skena-node--cell ${ZOOM_WIDTH_CLASS}`}
+      className={`skena-node skena-node--cell ${ZOOM_WIDTH_CLASS}${hasFigure ? ' skena-cell--figure' : ''}`}
       style={{
         ...zoomVars,
         border:        `${bw} ${borderStyle} ${borderColor}`,
