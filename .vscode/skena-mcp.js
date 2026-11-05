@@ -6828,7 +6828,7 @@ async function shutdownKernel(server, kernelId) {
   if (!res.ok && res.status !== 404)
     throw new Error(`DELETE /api/kernels/${kernelId} ${res.status}`);
 }
-async function executeCell(server, kernelId, code, ids, onDelta) {
+async function executeCell(server, kernelId, code, ids, onDelta, timing) {
   const url = `${wsBase(server.hubUrl)}/api/kernels/${kernelId}/channels?token=${encodeURIComponent(server.token)}`;
   const ws = new wrapper_default(url, { headers: { Authorization: `token ${server.token}` } });
   const replies = [];
@@ -6840,8 +6840,14 @@ async function executeCell(server, kernelId, code, ids, onDelta) {
       }
       resolve7(out);
     };
-    ws.on("open", () => ws.send(JSON.stringify(buildExecuteRequest(code, ids))));
+    ws.on("open", () => {
+      if (timing)
+        timing.open = performance.now();
+      ws.send(JSON.stringify(buildExecuteRequest(code, ids)));
+    });
     ws.on("message", (raw) => {
+      if (timing && timing.first === void 0)
+        timing.first = performance.now();
       try {
         replies.push(JSON.parse(raw.toString()));
         const out = collectOutputs(replies, ids.msgId);

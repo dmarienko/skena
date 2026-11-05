@@ -198,6 +198,8 @@ export async function executeCell(
   code:    string,
   ids:     { msgId: string; session: string; date: string },
   onDelta?: (partial: CollectedOutput) => void,
+  // - when given: performance.now() at the socket's open and at its first message
+  timing?: { open?: number; first?: number },
 ): Promise<CollectedOutput> {
   const url = `${wsBase(server.hubUrl)}/api/kernels/${kernelId}/channels?token=${encodeURIComponent(server.token)}`;
   const ws = new WebSocket(url, { headers: { Authorization: `token ${server.token}` } });
@@ -205,8 +207,9 @@ export async function executeCell(
 
   return new Promise<CollectedOutput>((resolve, reject) => {
     const finish = (out: CollectedOutput) => { try { ws.close(); } catch { /* noop */ } resolve(out); };
-    ws.on('open', () => ws.send(JSON.stringify(buildExecuteRequest(code, ids))));
+    ws.on('open', () => { if (timing) timing.open = performance.now(); ws.send(JSON.stringify(buildExecuteRequest(code, ids))); });
     ws.on('message', raw => {
+      if (timing && timing.first === undefined) timing.first = performance.now();
       try {
         replies.push(JSON.parse(raw.toString()));
         const out = collectOutputs(replies, ids.msgId);

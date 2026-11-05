@@ -12,6 +12,7 @@
  * Shared by all editor panels (one indexer per extension instance).
  */
 
+import { skenaChannel } from './skenaLog';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import * as vscode from 'vscode';
@@ -47,7 +48,7 @@ export class VaultIndexer implements vscode.Disposable {
   private readonly out: vscode.OutputChannel;
 
   constructor(private readonly context: vscode.ExtensionContext) {
-    this.out = vscode.window.createOutputChannel('Skena');
+    this.out = skenaChannel();
   }
 
   async reindex(vaults: VaultConfig[]): Promise<void> {
@@ -132,9 +133,8 @@ export class VaultIndexer implements vscode.Disposable {
     });
   }
 
-  dispose(): void {
-    this.out.dispose();
-  }
+  // - the channel is the extension's (skenaLog.ts), not this indexer's to close
+  dispose(): void { /* - nothing of its own */ }
 
   // ─── private ────────────────────────────────────────────────────────────────
 

@@ -9,6 +9,7 @@
  * - File change notifications to webview
  */
 
+import { skenaChannel } from './skenaLog';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as os from 'os';
@@ -1702,6 +1703,14 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     ) as CodeNode | undefined;
     if (!codeNode) return 'error';
 
+    // - one line per run in the Skena channel: how long each step took, from the run request's arrival
+    const t0 = performance.now();
+    const marks: { queued?: number; marker?: number; kernel?: number; done?: number } = {};
+    const wire: { open?: number; first?: number } = {};
+    const at = (t?: number) => (t === undefined ? '-' : `${Math.round(t - t0)}`);
+    const logRun = (outcome: string) => skenaChannel().appendLine(
+      `[run] ${codeNode.nodeLabel ?? codeNode.id}: running mark queued ${at(marks.queued)} ms, written ${at(marks.marker)}, kernel ready ${at(marks.kernel)}, socket open ${at(wire.open)}, first message ${at(wire.first)}, done ${at(marks.done)} (${outcome})`);
+
     // - the cell's kernel: edge-bound kernel, else the kernel bound to the cell's section (kernelBinding.ts).
     // - The id names a KernelRecord or a kernel node; kernelById answers with whichever it is.
     const boundKernelId = resolveCellKernel(codeNode.id, cellKernelView(canvas));
@@ -1727,12 +1736,14 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     // - status. The end-of-run write overwrites it with ok/error.
     try {
       const r = await commit(c => {
+        marks.queued = performance.now();
         const cn = c.nodes.find(n => n.id === msg.cellNodeId && n.type === 'code') as CodeNode | undefined;
         if (!cn) return false;
         cn.code = msg.code;
         cn.lastStatus = 'running';
         return true;
       }, { step: found => found });
+      marks.marker = performance.now();
       if (r.result) send({ type: 'runOutput', codeNodeId: msg.cellNodeId, lastStatus: 'running', kernelNodeId: kernel.id, ...r.step });
     } catch { /* - best-effort marker */ }
 
@@ -1815,8 +1826,10 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     let kernelId: string;
     try {
       kernelId = await manager.ensureKernel(server, kernel.kernelId, spec);
+      marks.kernel = performance.now();
     } catch (e) {
       fail(`kernel start failed: ${e instanceof Error ? e.message : String(e)}`);
+      logRun('kernel start failed');
       return 'error';
     }
 
@@ -1888,8 +1901,11 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
 
     let out: CollectedOutput;
     try {
-      out = await manager.run(server, kernelId, msg.code, ids, onDelta);
+      out = await manager.run(server, kernelId, msg.code, ids, onDelta, wire);
+      marks.done = performance.now();
     } catch (e) {
+      marks.done = performance.now();
+      logRun('execution failed');
       finished = true;
       if (deltaTimer) { clearTimeout(deltaTimer); deltaTimer = null; }
       try {
@@ -1923,6 +1939,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
 
     // - stop the running-edge animation (runStatus drives it)
     send({ type: 'runStatus', cellNodeId: codeNode.id, kernelNodeId: kernel.id, state: status, error: out.error });
+    logRun(`${status}, output written ${Math.round(performance.now() - t0)} ms`);
     return status;
   }
 

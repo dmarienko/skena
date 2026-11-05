@@ -128,11 +128,12 @@ export class KernelManager {
     code: string,
     ids: { msgId: string; session: string; date: string },
     onDelta?: (o: CollectedOutput) => void,
+    timing?: { open?: number; first?: number },
   ): Promise<CollectedOutput> {
     this.running.add(kernelId);
     void this.poll();
     try {
-      return await executeCell(server, kernelId, code, ids, onDelta);
+      return await executeCell(server, kernelId, code, ids, onDelta, timing);
     } finally {
       this.running.delete(kernelId);
       void this.poll();
