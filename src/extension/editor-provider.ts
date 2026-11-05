@@ -101,6 +101,9 @@ import { findDefinitions, showDefinitions } from './definition/goToDefinition';
 import { findReferences } from './definition/findReferences';
 import { failureReason } from '../shared/findReferences';
 
+// - a host step or message slower than this is logged to the Skena channel
+const SLOW_MS = 250;
+
 /**
  * A canvas as the editor opens it from disk: lifted to the origin, sections seeded, and an edge the
  * file stores with no `keepRow` marked where holding its target moves nothing (§3.5). Nothing is
@@ -261,7 +264,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     //   the file's is refused (canvasFile.ts)
     const file = new CanvasFile(
       document.uri.fsPath,
-      { read: p => fs.readFile(p, 'utf-8').catch(() => null), write: writeCanvasJson, lock: (p, fn) => withCanvasLock(p, 'extension', fn) },
+      { read: p => fs.readFile(p, 'utf-8').catch(() => null), write: writeCanvasJson, lock: (p, fn) => withCanvasLock(p, 'extension', fn), log: line => skenaChannel().appendLine(line) },
       (fromFile, was) => openedCanvas(fromFile, was),
       () => document.canvas,
       c => document.updateFromDisk(c),
@@ -428,7 +431,15 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           break;
         }
         case 'requestFile':  await this.handleRequestFile(msg, panel, document, resolver, canvasDir); break;
-        case 'saveCanvas':   await this.handleSaveCanvas(msg, document, file, sendSaved, sendLoaded); break;
+        case 'saveCanvas': {
+          // - a save carries the whole canvas: log one that was slow to arrive or to write
+          const received = Date.now();
+          await this.handleSaveCanvas(msg, document, file, sendSaved, sendLoaded);
+          const transit = msg.sentAt === undefined ? undefined : received - msg.sentAt;
+          const took = Date.now() - received;
+          if ((transit ?? 0) > SLOW_MS || took > SLOW_MS) skenaChannel().appendLine(`[save] ${msg.canvas.nodes.length} nodes: arrived ${transit ?? '-'} ms after the webview sent it (its clock), written in ${took} ms`);
+          break;
+        }
         case 'openFile':     await this.handleOpenFile(msg, resolver, canvasDir); break;
         case 'searchVault':  {
           const results = this.indexer.search(msg.query);
@@ -1708,8 +1719,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     const marks: { queued?: number; marker?: number; kernel?: number; done?: number } = {};
     const wire: { open?: number; first?: number } = {};
     const at = (t?: number) => (t === undefined ? '-' : `${Math.round(t - t0)}`);
+    const transit = msg.sentAt === undefined ? '-' : `${Date.now() - msg.sentAt}`;
     const logRun = (outcome: string) => skenaChannel().appendLine(
-      `[run] ${codeNode.nodeLabel ?? codeNode.id}: running mark queued ${at(marks.queued)} ms, written ${at(marks.marker)}, kernel ready ${at(marks.kernel)}, socket open ${at(wire.open)}, first message ${at(wire.first)}, done ${at(marks.done)} (${outcome})`);
+      `[run] ${codeNode.nodeLabel ?? codeNode.id}: arrived ${transit} ms after the key (webview clock), running mark queued ${at(marks.queued)} ms, written ${at(marks.marker)}, kernel ready ${at(marks.kernel)}, socket open ${at(wire.open)}, first message ${at(wire.first)}, done ${at(marks.done)} (${outcome})`);
 
     // - the cell's kernel: edge-bound kernel, else the kernel bound to the cell's section (kernelBinding.ts).
     // - The id names a KernelRecord or a kernel node; kernelById answers with whichever it is.

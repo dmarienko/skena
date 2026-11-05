@@ -25,7 +25,15 @@ export interface CanvasFileIO {
   write(fsPath: string, json: string, held?: () => Promise<void>): Promise<void>;
   /** - runs `fn` holding the canvas's lock (withCanvasLock); rejects, without running it, when the lock cannot be had */
   lock<T>(fsPath: string, fn: (held: () => Promise<void>) => Promise<T>): Promise<T>;
+  /** - when given: told of every operation slower than SLOW_OP_MS, with where its time went */
+  log?(line: string): void;
 }
+
+// - an operation slower than this is reported to `io.log`
+const SLOW_OP_MS = 250;
+
+// - performance.now() marks of one operation: asked for, its turn came, lock held, file read and merged, written
+interface OpTimes { called: number; started?: number; locked?: number; absorbed?: number; written?: number; merged?: boolean }
 
 export interface Loaded { canvas: CanvasData; version: number }
 export interface Committed<R = void> { canvas: CanvasData; version: number; prevVersion: number; merged: boolean; result: R }
@@ -69,6 +77,15 @@ export class CanvasFile {
     }
   }
 
+  private report(name: string, t: OpTimes): void {
+    if (!this.io.log) return;
+    const total = performance.now() - t.called;
+    if (total < SLOW_OP_MS) return;
+    const d = (a?: number, b?: number) => (a === undefined || b === undefined ? '-' : `${Math.round(b - a)}`);
+    this.io.log(`[canvas] ${name} ${Math.round(total)} ms: ${d(t.called, t.started)} waiting for its turn, ${d(t.started, t.locked)} for the lock, `
+      + `${d(t.locked ?? t.started, t.absorbed)} reading and merging, ${d(t.absorbed, t.written)} writing${t.merged ? ' (merged another writer\'s change)' : ''}`);
+  }
+
   private serial<T>(fn: () => Promise<T>): Promise<T> {
     const p = this.chain.then(fn, fn);
     this.chain = p.then(() => undefined, () => undefined);
@@ -94,7 +111,14 @@ export class CanvasFile {
    * change event reads it again).
    */
   absorb(): Promise<Loaded | null> {
-    return this.serial(() => this.absorbNow());
+    const t: OpTimes = { called: performance.now() };
+    return this.serial(async () => {
+      t.started = performance.now();
+      const r = await this.absorbNow();
+      t.absorbed = performance.now();
+      t.merged = r !== null;
+      return r;
+    }).finally(() => this.report('reload from the file', t));
   }
 
   // - the file's text and canvas once it parses; null canvas = unchanged, unreadable, or still mid-write
@@ -139,19 +163,25 @@ export class CanvasFile {
    * result: it has not seen that change. `result` is what `change` returned.
    */
   commit<R = void>(change?: (c: CanvasData) => R): Promise<Committed<R>> {
+    const t: OpTimes = { called: performance.now() };
     return this.serial(() => {
+      t.started = performance.now();
       // - made once: a write made again (its lock lost) writes the canvas the change was made on
       let made = false, merged = false;
       let result = undefined as R;
       return this.locked(async held => {
+        t.locked = performance.now();
         if (await this.absorbNow()) merged = true;
+        t.absorbed = performance.now();
+        t.merged = merged;
         if (!made) { result = change ? change(this.get()) : (undefined as R); made = true; }
         // - a change may have replaced the canvas object rather than edited it
         const written = this.get();
         const { version, prevVersion } = await this.writeNow(written, held);
+        t.written = performance.now();
         return { canvas: written, version, prevVersion, merged, result };
       });
-    });
+    }).finally(() => this.report('host write', t));
   }
 
   /**
@@ -160,13 +190,20 @@ export class CanvasFile {
    * comes back for the webview.
    */
   save(baseVersion: number | undefined, build: () => CanvasData): Promise<Saved> {
-    return this.serial(() => this.locked(async held => {
-      await this.absorbNow();
-      if (baseVersion !== this.version) return { written: false, canvas: this.get(), version: this.version };
-      const c = build();
-      const v = await this.writeNow(c, held);
-      this.set(c);
-      return { written: true, ...v } as Saved;
-    }));
+    const t: OpTimes = { called: performance.now() };
+    return this.serial((): Promise<Saved> => {
+      t.started = performance.now();
+      return this.locked(async (held): Promise<Saved> => {
+        t.locked = performance.now();
+        t.merged = (await this.absorbNow()) !== null;
+        t.absorbed = performance.now();
+        if (baseVersion !== this.version) return { written: false, canvas: this.get(), version: this.version };
+        const c = build();
+        const v = await this.writeNow(c, held);
+        t.written = performance.now();
+        this.set(c);
+        return { written: true, ...v };
+      });
+    }).finally(() => this.report('webview save', t));
   }
 }

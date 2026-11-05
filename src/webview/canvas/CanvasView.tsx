@@ -747,7 +747,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       postedRef.current.set(seq, canvasRef.current);
       // - an answer can only be for one of the last few saves; older ones are never written
       for (const k of postedRef.current.keys()) if (k <= seq - 8) postedRef.current.delete(k);
-      vscodePostMessage({ type: 'saveCanvas', canvas: canvasRef.current, baseVersion: baseVersionRef.current, seq });
+      vscodePostMessage({ type: 'saveCanvas', canvas: canvasRef.current, baseVersion: baseVersionRef.current, seq, sentAt: Date.now() });
     }, 500);
   }, []); // - refs only — stable, no closure dependency
 

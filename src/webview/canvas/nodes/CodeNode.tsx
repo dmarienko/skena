@@ -255,7 +255,7 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   // - upstream: the cells feeding this one run first when their status is not ok (Alt+Shift+J)
   const run = useCallback((upstream = false) => {
     if (!bound) return;
-    vscodePostMessage({ type: 'runCell', cellNodeId: id, code, upstream });
+    vscodePostMessage({ type: 'runCell', cellNodeId: id, code, upstream, sentAt: Date.now() });
   }, [bound, id, code]);
 
   // - addCommand captures its callback once at mount, so route through a ref

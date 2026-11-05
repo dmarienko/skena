@@ -203,3 +203,23 @@ test('a write whose lock was taken over is not made; it is made again holding a 
   assert.equal(changes, 1);
   assert.deepEqual(JSON.parse(s.disk.text).nodes.map(n => n.id), ['n', 'added-1']);
 });
+
+test('a slow host write is reported with where its time went; a fast one is not', async () => {
+  const s = setup({ nodes: [text('a')], edges: [] });
+  const lines = [];
+  let slow = false;
+  const io = {
+    read: async () => s.disk.text,
+    write: async (_p, json) => { if (slow) await new Promise(r => setTimeout(r, 300)); s.disk.text = json; },
+    lock: (_p, fn) => fn(),
+    log: (l) => lines.push(l),
+  };
+  const file = new CanvasFile(P, io, c => c, () => s.doc.canvas, c => { s.doc.canvas = c; });
+  await file.load();
+  await file.commit(c => { c.nodes[0].text = 'fast'; });
+  assert.deepEqual(lines, []);
+  slow = true;
+  await file.commit(c => { c.nodes[0].text = 'slow'; });
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^\[canvas\] host write \d+ ms: \d+ waiting for its turn, \d+ for the lock, \d+ reading and merging, (3\d\d|[4-9]\d\d) writing$/);
+});
