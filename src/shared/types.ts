@@ -378,7 +378,7 @@ export interface MsgFocusNode { type: 'focusNode'; id: string; }
 export interface MsgFocusSection { type: 'focusSection'; label: string; }
 /** - webview → host: user clicked the chat title to change this canvas's model */
 export interface MsgPickModel { type: 'pickModel'; }
-// - upstream: first run the cells feeding it whose status is not ok (Alt+Shift+J); without it only this cell runs
+// - upstream: first run the cells feeding it whose status is not ok (Alt+Shift+J in the editor); without it only this cell runs
 export interface MsgRunCell   { type: 'runCell'; cellNodeId: string; code: string; upstream?: boolean; /** - Date.now() in the webview when sent */ sentAt?: number; }
 // - run every code cell of a section top to bottom on its resolved kernel; the first error stops it
 export interface MsgRunSection { type: 'runSection'; sectionId: string; }
