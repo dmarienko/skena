@@ -9,6 +9,7 @@
  * - File change notifications to webview
  */
 
+import { applySaveDelta } from '../shared/saveDelta';
 import { skenaChannel } from './skenaLog';
 import * as vscode from 'vscode';
 import * as path from 'path';
@@ -437,7 +438,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           await this.handleSaveCanvas(msg, document, file, sendSaved, sendLoaded);
           const transit = msg.sentAt === undefined ? undefined : received - msg.sentAt;
           const took = Date.now() - received;
-          if ((transit ?? 0) > SLOW_MS || took > SLOW_MS) skenaChannel().appendLine(`[save] ${msg.canvas.nodes.length} nodes: arrived ${transit ?? '-'} ms after the webview sent it (its clock), written in ${took} ms`);
+          if ((transit ?? 0) > SLOW_MS || took > SLOW_MS) skenaChannel().appendLine(`[save] ${msg.delta ? `${msg.delta.upsert.length} of ${msg.delta.order.length} nodes sent` : `${msg.canvas?.nodes.length ?? 0} nodes, whole canvas`}: arrived ${transit ?? '-'} ms after the webview sent it (its clock), written in ${took} ms`);
           break;
         }
         case 'openFile':     await this.handleOpenFile(msg, resolver, canvasDir); break;
@@ -1065,7 +1066,10 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
   ): Promise<void> {
     // - built once the file is checked, from the host's canvas as it is then
     let relabelled = false;
-    const build = (): CanvasData => {
+    const build = (): CanvasData | null => {
+      // - a delta is applied to the host's canvas, which is the version it was made from (save checked it)
+      const sent = msg.delta ? applySaveDelta(document.canvas, msg.delta) : msg.canvas ?? null;
+      if (!sent) return null;
       // - the webview snapshot is nodes/edges only; it does NOT own canvas metadata (aiModel is
       // - set host-side via pickModel). Keep the host's metadata authoritative, else this
       // - auto-save clobbers metadata.aiModel back to null and the per-canvas model is lost on reopen.
@@ -1073,8 +1077,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       // - arrive with it cleared, which would unlink the output cell and make the NEXT run create a
       // - duplicate. If the host still has the link AND the output cell is present, preserve it.
       const hostById = new Map(document.canvas.nodes.map(n => [n.id, n]));
-      const msgIds   = new Set(msg.canvas.nodes.map(n => n.id));
-      const linkedNodes = msg.canvas.nodes.map(n => {
+      const msgIds   = new Set(sent.nodes.map(n => n.id));
+      const linkedNodes = sent.nodes.map(n => {
         if (n.type !== 'code' || (n as CodeNode).outputNodeId) return n;
         const hostOid = (hostById.get(n.id) as CodeNode | undefined)?.outputNodeId;
         return hostOid && msgIds.has(hostOid) ? { ...(n as CodeNode), outputNodeId: hostOid } : n;
@@ -1083,15 +1087,15 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       const mergedNodes = uniqueLabels(linkedNodes, labelsOf(document.canvas.nodes));
       relabelled = mergedNodes !== linkedNodes;
       return {
-        ...msg.canvas,
+        ...sent,
         nodes: mergedNodes,
         // - aiModel is host-owned (set via pickModel); sections are webview-owned (fold/create/delete).
         //   A blanket `metadata: document.canvas.metadata` would silently drop every lane edit.
         metadata: {
           ...document.canvas.metadata,
-          sections: msg.canvas.metadata?.sections ?? document.canvas.metadata?.sections,
+          sections: sent.metadata?.sections ?? document.canvas.metadata?.sections,
           // - kernels: the webview owns which records exist and their colour; the host owns the live kernelId and the healed spec
-          kernels: msg.canvas.metadata?.kernels?.map(k => {
+          kernels: sent.metadata?.kernels?.map(k => {
             const live = document.canvas.metadata?.kernels?.find(h => h.id === k.id);
             return live ? { ...k, kernelId: live.kernelId, spec: live.spec ?? k.spec } : k;
           }) ?? document.canvas.metadata?.kernels,

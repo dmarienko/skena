@@ -186,10 +186,10 @@ export class CanvasFile {
 
   /**
    * The webview's save: written when it is based on the current version (`build` makes the canvas to
-   * write, from the host's canvas as it is then). Otherwise nothing is written and the current canvas
-   * comes back for the webview.
+   * write, from the host's canvas as it is then, or null when it cannot). Otherwise nothing is written
+   * and the current canvas comes back for the webview.
    */
-  save(baseVersion: number | undefined, build: () => CanvasData): Promise<Saved> {
+  save(baseVersion: number | undefined, build: () => CanvasData | null): Promise<Saved> {
     const t: OpTimes = { called: performance.now() };
     return this.serial((): Promise<Saved> => {
       t.started = performance.now();
@@ -199,6 +199,8 @@ export class CanvasFile {
         t.absorbed = performance.now();
         if (baseVersion !== this.version) return { written: false, canvas: this.get(), version: this.version };
         const c = build();
+        // - the save does not fit the host's canvas (a delta naming a node it lacks): refused as an old base is
+        if (!c) return { written: false, canvas: this.get(), version: this.version };
         const v = await this.writeNow(c, held);
         t.written = performance.now();
         this.set(c);

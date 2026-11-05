@@ -4,6 +4,7 @@
  * handles user interactions (drag, connect, delete) and saves back to host.
  */
 
+import { makeSaveDelta } from '../../shared/saveDelta';
 import React, { useCallback, useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
 import {
   ReactFlow,
@@ -733,6 +734,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   //   them, and a save names the version so the host can refuse one based on an older file.
   const baseRef = useRef<CanvasData>(canvasRef.current);
   const baseVersionRef = useRef<number | undefined>(canvasVersion);
+  // - the canvas exactly as the host holds it at baseVersionRef (baseRef has the labels this view gave
+  //   nodes the file has none for). A save sends only what differs from it (saveDelta.ts).
+  const hostBaseRef = useRef<CanvasData>(canvas);
   // - the canvases of the saves in flight, by number, until the host says which one it wrote
   const saveSeqRef = useRef(0);
   const postedRef = useRef<Map<number, CanvasData>>(new Map());
@@ -747,7 +751,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       postedRef.current.set(seq, canvasRef.current);
       // - an answer can only be for one of the last few saves; older ones are never written
       for (const k of postedRef.current.keys()) if (k <= seq - 8) postedRef.current.delete(k);
-      vscodePostMessage({ type: 'saveCanvas', canvas: canvasRef.current, baseVersion: baseVersionRef.current, seq, sentAt: Date.now() });
+      vscodePostMessage({ type: 'saveCanvas', delta: makeSaveDelta(hostBaseRef.current, canvasRef.current), baseVersion: baseVersionRef.current, seq, sentAt: Date.now() });
     }, 500);
   }, []); // - refs only — stable, no closure dependency
 
@@ -760,6 +764,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       for (const k of postedRef.current.keys()) if (k <= seq) postedRef.current.delete(k);
       if (posted && prevVersion === baseVersionRef.current) {
         baseRef.current = posted;
+        hostBaseRef.current = posted;
         baseVersionRef.current = version;
       }
     };
@@ -847,6 +852,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       ? { canvas: theirs, kept: false }
       : merge3(prevBase, canvasRef.current, theirs);
     baseRef.current = theirs;
+    hostBaseRef.current = canvas;
     baseVersionRef.current = canvasVersion;
     canvasRef.current = merged;
     // - undo restores what the user had before a step, not what the file held before another writer's change
@@ -4161,6 +4167,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       //   at the new version too, and its next save is based on it
       if (d.version !== undefined && d.prevVersion === baseVersionRef.current) {
         baseRef.current = mirror(baseRef.current);
+        hostBaseRef.current = mirror(hostBaseRef.current);
         baseVersionRef.current = d.version;
       }
       // - the host pinned this output to the folded section under a suppressed write; mirror it, or the

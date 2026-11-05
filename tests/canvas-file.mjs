@@ -223,3 +223,13 @@ test('a slow host write is reported with where its time went; a fast one is not'
   assert.equal(lines.length, 1);
   assert.match(lines[0], /^\[canvas\] host write \d+ ms: \d+ waiting for its turn, \d+ for the lock, \d+ reading and merging, (3\d\d|[4-9]\d\d) writing$/);
 });
+
+test('a save whose canvas cannot be built (a delta that does not fit) is refused and writes nothing', async () => {
+  const s = setup({ nodes: [text('a')], edges: [] });
+  const { version } = await s.file.load();
+  const writes = s.disk.writes;
+  const r = await s.file.save(version, () => null);
+  assert.equal(r.written, false);
+  assert.equal(r.version, version);
+  assert.equal(s.disk.writes, writes);
+});

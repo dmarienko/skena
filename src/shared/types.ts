@@ -4,6 +4,7 @@
  */
 
 // - type-only, so the sectionLanes ↔ types cycle is erased at build time
+import type { SaveDelta } from './saveDelta';
 import type { SectionLane } from './sectionLanes';
 import type { KnowledgeCapabilities, KnowledgeHit, KnowledgeQuery, KnowledgeText } from './knowledge/types';
 import type { RefreshOutcome } from './knowledge/refresh';
@@ -674,7 +675,9 @@ export interface MsgRequestFile {
 
 export interface MsgSaveCanvas {
   type: 'saveCanvas';
-  canvas: CanvasData;
+  /** - the whole canvas (an older webview) — or, from this one, `delta`: only what changed since baseVersion */
+  canvas?: CanvasData;
+  delta?: SaveDelta;
   /** - the host version (canvasLoaded / canvasSaved) this canvas is based on; a save on an older one is refused */
   baseVersion?: number;
   /** - numbers the saves of one webview, so canvasSaved can say which one it wrote */
