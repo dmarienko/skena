@@ -1524,7 +1524,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       };
     }
 
-    send({ type: 'addNodeResult', node: newNode, edge, autoEdit, ...(msg.fromNodeId ? { anchorId: msg.fromNodeId } : {}) });
+    send({ type: 'addNodeResult', node: newNode, edge, autoEdit, ...(msg.fromNodeId ? { anchorId: msg.fromNodeId } : {}), ...(msg.inserted ? { inserted: true } : {}) });
   }
 
   private async handleMoveToSubCanvas(

@@ -365,9 +365,10 @@ const CAPPED_NOTE = 'some overlaps could not be resolved; run canvas_reflow_sect
  * `anchor` names the node a write created its new nodes FROM (`after`, `forkOf`, the code cell of a
  * run's output) plus those `joining` ids: they are laid out with the anchor's section and counted
  * for it whatever their y, so a node placed past its bottom edge grows that section instead of
- * being adopted by the one below.
+ * being adopted by the one below. `inserted` = the movers put right under the anchor (`after`): see
+ * LayoutOpts.insertedIds.
  */
-function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string; columnX: number }[] = [], report?: { capped?: boolean }, anchor?: { id: string; joining: string[] }): Map<string, number> {
+function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string; columnX: number }[] = [], report?: { capped?: boolean }, anchor?: { id: string; joining: string[] }, inserted: string[] = []): Map<string, number> {
   const own = new Map<string, number>();
   const lanes = d.metadata?.sections ?? [];
   if (lanes.length === 0) return own;
@@ -399,7 +400,7 @@ function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string
     const members = toEngineNodes(d.nodes.filter(n => job.members.has(n.id)));
     // - the cells a sequence edge holds on another cell's row, and the nodes hanging below another node
     //   (§3.5), as the webview reads them
-    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), report });
+    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), report });
     if (Object.keys(patches).length === 0) continue;
     d.nodes = applyPatchesToCanvas(d.nodes, patches);
   }
@@ -817,7 +818,7 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
   //   pinned to that lane until the user unfolds, rather than being adopted by the lane below
   if (anchor && d.metadata?.sections) d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, anchor.id, labeled.id) };
   const report: { capped?: boolean } = {};
-  const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : undefined);
+  const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : undefined, anchor && args.after !== undefined ? [labeled.id] : []);
   Object.assign(d, applyLaneFit(d, Date.now(), own));   // - every write fits the sections
   const moved = movedLabels(d, before, [labeled.id]);
   await writeCanvas(p, d);
@@ -949,7 +950,7 @@ async function canvasAddKnowledge(args: Record<string, unknown>): Promise<string
   //   the section below
   if (anchor && d.metadata?.sections) d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, anchor.id, labeled.id) };
   const report: { capped?: boolean } = {};
-  const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : undefined);
+  const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : undefined, anchor ? [labeled.id] : []);
   Object.assign(d, applyLaneFit(d, Date.now(), own));   // - every write fits the sections
   const moved = movedLabels(d, before, [labeled.id]);
   await writeCanvas(p, d);

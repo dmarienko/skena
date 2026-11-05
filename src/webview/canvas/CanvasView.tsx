@@ -2319,7 +2319,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
     // - reuse the addNodeResult event handler: handles nodes/edges/save/focus/autoEdit
     window.dispatchEvent(new CustomEvent('skena:addNodeResult', {
-      detail: { type: 'addNodeResult', node: newTextNode, edge: newTextEdge, autoEdit: true, anchorId: current.id } satisfies MsgAddNodeResult,
+      detail: { type: 'addNodeResult', node: newTextNode, edge: newTextEdge, autoEdit: true, anchorId: current.id, ...(dir === 'J' && slot ? { inserted: true } : {}) } satisfies MsgAddNodeResult,
     }));
   }, [engineNodesOf]); // - nodesRef is always current; engineNodesOf never changes identity
 
@@ -3048,7 +3048,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const h = nh;   // - a text note's height; the host gives a code cell its own
       // - go through the host so the "New text note / New URL / vault / workspace" picker opens (choose
       //   what to add); pass width/height so the chosen node gets the directional-add size.
-      vscodePostMessage({ type: 'addNodeRequest', position: { x, y }, width: w, height: h, fromNodeId: current.id, fromSide, toSide });
+      vscodePostMessage({ type: 'addNodeRequest', position: { x, y }, width: w, height: h, fromNodeId: current.id, fromSide, toSide, ...(key === 'J' && slot ? { inserted: true } : {}) });
     };
 
     // - scroll the focused node's content (Shift+hjkl); returns false if nothing scrollable
@@ -4071,15 +4071,17 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const sh = Number(src.style?.height ?? NODE_SIZE.code.h);
       const section = engineNodesOf({ nodeId: sourceId });
       const slot = section && insertAfter(section, sourceId);
-      // - no section: the old free-slot search, gap = the shared NEW_NODE gap. Either way the slot is
-      //   snapped, so the new cell lands on its column and not half a grid off.
+      // - no section: the old free-slot search, gap = the shared NEW_NODE gap. Either way x is snapped,
+      //   so the new cell lands on its column and not half a grid off.
       const at = slot ?? findFreePosition(nodesRef.current, src.position.x, src.position.y + sh + NEW_NODE_GAP, NODE_SIZE.code.w, NODE_SIZE.code.h, 0, 1);
-      const x = snapGrid(at.x), y = snapGrid(at.y);
+      // - insertAfter's y is left as it is (the pack snaps it): rounded up past it, the new cell would start
+      //   below a cell waiting there, and go under it (§3.5)
+      const x = snapGrid(at.x), y = slot ? at.y : snapGrid(at.y);
       const newId = `code-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const newNode: CanvasNode = { id: newId, type: 'code', code: '', language: 'python', x, y, width: NODE_SIZE.code.w, height: NODE_SIZE.code.h };
       const newEdge: CanvasEdge = { id: `${sourceId}-${newId}-${Date.now()}`, fromNode: sourceId, fromSide: 'bottom', toNode: newId, toSide: 'top', toEnd: 'arrow' };
       window.dispatchEvent(new CustomEvent('skena:addNodeResult', {
-        detail: { type: 'addNodeResult', node: newNode, edge: newEdge, autoEdit: true, anchorId: sourceId } satisfies MsgAddNodeResult,
+        detail: { type: 'addNodeResult', node: newNode, edge: newEdge, autoEdit: true, anchorId: sourceId, ...(slot ? { inserted: true } : {}) } satisfies MsgAddNodeResult,
       }));
     };
     window.addEventListener('skena:addCodeBelow', handler);
@@ -4191,7 +4193,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   useEffect(() => {
     const handler = (e: Event) => {
       pushHistory();
-      const { node: rawNode, edge: ce, autoEdit, anchorId } = (e as CustomEvent<MsgAddNodeResult>).detail;
+      const { node: rawNode, edge: ce, autoEdit, anchorId, inserted } = (e as CustomEvent<MsgAddNodeResult>).detail;
       // - the node the creation started from (`o`, Alt+X, a directional add, a paste beside the
       //   focused node): the new node joins ITS section, not the one its y falls in
       const anchor = anchorId && canvasRef.current.nodes.some(n => n.id === anchorId) ? anchorId : undefined;
@@ -4252,7 +4254,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
       // - every creation path ends here (`o`, Alt+X, context menu, edge drop, host QuickPick, kernel
       //   node), so this is the one place the layout engine has to see a new node
-      runEngine({ nodeId: anchor ?? cn.id }, { moverIds: [cn.id], ...(anchor ? { extraIds: [cn.id] } : {}) });
+      runEngine({ nodeId: anchor ?? cn.id }, { moverIds: [cn.id], ...(anchor ? { extraIds: [cn.id] } : {}), ...(anchor && inserted ? { insertedIds: [cn.id] } : {}) });
 
       // - select, then the minimal pan of §8.2 (centring on every new node broke the flow of working
       //   down a column); revealNode reads the mirror, so the node added this tick is found

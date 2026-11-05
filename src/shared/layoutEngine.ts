@@ -29,7 +29,10 @@ export interface Pair { column: Column; outputX: number; outputW: number; right:
 //   moved, so without it the nodes hanging below a node dragged down would stay where they are.
 // - `resized` = the movers the user resized by hand. A resized output is not a moved output (§3.5): it
 //   pushes what it grows onto with the ordinary bumps, and no column moves right to make room for it.
-export interface LayoutOpts { moverIds?: Iterable<string>; columnX?: number; riders?: Map<string, string>; hanging?: Map<string, string[]>; draggedFrom?: Map<string, { x: number; y: number }>; resized?: Iterable<string>; report?: { capped?: boolean }; maxSteps?: number }
+// - `insertedIds`: movers the operation put right under the node they were added from (`insertAfter`:
+//   `o`, a downward add, an MCP add with `after`). On a y tie with a node held to another row they go
+//   first, as a node the user dropped there does (§3.5).
+export interface LayoutOpts { moverIds?: Iterable<string>; columnX?: number; riders?: Map<string, string>; hanging?: Map<string, string[]>; draggedFrom?: Map<string, { x: number; y: number }>; insertedIds?: Iterable<string>; resized?: Iterable<string>; report?: { capped?: boolean }; maxSteps?: number }
 
 // - what a column pack needs from the call around it (§3.5): `held` = the movers, their pair partners
 //   and the riders of the packed columns (a rider goes under these); `noBump` = the nodes no bump
@@ -575,10 +578,13 @@ function packColumn(pair: Pair, nodes: EngineNode[], map: Map<string, EngineNode
     packOnce(under);
     if (sets.reflow || guard >= members.length) return;
     // - a member that passes a held node only because its output meets the held row sends that node under
-    //   it even when the node or its source moved: the pair above never goes down for a held pair (§3.5)
+    //   it even when the node or its source moved: the pair above never goes down for a held pair (§3.5).
+    //   A held node that moved, or whose source did, keeps the place it took only when that place is its
+    //   row: one that could not reach the row (a column-mate already on it) does not pass the members above
+    const onRow = (r: EngineNode) => snapGrid(r.y) === snapGrid(rowOf(r) ?? Number.NaN);
     const passed = members.filter((r, i) => !under.has(r.id) && rowOf(r) !== undefined
       && members.slice(0, i).some(m => rowOf(m) === undefined && m.y > r.y && above(m, r)
-        && ((boxY.get(m.id) ?? m.y) < r.y || (!sets.movers?.has(r.id) && !sourceMoved(r)))));
+        && ((boxY.get(m.id) ?? m.y) < r.y || !((sets.movers?.has(r.id) || sourceMoved(r)) && onRow(r)))));
     if (passed.length === 0) return;
     for (const r of passed) under.add(r.id);
     for (const b of at) { b.n.x = b.x; b.n.y = b.y; if (out) { if (b.p) out[b.n.id] = b.p; else delete out[b.n.id]; } }
@@ -819,7 +825,8 @@ function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Pa
     const outId = map.get(id)!.outputNodeId; if (outId) noBump.add(outId);
   }
   const wentUnder = new Set<string>();
-  const sets: PackSets = { held, noBump, placed: new Set(), movedOutputs: new Set([...movers].filter(id => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter(id => opts.draggedFrom?.has(id))), startY: new Map(input.map(n => [n.id, n.y] as const)) };
+  const inserted = new Set(opts.insertedIds ?? []);
+  const sets: PackSets = { held, noBump, placed: new Set(), movedOutputs: new Set([...movers].filter(id => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter(id => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map(n => [n.id, n.y] as const)) };
   const packed = new Set(pairs.filter(p => touched.has(p.column.x)));
   // - an output the operation placed or moved that lands on a member of a packed column at or right of
   //   it, held to no other column's row and clear of the next column, moves that column right before it

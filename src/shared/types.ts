@@ -996,6 +996,8 @@ export interface MsgAddNodeRequest {
   fromNodeId?: string;
   fromSide?:   NodeSide;
   toSide?:     NodeSide;
+  /** - `position` is the slot right under `fromNodeId` (a downward add): see MsgAddNodeResult.inserted */
+  inserted?:   boolean;
 }
 
 /** Host → Webview: QuickPick resolved — add this node (and optional edge) to canvas. */
@@ -1010,6 +1012,11 @@ export interface MsgAddNodeResult {
    * click point, a connection dropped on empty canvas.
    */
   anchorId?: string;
+  /**
+   * The node was put right under `anchorId` (`o`, a downward add): the layout engine lets it go before
+   * a node held to another row that waits there, as a node the user dropped there would (§3.5).
+   */
+  inserted?: boolean;
   /**
    * When true the webview should immediately open the node in its native
    * editor (Monaco for text nodes). Used for newly-created empty text notes.

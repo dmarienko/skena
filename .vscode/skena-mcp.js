@@ -4626,7 +4626,8 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
     packOnce(under);
     if (sets.reflow || guard >= members.length)
       return;
-    const passed = members.filter((r, i) => !under.has(r.id) && rowOf(r) !== void 0 && members.slice(0, i).some((m) => rowOf(m) === void 0 && m.y > r.y && above(m, r) && ((boxY.get(m.id) ?? m.y) < r.y || !sets.movers?.has(r.id) && !sourceMoved(r))));
+    const onRow = (r) => snapGrid(r.y) === snapGrid(rowOf(r) ?? Number.NaN);
+    const passed = members.filter((r, i) => !under.has(r.id) && rowOf(r) !== void 0 && members.slice(0, i).some((m) => rowOf(m) === void 0 && m.y > r.y && above(m, r) && ((boxY.get(m.id) ?? m.y) < r.y || !((sets.movers?.has(r.id) || sourceMoved(r)) && onRow(r)))));
     if (passed.length === 0)
       return;
     for (const r of passed)
@@ -4835,7 +4836,8 @@ function layoutCall(input, opts, recheck) {
           noBump.add(outId);
       }
   const wentUnder = /* @__PURE__ */ new Set();
-  const sets = { held, noBump, placed: /* @__PURE__ */ new Set(), movedOutputs: new Set([...movers].filter((id) => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter((id) => opts.draggedFrom?.has(id))), startY: new Map(input.map((n) => [n.id, n.y])) };
+  const inserted = new Set(opts.insertedIds ?? []);
+  const sets = { held, noBump, placed: /* @__PURE__ */ new Set(), movedOutputs: new Set([...movers].filter((id) => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter((id) => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map((n) => [n.id, n.y])) };
   const packed = new Set(pairs.filter((p) => touched.has(p.column.x)));
   const makeRoom = (pair, moved) => {
     const members = pair.column.cellIds.map((id) => map.get(id));
@@ -7602,7 +7604,7 @@ function autoPlace(all, w, h) {
   return { x: Math.round(rightmost + GAP), y: Math.round(midY - h / 2) };
 }
 var CAPPED_NOTE = "some overlaps could not be resolved; run canvas_reflow_section";
-function applyEngine(d, movers, holes = [], report, anchor) {
+function applyEngine(d, movers, holes = [], report, anchor, inserted = []) {
   const own = /* @__PURE__ */ new Map();
   const lanes = d.metadata?.sections ?? [];
   if (lanes.length === 0)
@@ -7645,7 +7647,7 @@ function applyEngine(d, movers, holes = [], report, anchor) {
   }
   for (const job of jobs) {
     const members = toEngineNodes(d.nodes.filter((n) => job.members.has(n.id)));
-    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), report });
+    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), report });
     if (Object.keys(patches).length === 0)
       continue;
     d.nodes = applyPatchesToCanvas(d.nodes, patches);
@@ -8042,7 +8044,7 @@ async function canvasAddNode(args) {
     if (anchor && d.metadata?.sections)
       d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, anchor.id, labeled.id) };
     const report = {};
-    const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : void 0);
+    const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : void 0, anchor && args.after !== void 0 ? [labeled.id] : []);
     Object.assign(d, applyLaneFit(d, Date.now(), own));
     const moved = movedLabels(d, before, [labeled.id]);
     await writeCanvas(p, d);
@@ -8164,7 +8166,7 @@ async function canvasAddKnowledge(args) {
     if (anchor && d.metadata?.sections)
       d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, anchor.id, labeled.id) };
     const report = {};
-    const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : void 0);
+    const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : void 0, anchor ? [labeled.id] : []);
     Object.assign(d, applyLaneFit(d, Date.now(), own));
     const moved = movedLabels(d, before, [labeled.id]);
     await writeCanvas(p, d);

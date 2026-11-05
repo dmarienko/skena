@@ -2562,3 +2562,43 @@ test('a group in the file is in no section and no column: a note added under N1 
   // - a canvas without sections hands the engine every node: the group is still left out
   assert.deepEqual(toEngineNodes([group, ...notes]).map(n => n.id), ['N1', 'N2', 'N3', 'N4']);
 });
+
+// - box-grid S5 (2026-11-05): N18 holds E28 and E27 on its row; E28 is on it, E27 is two cells down the same column
+const s5 = (e27h = 850, e27y = 1300) => toEngineNodes([
+  { id: 'N17', type: 'text', x: 0, y: 400, width: 700, height: 300 },
+  { id: 'N18', type: 'text', x: 800, y: 400, width: 700, height: 600 },
+  { id: 'E28', type: 'code', x: 1600, y: 400, width: 700, height: 550 },
+  { id: 'E29', type: 'code', x: 1600, y: 1050, width: 700, height: 150 },
+  { id: 'E27', type: 'code', x: 1600, y: e27y, width: 700, height: e27h },
+]);
+const s5Edges = [
+  { fromNode: 'N17', toNode: 'N18', fromSide: 'right', toSide: 'left', keepRow: true },
+  { fromNode: 'N18', toNode: 'E27', fromSide: 'right', toSide: 'left', keepRow: true },
+  { fromNode: 'N18', toNode: 'E28', fromSide: 'right', toSide: 'left', keepRow: true },
+  { fromNode: 'E28', toNode: 'E29', fromSide: 'bottom', toSide: 'top', keepRow: false },
+  { fromNode: 'E29', toNode: 'E27', fromSide: 'bottom', toSide: 'top', keepRow: false },
+];
+
+test('§3.5: both cells N18 keeps level stay held, E28 on the row and E27 waiting under it', () => {
+  const r = ridersOf(s5(), s5Edges);
+  assert.equal(r.get('E28'), 'N18');
+  assert.equal(r.get('E27'), 'N18');
+});
+
+test('§3.5: a cell grown in place does not jump past the cell above it to reach its source row', () => {
+  const nodes = s5(900);
+  const p = layoutSection(nodes, { moverIds: ['E27'], riders: ridersOf(nodes, s5Edges), hanging: hangingBelow(nodes, s5Edges) });
+  const y = (id) => p[id]?.y ?? nodes.find(n => n.id === id).y;
+  assert.ok(y('E28') < y('E29') && y('E29') < y('E27'), JSON.stringify(p));
+});
+
+test('§3.5: a cell added under E28 goes between E28 and the cell below it, which moves down', () => {
+  // - as the canvas stood: E29 moved out of the column, E27 straight under E28
+  const base = s5(850, 1050).filter(n => n.id !== 'E29');
+  const slot = insertAfter(base, 'E28');
+  const nodes = [...base, { id: 'E30', type: 'code', x: slot.x, y: slot.y, w: 700, h: 100 }];
+  const edges = [...s5Edges.filter(e => e.toNode !== 'E29' && e.fromNode !== 'E29'), { fromNode: 'E28', toNode: 'E30', fromSide: 'bottom', toSide: 'top', keepRow: false }];
+  const p = layoutSection(nodes, { moverIds: ['E30'], insertedIds: ['E30'], riders: ridersOf(nodes, edges), hanging: hangingBelow(nodes, edges) });
+  const y = (id) => p[id]?.y ?? nodes.find(n => n.id === id).y;
+  assert.ok(y('E28') < y('E30') && y('E30') < y('E27'), JSON.stringify(p));
+});
