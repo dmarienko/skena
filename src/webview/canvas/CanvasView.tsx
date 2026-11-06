@@ -3888,7 +3888,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const d = (e as CustomEvent<{ id: string; x: number; y: number; width: number; height: number }>).detail;
       // - snap the resized box to the grid so width/height land on whole cells (vertical = whole lines)
       const id = d.id;
-      const x = snapGrid(d.x), y = snapGrid(d.y);
+      // - an edge the user did not drag keeps its place: snapping a y of 1050 would move the node to 1100
+      const cur = canvasRef.current.nodes.find(n => n.id === id);
+      const x = cur && d.x === Math.round(cur.x) ? cur.x : snapGrid(d.x);
+      const y = cur && d.y === Math.round(cur.y) ? cur.y : snapGrid(d.y);
       // - an output cell's column is the pair's, so an oversized one would overlap the pair to its right
       const isOutput = canvasRef.current.nodes.some(o => o.type === 'code' && o.outputNodeId === id);
       const width  = isOutput ? Math.min(snapGrid(d.width),  OUTPUT_MAX_W) : snapGrid(d.width);

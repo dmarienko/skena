@@ -4487,6 +4487,7 @@ function keepsRowAgainst(node, cellId, riders, map) {
 }
 function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, sets = { held: /* @__PURE__ */ new Set(), noBump: /* @__PURE__ */ new Set(), placed: /* @__PURE__ */ new Set() }) {
   const { held, noBump, placed } = sets;
+  const patches = out;
   const x = pair.column.x;
   const outX = (cell, o, wasY) => toSlot(cell.id, o, wasY) ? pair.outputX : Math.max(o.x, pair.outputX);
   const place = (cell, y, oy = y) => {
@@ -4508,9 +4509,13 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
   };
   const members = pair.column.cellIds.map((id) => map.get(id));
   const own = new Set(pair.column.cellIds);
+  const stays = new Set(sets.reflow ? [] : sets.stays ?? []);
+  const firstStay = pair.column.cellIds.findIndex((id) => stays.has(id));
+  for (const id of pair.column.cellIds.slice(0, Math.max(firstStay, 0)))
+    stays.add(id);
   const rowOf = (cell) => {
     const s = riders.get(cell.id);
-    return s !== void 0 && !own.has(s) ? map.get(s)?.y : void 0;
+    return s !== void 0 && !own.has(s) && !stays.has(cell.id) ? map.get(s)?.y : void 0;
   };
   const byRow = (a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id);
   const around = obstaclesOf(pair, nodes, owners);
@@ -4553,10 +4558,11 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
       const over = members.filter((m) => !anchoredIds.has(m.id) && above(m, cell) && m.y < y).map((m) => map.get(m.outputNodeId ?? "")).filter((n) => n !== void 0).sort(byRow);
       return rowStart(y, outX(cell, o, cell.y), o, over, noBump);
     };
+    const stayRows = members.filter((m) => stays.has(m.id)).flatMap((m) => [m, map.get(m.outputNodeId ?? "")]).filter((n) => n !== void 0);
     let prevRider = null;
     for (const a of anchored) {
       const source = map.get(riders.get(a.cell.id));
-      const inWay = (blocking.includes(source) ? blocking : [...blocking, source].sort(byRow)).filter(blocks(a.cell));
+      const inWay = [.../* @__PURE__ */ new Set([...blocking, source, ...stayRows])].sort(byRow).filter(blocks(a.cell));
       const y = belowHeld(a.cell, rowStart(prevRider === null ? a.at : Math.max(a.at, prevRider + GRID), x, a.cell, inWay, noBump), inWay);
       place(a.cell, y, outputRow(a.cell, y));
       placed.add(a.cell.id);
@@ -4564,21 +4570,35 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
     }
     const taken = new Set(anchored.map((a) => a.cell.id));
     const fixed = anchored.flatMap((a) => [sets.reflow ? a.cell : { ...a.cell, h: rowBottom(a.cell, map) - a.cell.y }, map.get(a.cell.outputNodeId ?? "")].filter((n) => n !== void 0));
-    const obstacles = [...around, ...fixed].sort(byRow);
+    const obstacles = [...around, ...fixed, ...stayRows].sort(byRow);
     const otherRiders = around.filter((n) => riders.has(n.id) && held.has(n.id));
     const others = new Set(otherRiders.map((n) => n.id));
     const riderRows = [...fixed, ...otherRiders.filter((n) => placed.has(n.id))].sort(byRow);
-    const headRows = [...fixed, ...around.filter((n) => noBump.has(n.id) && (!others.has(n.id) || placed.has(n.id)))].sort(byRow);
+    const headRows = [...fixed, ...stayRows, ...around.filter((n) => noBump.has(n.id) && (!others.has(n.id) || placed.has(n.id)))].sort(byRow);
     let prevBottom = null;
     for (const cell of members) {
       if (taken.has(cell.id))
         continue;
       if (under2.has(cell.id)) {
         const source = map.get(riders.get(cell.id));
-        const inWay = [.../* @__PURE__ */ new Set([...blocking, source, ...fixed])].sort(byRow).filter(blocks(cell));
+        const inWay = [.../* @__PURE__ */ new Set([...blocking, source, ...fixed, ...stayRows])].sort(byRow).filter(blocks(cell));
         const start = prevBottom === null ? rowOf(cell) : Math.max(rowOf(cell), prevBottom + GRID);
         place(cell, belowHeld(cell, rowStart(start, x, cell, inWay, noBump), inWay));
         placed.add(cell.id);
+        prevBottom = rowBottom(cell, map);
+        continue;
+      }
+      if (stays.has(cell.id)) {
+        const o = map.get(cell.outputNodeId ?? "");
+        if (o && !stays.has(o.id)) {
+          const ox = outX(cell, o, cell.y);
+          if (o.x !== ox) {
+            if (patches)
+              patches[o.id] = { x: ox, y: o.y };
+            o.x = ox;
+          }
+        }
+        boxY.set(cell.id, cell.y);
         prevBottom = rowBottom(cell, map);
         continue;
       }
@@ -4593,7 +4613,8 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
         }
       }
       const keep = (o) => riders.get(o.id) !== cell.id && !below.has(o.id) && !(isHeld && others.has(o.id));
-      const list = (!sets.reflow && (prevBottom === null || sets.resized?.has(cell.id)) ? headRows : obstacles).filter(keep);
+      const pushed = members.slice(0, members.indexOf(cell)).some((m) => sets.stays?.has(m.id));
+      const list = ((prevBottom === null || pushed) && !sets.reflow ? headRows : obstacles).filter(keep);
       const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter((a) => !above(cell, a.cell)).map((a) => rowBottom(a.cell, map) + GRID));
       let y = prevBottom === null ? rowStart(Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor), x, cell, list, noBump) : rowStart(Math.max(prevBottom + GRID, floor), x, cell, list, noBump);
       const out2 = map.get(cell.outputNodeId ?? "");
@@ -4610,7 +4631,8 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
           y = my;
         }
       }
-      place(cell, belowHeld(cell, y, list));
+      y = belowHeld(cell, y, list);
+      place(cell, y);
       prevBottom = rowBottom(cell, map);
     }
   };
@@ -4809,7 +4831,21 @@ function layoutCall(input, opts, recheck) {
   }
   if (opts.columnX !== void 0)
     touched.add(snapGrid(opts.columnX));
-  const placed = new Set(pinned);
+  const stays = /* @__PURE__ */ new Set();
+  for (const id of resized) {
+    const n = map.get(id);
+    if (!n)
+      continue;
+    const memberId = owners.get(id) ?? id;
+    stays.add(id);
+    stays.add(memberId);
+    if (owners.has(id))
+      continue;
+    const o = map.get(n.outputNodeId ?? "");
+    if (o)
+      stays.add(o.id);
+  }
+  const placed = new Set([...pinned].filter((id) => !stays.has(id)));
   for (let more = true; more; ) {
     more = false;
     for (const [target, source] of riders) {
@@ -4837,7 +4873,7 @@ function layoutCall(input, opts, recheck) {
       }
   const wentUnder = /* @__PURE__ */ new Set();
   const inserted = new Set(opts.insertedIds ?? []);
-  const sets = { held, noBump, placed: /* @__PURE__ */ new Set(), movedOutputs: new Set([...movers].filter((id) => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter((id) => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map((n) => [n.id, n.y])), resized };
+  const sets = { held, noBump, placed: /* @__PURE__ */ new Set(), movedOutputs: new Set([...movers].filter((id) => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter((id) => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map((n) => [n.id, n.y])), stays };
   const packed = new Set(pairs.filter((p) => touched.has(p.column.x)));
   const makeRoom = (pair, moved) => {
     const members = pair.column.cellIds.map((id) => map.get(id));

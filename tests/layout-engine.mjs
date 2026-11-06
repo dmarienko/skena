@@ -2639,3 +2639,51 @@ test('a cell that grows while the user types in it keeps its place: the wide nod
   for (const a of after) for (const b of after) if (a.id < b.id && !(a.outputNodeId === b.id || b.outputNodeId === a.id)) assert.ok(!tooClose(a, b), `${a.id} ${b.id} ${JSON.stringify(p)}`);
   assert.deepEqual(layoutSection(after, { moverIds: ['E4'], resized: ['E4'], riders: ridersOf(after, detailsEdges), hanging: hangingBelow(after, detailsEdges) }), {});
 });
+
+test('a cell resized by hand keeps its place under the cell above it, even when an edge holds it level with a note', () => {
+  // - the same canvas later: E2 shrank to 100, E3 waits under it at 600, held level with N2 (400) by N2 → E3
+  const nodes = details(200).map(n => ({ E2: { ...n, h: 100 }, E3: { ...n, y: 600 }, C3: { ...n, y: 600, w: 400 }, E4: { ...n, y: 1000 }, C2: { ...n, y: 1000, w: 400 }, I1: { ...n, y: 1450, w: 1300 } }[n.id] ?? n));
+  for (const h of [200, 300, 500]) {
+    const grown = nodes.map(n => (n.id === 'E3' ? { ...n, h } : n));
+    const p = layoutSection(grown, { moverIds: ['E3'], resized: ['E3'], riders: ridersOf(grown, detailsEdges), hanging: hangingBelow(grown, detailsEdges) });
+    for (const id of ['E2', 'E3', 'C3']) assert.equal(p[id], undefined, `h=${h} ${JSON.stringify(p)}`);
+    // - at 500 E3 ends at 1100: E4 goes straight down to 1200, and I1, which it then reaches, moves down
+    if (h === 500) assert.deepEqual(p, { E4: { x: 800, y: 1200 }, C2: { x: 1600, y: 1200 }, I1: { x: 0, y: 1500 } });
+  }
+});
+
+test('a resized node never moves, nor does the code cell of a resized output, and the call leaves no two boxes closer than a gap that were not', () => {
+  let seed = 11;
+  const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const pick = a => a[Math.floor(rnd() * a.length)];
+  const close = ns => { const s = new Set(); for (const a of ns) for (const b of ns) if (a.id < b.id && a.outputNodeId !== b.id && b.outputNodeId !== a.id && tooClose(a, b)) s.add(`${a.id}|${b.id}`); return s; };
+  for (let k = 0; k < 400; k++) {
+    const nodes = [], edges = [];
+    let id = 0;
+    for (const cx of (rnd() < 0.5 ? [0, 800, 1600, 2400, 3200] : [0, 1500, 3000, 4500]).slice(0, 2 + Math.floor(rnd() * 4))) {
+      let y = Math.floor(rnd() * 4) * 100, prev = null;
+      for (let i = 0, n = 1 + Math.floor(rnd() * 4); i < n; i++) {
+        const isCode = rnd() < 0.6, h = (1 + Math.floor(rnd() * 8)) * 50, w = pick([600, 700, 700, 1100, 1300]);
+        const node = { id: `n${id++}`, type: isCode ? 'code' : 'text', x: cx, y, w, h };
+        nodes.push(node);
+        if (isCode && rnd() < 0.5) { const o = cell(`n${id++}`, cx + w + 100, y, 600, (1 + Math.floor(rnd() * 6)) * 100); node.outputNodeId = o.id; nodes.push(o); }
+        if (prev && rnd() < 0.6) edges.push({ fromNode: prev.id, toNode: node.id, fromSide: 'bottom', toSide: 'top', keepRow: false });
+        prev = node;
+        y += h + 100 + Math.floor(rnd() * 3) * 100;
+      }
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = pick(nodes), b = pick(nodes);
+      if (a.x < b.x) edges.push({ fromNode: a.id, toNode: b.id, fromSide: 'right', toSide: 'left', keepRow: rnd() < 0.5 });
+    }
+    const start = apply(nodes, reflowSection(nodes, { riders: ridersOf(nodes, edges) }));
+    const target = pick(start);
+    const grown = start.map(n => (n.id === target.id ? (rnd() < 0.7 ? { ...n, h: n.h + (1 + Math.floor(rnd() * 8)) * 50 } : { ...n, w: n.w + (1 + Math.floor(rnd() * 5)) * 100 }) : n));
+    const p = layoutSection(grown, { moverIds: [target.id], resized: [target.id], riders: ridersOf(grown, edges), hanging: hangingBelow(grown, edges) });
+    const owner = start.find(n => n.outputNodeId === target.id);
+    assert.equal(p[target.id], undefined, `section ${k}: ${target.id} ${JSON.stringify(p)}`);
+    if (owner) assert.equal(p[owner.id], undefined, `section ${k}: ${owner.id} ${JSON.stringify(p)}`);
+    const before = close(grown);
+    for (const pair of close(apply(grown, p))) assert.ok(before.has(pair), `section ${k}: ${pair} ${JSON.stringify(p)}`);
+  }
+});
