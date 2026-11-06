@@ -824,18 +824,13 @@ function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Pa
     if (n.outputNodeId) pinned.add(n.outputNodeId);
   }
   if (opts.columnX !== undefined) touched.add(snapGrid(opts.columnX));
-  // - a resized node keeps its place, and so does the code cell of a resized output, with its output
+  // - a resized node keeps its place, and so does the code cell of a resized output. The output of a
+  //   resized code cell keeps its row but moves right when the cell grew onto it.
   const stays = new Set<string>();
-  for (const id of resized) {
-    const n = map.get(id); if (!n) continue;
-    const memberId = owners.get(id) ?? id;
-    stays.add(id); stays.add(memberId);
-    if (owners.has(id)) continue;
-    const o = map.get(n.outputNodeId ?? ''); if (o) stays.add(o.id);
-  }
+  for (const id of resized) if (map.has(id)) { stays.add(id); stays.add(owners.get(id) ?? id); }
   // - the nodes the operation itself placed, before the pack adds its column: the only ones that
-  //   yield downward to a node above them. A node that stays does not yield.
-  const placed = new Set([...pinned].filter(id => !stays.has(id)));
+  //   yield downward to a node above them. A node that stays does not yield, nor does its output.
+  const placed = new Set([...pinned].filter(id => !stays.has(id) && !stays.has(owners.get(id) ?? '')));
   // - a rider sits on its source's row, so the column of every rider of a node in a touched column is
   //   touched too, and its riders in turn. The pairs run left → right below, and a source is always
   //   in a column left of its rider, so a source is packed before the rider that reads its y.

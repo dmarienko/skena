@@ -2684,6 +2684,17 @@ test('a resized node never moves, nor does the code cell of a resized output, an
     assert.equal(p[target.id], undefined, `section ${k}: ${target.id} ${JSON.stringify(p)}`);
     if (owner) assert.equal(p[owner.id], undefined, `section ${k}: ${owner.id} ${JSON.stringify(p)}`);
     const before = close(grown);
-    for (const pair of close(apply(grown, p))) assert.ok(before.has(pair), `section ${k}: ${pair} ${JSON.stringify(p)}`);
+    const after = apply(grown, p);
+    for (const pair of close(after)) assert.ok(before.has(pair), `section ${k}: ${pair} ${JSON.stringify(p)}`);
+    // - a code cell and its own output may sit within a gap, but never on each other
+    for (const c of after) {
+      const o = after.find(n => n.id === c.outputNodeId);
+      if (o) assert.ok(c.x + c.w <= o.x || o.x + o.w <= c.x || c.y + c.h <= o.y || o.y + o.h <= c.y, `section ${k}: ${c.id} on its output ${JSON.stringify(p)}`);
+    }
   }
+});
+
+test('a code cell widened by hand stays, and its output moves right off it', () => {
+  const nodes = [code('E1', 0, 0, 300, 'O1'), cell('O1', 800, 0)].map(n => (n.id === 'E1' ? { ...n, w: 1100 } : n));
+  assert.deepEqual(layoutSection(nodes, { moverIds: ['E1'], resized: ['E1'] }), { O1: { x: 1200, y: 0 } });
 });
