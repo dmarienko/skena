@@ -43,13 +43,13 @@ Each row is one engine call, one history entry, section fit after.
 
 | Operation | Engine |
 |---|---|
-| Insert after X (`o`, `Alt+X j`, MCP `after`) / beside or above X (`Alt+X h/k/l`, `Ctrl+Shift+H/K/L`, external paste, the chat's note: `add_note` and ＋ canvas) | the new node takes a column slot and that column packs, whatever X's type. After: X's column at X.y + X's row height + GRID. Beside / above: the column one gap right of X (or one new-node width + GRID left of it) at X's row, or X's own column one new-node height + GRID above X. A slot another node already holds is not searched past — the new node packs below that occupant, and on an exact y tie the mover wins and the occupant moves down. A slot outside the canvas (left of x 0, above y 0) is refused: nothing is added. Output column untouched. A code cell forks instead on `h` / `l` (next row). |
+| Insert after X (`o`, `Alt+X j`, MCP `after`) / beside or above X (`Alt+X h/k/l`, `Ctrl+Shift+H/K/L`, external paste, the chat's note: `add_note` and ＋ canvas) | the new node takes a column slot and that column packs, whatever X's type. After: X's column at X.y + X's height + GRID; the new node has no output, so X's output beside it does not count (decided by the user 2026-11-06). Beside / above: the column one gap right of X (or one new-node width + GRID left of it) at X's row, or X's own column one new-node height + GRID above X. A slot another node already holds is not searched past — the new node packs below that occupant, and on an exact y tie the mover wins and the occupant moves down. A slot outside the canvas (left of x 0, above y 0) is refused: nothing is added. Output column untouched. A code cell forks instead on `h` / `l` (next row). |
 | Fork right / left of X (`Alt+X l` / `h`, MCP `forkOf`) | y = X.y. Right: the nearest column, left to right, that starts at or past X's output column x and holds a code cell (decided by the user 2026-09-30); a column that starts before the output column x reaches over X's own column and is not taken. When a new code cell on X's row there would overlap X's own output, it goes one gap under that output instead, y rounded up to the grid (decided by the user 2026-09-30: on H-test the fork of E3 goes to (2500, 1200), under C1, and E3 stays). A slot another node already holds is left to the pack, as for any placed node. With no such column, a new column pair at x = right edge of X's pair + GRID. Left: a new column pair at X's column x − pair width − GRID, refused below 0. Pairs beyond shift sideways if overlapped |
-| Run → output | output cell at (pair's output x, code y); width from content within `[OUTPUT_MIN_W, OUTPUT_MAX_W]`; whatever it now overlaps is bumped (§3.2); if the output is taller than its code, the column below is pushed |
+| Run → output | output cell at (pair's output x, code y); width from content within `[OUTPUT_MIN_W, OUTPUT_MAX_W]`; whatever it now overlaps is bumped (§3.2). An output taller than its code does not push the column below: a node there stays one gap under the code cell, beside the output, and only a node whose own output the new one reaches goes down, with that output (decided by the user 2026-11-06; until then the column below was pushed) |
 | Code height (live, on the user's edits) | h = the text's real need (editor content height + the cell's chrome, measured by the cell) rounded up to `CODE_H_STEP`, min `CODE_MIN_H` (100, one grid row: up to three lines), max `CODE_MAX_H`; recomputed on the user's edits only, so a hand-resized cell keeps its height until its text changes; the column below pushed; shrink pulls the column up |
 | Clear output / delete a node | the column closes the hole (pull up); nothing pulls back sideways (Reflow does) |
 | Paste (§9 of the follow-ups spec), drop, MCP `canvas_add_node` with x,y | placed at the target; whatever it overlaps is bumped (§3.2) |
-| Node moved or resized | its column packs around it (§3.1); anything else it overlaps moves by the overlap, on the shorter axis (§3.2) |
+| Node moved or resized | its column packs around it (§3.1); anything else it overlaps moves by the overlap, on the shorter axis (§3.2). A resized node, by hand or by typing in it, does not move, nor does the code cell of a resized output; the members above it keep their place and the ones below go straight down (decided by the user 2026-11-06) |
 
 "Pull up": a column never keeps a hole larger than one gap.
 
@@ -59,7 +59,9 @@ One algorithm behind every row of §2, run per section:
 
 1. **Vertical.** Every column is packed tight top → bottom, a note column exactly like a code
    column: the first cell keeps its y (snapped), every next cell gets `y = prevBottom + GRID`, and
-   every cell takes the column's x. Cells are ordered by their current y; the mover
+   every cell takes the column's x. `prevBottom` is the bottom of the cell above, not of its output: a
+   cell with an output also goes down until that output clears the outputs above it, and a cell wider
+   than its column until it clears them (decided by the user 2026-11-06). Cells are ordered by their current y; the mover
    (`moverId`, the node the operation inserted, moved or resized) wins a tie, so an inserted cell
    placed at the next cell's y lands above it. Insert / grow pushes down; delete / shrink pulls the
    cells below up to one gap. Kernel badges are not column members: a badge is a marker the user

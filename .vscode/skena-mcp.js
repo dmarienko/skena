@@ -4447,10 +4447,6 @@ function derivePairs(nodes, columns) {
     return { column, outputX, outputW, right, hasOutput };
   });
 }
-function rowBottom(cell, map) {
-  const out = map.get(cell.outputNodeId ?? "");
-  return cell.y + Math.max(cell.h, out && out.y <= cell.y ? out.h : 0);
-}
 function overlaps(a, b) {
   const sepX = a.x + a.w + GRID <= b.x || b.x + b.w + GRID <= a.x;
   const sepY = a.y + a.h + GRID <= b.y || b.y + b.h + GRID <= a.y;
@@ -4483,7 +4479,19 @@ function heldElsewhere(node, riders, map) {
 }
 function keepsRowAgainst(node, cellId, riders, map) {
   const source = map.get(riders.get(node.id) ?? "");
-  return source !== void 0 && snapGrid(source.x) !== snapGrid(node.x) && !sourceOf(cellId, node.id, riders);
+  if (source === void 0 || snapGrid(source.x) === snapGrid(node.x) || sourceOf(cellId, node.id, riders))
+    return false;
+  const cell = map.get(cellId);
+  if (!cell)
+    return true;
+  const seen = /* @__PURE__ */ new Set();
+  for (let up = riders.get(node.id); up !== void 0 && !seen.has(up); up = riders.get(up)) {
+    seen.add(up);
+    const s = map.get(up);
+    if (s && snapGrid(s.x) === snapGrid(cell.x) && s.y > cell.y)
+      return false;
+  }
+  return true;
 }
 function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, sets = { held: /* @__PURE__ */ new Set(), noBump: /* @__PURE__ */ new Set(), placed: /* @__PURE__ */ new Set() }) {
   const { held, noBump, placed } = sets;
@@ -4559,33 +4567,71 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
       return rowStart(y, outX(cell, o, cell.y), o, over, noBump);
     };
     const stayRows = members.filter((m) => stays.has(m.id)).flatMap((m) => [m, map.get(m.outputNodeId ?? "")]).filter((n) => n !== void 0);
+    const clearOutputs = (cell, y, list, outs) => {
+      const o = map.get(cell.outputNodeId ?? "");
+      if (!o || outs.length === 0)
+        return y;
+      const ox = outX(cell, o, cell.y);
+      for (let guard = 0; guard < 16; guard++) {
+        const oy = rowStart(y, ox, o, outs, noBump);
+        const my = rowStart(oy, x, cell, list, noBump);
+        if (my === y)
+          break;
+        y = my;
+      }
+      return y;
+    };
+    const outputOf = (cell) => map.get(cell.outputNodeId ?? "");
     let prevRider = null;
+    const riderOuts = [];
     for (const a of anchored) {
       const source = map.get(riders.get(a.cell.id));
-      const inWay = [.../* @__PURE__ */ new Set([...blocking, source, ...stayRows])].sort(byRow).filter(blocks(a.cell));
-      const y = belowHeld(a.cell, rowStart(prevRider === null ? a.at : Math.max(a.at, prevRider + GRID), x, a.cell, inWay, noBump), inWay);
+      const inWay = [...[.../* @__PURE__ */ new Set([...blocking, source, ...stayRows])].filter(blocks(a.cell)), ...riderOuts].sort(byRow);
+      const from = prevRider === null ? a.at : Math.max(a.at, prevRider + GRID);
+      let start = rowStart(from, x, a.cell, inWay, noBump);
+      if (!sets.reflow && start > a.at) {
+        const deep = inWay.map((n) => {
+          const o2 = outputOf(n);
+          return o2 && own.has(n.id) && o2.y <= n.y ? { ...n, h: Math.max(n.h, o2.y + o2.h - n.y) } : n;
+        }).sort(byRow);
+        start = Math.max(start, Math.min(startY(a.cell), rowStart(from, x, a.cell, deep, noBump)));
+      }
+      const y = belowHeld(a.cell, clearOutputs(a.cell, start, inWay, riderOuts), inWay);
       place(a.cell, y, outputRow(a.cell, y));
       placed.add(a.cell.id);
-      prevRider = rowBottom(a.cell, map);
+      prevRider = a.cell.y + a.cell.h;
+      const o = outputOf(a.cell);
+      if (o)
+        riderOuts.push(o);
     }
     const taken = new Set(anchored.map((a) => a.cell.id));
-    const fixed = anchored.flatMap((a) => [sets.reflow ? a.cell : { ...a.cell, h: rowBottom(a.cell, map) - a.cell.y }, map.get(a.cell.outputNodeId ?? "")].filter((n) => n !== void 0));
+    const fixed = anchored.flatMap((a) => [a.cell, outputOf(a.cell)].filter((n) => n !== void 0));
     const obstacles = [...around, ...fixed, ...stayRows].sort(byRow);
     const otherRiders = around.filter((n) => riders.has(n.id) && held.has(n.id));
     const others = new Set(otherRiders.map((n) => n.id));
     const riderRows = [...fixed, ...otherRiders.filter((n) => placed.has(n.id))].sort(byRow);
     const headRows = [...fixed, ...stayRows, ...around.filter((n) => noBump.has(n.id) && (!others.has(n.id) || placed.has(n.id)))].sort(byRow);
     let prevBottom = null;
+    const prevOuts = [];
+    let prevRowBottom = 0;
+    const stacked = (cell) => {
+      prevBottom = cell.y + cell.h;
+      const o = outputOf(cell);
+      if (o)
+        prevOuts.push(o);
+      prevRowBottom = Math.max(prevBottom, o && o.y <= cell.y ? o.y + o.h : 0);
+    };
     for (const cell of members) {
       if (taken.has(cell.id))
         continue;
       if (under2.has(cell.id)) {
         const source = map.get(riders.get(cell.id));
         const inWay = [.../* @__PURE__ */ new Set([...blocking, source, ...fixed, ...stayRows])].sort(byRow).filter(blocks(cell));
-        const start = prevBottom === null ? rowOf(cell) : Math.max(rowOf(cell), prevBottom + GRID);
-        place(cell, belowHeld(cell, rowStart(start, x, cell, inWay, noBump), inWay));
+        const start = prevBottom === null ? rowOf(cell) : Math.max(rowOf(cell), prevBottom + GRID, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID));
+        const way = [...inWay, ...prevOuts].sort(byRow);
+        place(cell, belowHeld(cell, clearOutputs(cell, rowStart(start, x, cell, way, noBump), way, prevOuts), way));
         placed.add(cell.id);
-        prevBottom = rowBottom(cell, map);
+        stacked(cell);
         continue;
       }
       if (stays.has(cell.id)) {
@@ -4599,7 +4645,7 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
           }
         }
         boxY.set(cell.id, cell.y);
-        prevBottom = rowBottom(cell, map);
+        stacked(cell);
         continue;
       }
       const isHeld = held.has(cell.id);
@@ -4614,26 +4660,15 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
       }
       const keep = (o) => riders.get(o.id) !== cell.id && !below.has(o.id) && !(isHeld && others.has(o.id));
       const pushed = members.slice(0, members.indexOf(cell)).some((m) => sets.stays?.has(m.id));
-      const list = ((prevBottom === null || pushed) && !sets.reflow ? headRows : obstacles).filter(keep);
-      const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter((a) => !above(cell, a.cell)).map((a) => rowBottom(a.cell, map) + GRID));
-      let y = prevBottom === null ? rowStart(Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor), x, cell, list, noBump) : rowStart(Math.max(prevBottom + GRID, floor), x, cell, list, noBump);
-      const out2 = map.get(cell.outputNodeId ?? "");
+      const list = [...((prevBottom === null || pushed) && !sets.reflow ? headRows : obstacles).filter(keep), ...prevOuts].sort(byRow);
+      const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter((a) => !above(cell, a.cell)).map((a) => a.cell.y + a.cell.h + GRID));
+      let y = prevBottom === null ? rowStart(Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor), x, cell, list, noBump) : rowStart(Math.max(prevBottom + GRID, floor, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID)), x, cell, list, noBump);
       const theirs = new Set(anchored.filter((a) => above(cell, a.cell)).map((a) => a.cell.outputNodeId ?? ""));
-      const outRows = sets.reflow ? list : fixed.filter(keep).filter((n) => !theirs.has(n.id));
+      const outRows = [...sets.reflow ? list : fixed.filter(keep).filter((n) => !theirs.has(n.id)), ...prevOuts].sort(byRow);
       boxY.set(cell.id, y);
-      if (out2 && outRows.length > 0) {
-        const ox = outX(cell, out2, cell.y);
-        for (let guard = 0; guard < 16; guard++) {
-          const oy = rowStart(y, ox, out2, outRows, noBump);
-          const my = rowStart(oy, x, cell, list, noBump);
-          if (my === y)
-            break;
-          y = my;
-        }
-      }
-      y = belowHeld(cell, y, list);
+      y = belowHeld(cell, clearOutputs(cell, y, list, outRows), list);
       place(cell, y);
-      prevBottom = rowBottom(cell, map);
+      stacked(cell);
     }
   };
   const sourceMoved = (r) => {
@@ -5059,11 +5094,10 @@ function insertAfter(nodes, afterId) {
   const after = nodes.find((n) => n.id === afterId);
   if (!after)
     return null;
-  const map = byId(nodes);
   const owners = outputOwners(nodes);
   const x = snapGrid(after.x);
   const above = isMember(after, owners) ? nodes.filter((n) => isMember(n, owners) && snapGrid(n.x) === x && n.y <= after.y) : [];
-  return { x, y: Math.max(rowBottom(after, map), ...above.map((n) => rowBottom(n, map))) + GRID };
+  return { x, y: Math.max(after.y + after.h, ...above.map((n) => n.y + n.h)) + GRID };
 }
 function forkOf(nodes, cellId, side, w = NODE_SIZE.code.w) {
   const cell = nodes.find((n) => n.id === cellId);
@@ -5093,7 +5127,7 @@ function placeOutput(nodes, codeId, existing) {
   const pair = pairs.find((p) => p.column.cellIds.includes(codeId));
   if (!pair)
     return null;
-  return { x: pair.outputX, y: snapGrid(code.y), width: existing?.w ?? OUTPUT_MIN_W, height: existing?.h ?? OUTPUT_DEFAULT_H };
+  return { x: pair.outputX, y: code.y, width: existing?.w ?? OUTPUT_MIN_W, height: existing?.h ?? OUTPUT_DEFAULT_H };
 }
 function applyPatchesToCanvas(nodes, p) {
   if (Object.keys(p).length === 0)

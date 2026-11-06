@@ -77,12 +77,12 @@ test('an output cell is placed in its pair column at its code cell y', () => {
 });
 
 // 5
-test('an output taller than its code pushes the column below it', () => {
-  const patches = layoutSection(withOutput(700), { moverIds: ['E2'] });
-  assert.deepEqual(patches, {
-    C2: { x: 2400, y: 800 },
-    E3: { x: 1600, y: 1600 },   // - 800 + 700 + 100
-  });
+test('an output taller than its code pushes only the outputs below it, not the column (decided by the user 2026-11-06)', () => {
+  // - E3 has no output: it stays one gap under E2, beside C2
+  assert.deepEqual(layoutSection(withOutput(700), { moverIds: ['E2'] }), { C2: { x: 2400, y: 800 } });
+  // - E3 has one, which C2 would reach: E3 goes down with it, 800 + 700 + 100
+  const both = [...withOutput(700).map(n => (n.id === 'E3' ? { ...n, outputNodeId: 'C3' } : n)), cell('C3', 2400, 1200)];
+  assert.deepEqual(layoutSection(both, { moverIds: ['E2'] }), { C2: { x: 2400, y: 800 }, E3: { x: 1600, y: 1600 }, C3: { x: 2400, y: 1600 } });
 });
 
 // 6
@@ -183,13 +183,13 @@ test('reflowSection snaps off-column cells back, closes holes and pulls the pair
 });
 
 // 12
-test('insertAfter puts the new node one gap under the row it follows, whatever the anchor is', () => {
+test('insertAfter puts the new node one gap under the node it follows, whatever the anchor is', () => {
   const plain = [code('E1', 1600, 400), note('T1', 0, 0, 300, 300)];
   assert.deepEqual(insertAfter(plain, 'E1'), { x: 1600, y: 800 });
   assert.deepEqual(insertAfter(plain, 'T1'), { x: 0, y: 400 });   // - a note anchors its column too
   assert.equal(insertAfter(plain, 'nope'), null);
   const tall = [code('E1', 1600, 400, 300, 'C1'), cell('C1', 2400, 400, 600, 700)];
-  assert.deepEqual(insertAfter(tall, 'E1'), { x: 1600, y: 1200 });   // - 400 + 700 + 100
+  assert.deepEqual(insertAfter(tall, 'E1'), { x: 1600, y: 800 });   // - beside C1: the new node has no output
 });
 
 // 13
@@ -578,9 +578,7 @@ test('a note sharing a column x with code cells packs into that column on the fi
   const nodes = h4s1();
   assert.equal(overlapCount(nodes), 0);
   const packed = {
-    N8: { x: 1500, y: 1300 },   // - the row under E5, whose output C2 is 700 deep: 500 + 700 + 100
-    E2: { x: 1500, y: 1700 },
-    C4: { x: 2400, y: 1700 },
+    N8: { x: 1500, y: 900 },   // - one gap under E5, beside its 700-deep output C2: 500 + 300 + 100
   };
   for (const mover of ['E1', 'E5', 'E2']) {
     const patches = layoutSection(nodes, { moverIds: [mover] });
@@ -678,7 +676,8 @@ test('a mixed column packs in y order, the code cell taking its output with it',
   assert.deepEqual(patches, {
     E1: { x: 1600, y: 800 },    // - pulled up under T1: 400 + 300 + 100
     C1: { x: 2400, y: 800 },    // - the output rides at its cell's y
-    T2: { x: 1600, y: 1400 },   // - clear of the output, not of the cell: 800 + 500 + 100
+    // - T2 stays at 1300: a pack puts it no higher than one gap under the output, 1400, and an output
+    //   does not push it lower than one gap under the cell, 1200 (decided by the user 2026-11-06)
   });
   assert.deepEqual(layoutSection(apply(nodes, patches), { moverIds: ['E1'] }), {});
 });
@@ -1689,11 +1688,12 @@ test('Reflow leaves no two boxes on top of each other: a head clears what crosse
   assert.deepEqual(reflowSection(a1), {});
   // - E2 is held to N0 and takes its row, 700, with OE2 (500 tall) beside it. E3 heads the rest of
   //   column 1600: its own box clears E2 at 1100, but its output would land on OE2, so it takes 1300.
+  //   N1 has no output: one gap under E3, 1300 + 300 + 100.
   const outs = [note('N0', 900, 600, 1500, 700), note('N1', 1600, 1100, 600, 300), code('E2', 1600, 700, 300, 'OE2'), cell('OE2', 2400, 700, 600, 500),
     { ...code('E3', 1600, 700, 300, 'OE3'), w: 600 }, cell('OE3', 2300, 700, 700, 500), note('N4', 0, 300, 1100, 300)];
   const edges = [edgeTo('N0', 'E2')];
   const p2 = reflowSection(outs, { riders: ridersOf(outs, edges) });
-  assert.deepEqual(p2, { N0: { x: 0, y: 700 }, N1: { x: 1600, y: 1900 }, E3: { x: 1600, y: 1300 }, OE3: { x: 2400, y: 1300 } });
+  assert.deepEqual(p2, { N0: { x: 0, y: 700 }, N1: { x: 1600, y: 1700 }, E3: { x: 1600, y: 1300 }, OE3: { x: 2400, y: 1300 } });
   const a2 = apply(outs, p2);
   assert.deepEqual(intersect(a2), []);
   assert.deepEqual(reflowSection(a2, { riders: ridersOf(a2, edges) }), {});
@@ -2089,14 +2089,14 @@ test('the nodes hanging below a node the user drags down go down by the same amo
 test('an output resized by hand pushes the note it grows onto down; a new output there still moves the note column right', () => {
   // - O, E's output, has just grown from 300 to 500 tall and reaches N. A resize moves N down by the
   //   overlap, 100. As a new output, O moves column 800 right by 800 + 600 + 100 - 800 = 700. Either
-  //   way E2 packs one gap under E's row, which O now ends at 500.
+  //   way E2, which has no output, stays one gap under E.
   const nodes = [code('E', 0, 0, 300, 'O'), cell('O', 800, 0, 600, 500), note('N', 800, 500, 700, 300), code('E2', 0, 400)];
   const patches = layoutSection(nodes, { moverIds: ['O'], resized: ['O'] });
-  assert.deepEqual(patches, { N: { x: 800, y: 600 }, E2: { x: 0, y: 600 } });
+  assert.deepEqual(patches, { N: { x: 800, y: 600 } });
   const after = apply(nodes, patches);
   assert.equal(overlapCount(after), 0);
   assert.deepEqual(layoutSection(after, { moverIds: ['O'], resized: ['O'] }), {});
-  assert.deepEqual(layoutSection(nodes, { moverIds: ['O'] }), { N: { x: 1500, y: 500 }, E2: { x: 0, y: 600 } });
+  assert.deepEqual(layoutSection(nodes, { moverIds: ['O'] }), { N: { x: 1500, y: 500 } });
 });
 
 // 128
@@ -2233,8 +2233,9 @@ test('on load an edge with no keepRow gets true where holding moves nothing; H3 
     const all = marked.map(e => ({ ...e, keepRow: e.keepRow === true }));
     assert.equal(withKeepRow.markKeepRowOnLoad(data.nodes, data.metadata.sections, all), all);
   }
-  // - H4 loses N7 held to N24 and N11 held to N26: a pack of their column moves each off that row
-  assert.deepEqual(kept, { H3: '8 of 8', H4: '13 of 15' });
+  // - H4 loses N7 held to N24, N11 held to N26 and N29 held to N9: a pack of their column moves each off
+  //   that row
+  assert.deepEqual(kept, { H3: '8 of 8', H4: '12 of 15' });
 });
 
 // 137
@@ -2424,10 +2425,11 @@ test('factors: a cell inserted under a held node stays under it, not in the gap 
   const opts = ns => ({ moverIds: ['E3'], riders: ridersOf(ns, all), hanging: hangingBelow(ns, all) });
   const fresh = [...nodes, code('E3', 2400, 1250, 100)];
   assert.deepEqual(layoutSection(fresh, opts(fresh)), {});
-  // - E2 with an output taller than it: the new cell goes under the output, 800 + 700 + 100, and stays there
+  // - E2 with an output taller than it: the new cell, which has no output, goes one gap under E2 beside
+  //   that output, and stays there
   const tall = [...nodes.map(n => (n.id === 'E2' ? { ...n, outputNodeId: 'C2' } : n)), cell('C2', 3200, 800, 600, 700)];
-  assert.deepEqual(insertAfter(tall, 'E2'), { x: 2400, y: 1600 });
-  const freshTall = [...tall, code('E3', 2400, 1600, 100)];
+  assert.deepEqual(insertAfter(tall, 'E2'), { x: 2400, y: 1250 });
+  const freshTall = [...tall, code('E3', 2400, 1250, 100)];
   assert.deepEqual(layoutSection(freshTall, opts(freshTall)), {});
 });
 
@@ -2460,12 +2462,12 @@ test('factors: a held cell\'s new output that would sit on the output of the cel
 });
 
 // 150
-test('a node under a held code cell stays under it when the cell gets a tall output, and a node held to it follows', () => {
-  // - E is held to T's row, 0; its new output O is 700 tall. S sits under E in column 800 and stays under
-  //   it (§3.5): E's row now ends at O's bottom, so S goes to 0 + 700 + 100, and R, held to S, follows.
-  //   O does not reach R there, so E keeps T's row.
+test('a node under a held code cell stays where it is when the cell gets a tall output, and a node held to it waits under the output', () => {
+  // - E is held to T's row, 0; its new output O is 700 tall. S sits one gap under E in column 800, beside
+  //   O, and stays (decided by the user 2026-11-06). R, held to S's row, cannot take it under O: it waits
+  //   one gap under O, 0 + 700 + 100. E keeps T's row: it cannot go under R, whose source S is under E.
   const nodes = [note('T', 0, 0, 700, 300), code('E', 800, 0, 300, 'O'), note('S', 800, 400, 700, 300), cell('O', 1600, 0, 600, 700), note('R', 1600, 400, 600, 300)];
-  settles(nodes, [edgeTo('T', 'E'), edgeTo('S', 'R')], ['O'], { S: { x: 800, y: 800 }, R: { x: 1600, y: 800 } });
+  settles(nodes, [edgeTo('T', 'E'), edgeTo('S', 'R')], ['O'], { R: { x: 1600, y: 800 } });
 });
 
 // 151
@@ -2517,22 +2519,22 @@ test('factors: from the file with C2 inside C1, a drag of E2\'s source or of E2,
 
 // 153
 test('factors: a cell inserted under a held cell whose output sits below its row goes one gap under the rows above, and stays', () => {
-  // - E2 at 800 with C2 moved under C1, to 1400 (test 149). E2's row ends at E2's own bottom, 1150, but
-  //   E3's row, over E2, ends at C1's bottom, 1300: vim o in E2 gives 1300 + 100, beside C2, and the pack
-  //   leaves the new cell there (decided by the user 2026-09-30).
+  // - E2 at 800 with C2 moved under C1, to 1400 (test 149). vim o in E2 gives one gap under E2, 800 + 350
+  //   + 100: the new cell has no output, so the outputs beside it do not move it (decided by the user
+  //   2026-11-06), and the pack leaves it there.
   const state = factorsRun().map(n => (n.id === 'C2' ? { ...n, y: 1400 } : n));
   const edges = [...factorsRunEdges(), edgeDown('E2', 'E9')];
-  assert.deepEqual(insertAfter(state, 'E2'), { x: 2400, y: 1400 });
-  const inserted = settles([...state, code('E9', 2400, 1400, 100)], edges, ['E9'], {});
-  // - E9 runs: its output C9 gets (3200, 1400), on C2, and clears it with E9, 1400 + 300 + 100
-  assert.deepEqual(placeOutput(inserted, 'E9'), { x: 3200, y: 1400, width: 600, height: 300 });
+  assert.deepEqual(insertAfter(state, 'E2'), { x: 2400, y: 1250 });
+  const inserted = settles([...state, code('E9', 2400, 1250, 100)], edges, ['E9'], {});
+  // - E9 runs: its output C9 gets (3200, 1250), on C1 and C2, and clears both with E9, 1400 + 300 + 100
+  assert.deepEqual(placeOutput(inserted, 'E9'), { x: 3200, y: 1250, width: 600, height: 300 });
   const run = [...inserted.map(n => (n.id === 'E9' ? { ...n, outputNodeId: 'C9' } : n)), cell('C9', 3200, 1400)];
   const ran = settles(run, edges, ['C9'], { E9: { x: 2400, y: 1800 }, C9: { x: 3200, y: 1800 } });
   assert.deepEqual(layoutSection(ran, { columnX: 2400, riders: ridersOf(ran, edges), hanging: hangingBelow(ran, edges) }), {});
   // - C1 shrinks to 100: C2 goes back onto E2's row, and E9 packs up to one gap under E2, 800 + 350 + 100,
   //   with its output when it has run
   const shrink = ns => ns.map(n => (n.id === 'C1' ? { ...n, h: 100 } : n));
-  settles(shrink(inserted), edges, ['C1'], { C2: { x: 3200, y: 800 }, E9: { x: 2400, y: 1250 } });
+  settles(shrink(inserted), edges, ['C1'], { C2: { x: 3200, y: 800 } });
   settles(shrink(ran), edges, ['C1'], { C2: { x: 3200, y: 800 }, E9: { x: 2400, y: 1250 }, C9: { x: 3200, y: 1250 } });
 });
 

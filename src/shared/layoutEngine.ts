@@ -337,10 +337,6 @@ export function derivePairs(nodes: EngineNode[], columns: Column[]): Pair[] {
 // - bottom of a column member's row = the taller of the node and its output (a note has none). An output
 //   below its cell's row is left out: a held cell's output that went under the output above it (§3.5)
 //   does not push the cells under that cell down.
-function rowBottom(cell: EngineNode, map: Map<string, EngineNode>): number {
-  const out = map.get(cell.outputNodeId ?? '');
-  return cell.y + Math.max(cell.h, out && out.y <= cell.y ? out.h : 0);
-}
 
 // - two boxes need a full grid gap between them on at least one axis
 function overlaps(a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean {
@@ -399,10 +395,20 @@ function heldElsewhere(node: EngineNode, riders: Map<string, string>, map: Map<s
 
 // - whether `node` keeps its row against the output of `cellId` when that output is a mover (§3.5):
 //   it is held to a source in another column, and `cellId` is not that source, directly or up the
-//   chain — a node held to the cell itself moves with the cell, so the cell cannot go under it
+//   chain — a node held to the cell itself moves with the cell, so the cell cannot go under it. Nor is
+//   a source up the chain a member under the cell in the cell's column: it goes down with the cell too.
 function keepsRowAgainst(node: EngineNode, cellId: string, riders: Map<string, string>, map: Map<string, EngineNode>): boolean {
   const source = map.get(riders.get(node.id) ?? '');
-  return source !== undefined && snapGrid(source.x) !== snapGrid(node.x) && !sourceOf(cellId, node.id, riders);
+  if (source === undefined || snapGrid(source.x) === snapGrid(node.x) || sourceOf(cellId, node.id, riders)) return false;
+  const cell = map.get(cellId);
+  if (!cell) return true;
+  const seen = new Set<string>();
+  for (let up = riders.get(node.id); up !== undefined && !seen.has(up); up = riders.get(up)) {
+    seen.add(up);
+    const s = map.get(up);
+    if (s && snapGrid(s.x) === snapGrid(cell.x) && s.y > cell.y) return false;
+  }
+  return true;
 }
 
 // - pack one column tight top → bottom, whatever the node types in it, around whatever crosses it;
@@ -503,21 +509,47 @@ function packColumn(pair: Pair, nodes: EngineNode[], map: Map<string, EngineNode
     const stayRows = members.filter(m => stays.has(m.id))
       .flatMap(m => [m, map.get(m.outputNodeId ?? '')])
       .filter((n): n is EngineNode => n !== undefined);
+    // - a member packs one gap under the code cell above it, beside that cell's output when the output is
+    //   taller; only its own output has to clear the outputs above, and the member goes down for that
+    //   (decided by the user 2026-11-06). Outside Reflow a member already under such an output stays
+    //   there: the pack pulls it up no higher than one gap under the output, so a pack never moves it up
+    //   beside the output and its first output then moves it back down.
+    const clearOutputs = (cell: EngineNode, y: number, list: EngineNode[], outs: EngineNode[]): number => {
+      const o = map.get(cell.outputNodeId ?? '');
+      if (!o || outs.length === 0) return y;
+      const ox = outX(cell, o, cell.y);
+      for (let guard = 0; guard < 16; guard++) {
+        const oy = rowStart(y, ox, o, outs, noBump);
+        const my = rowStart(oy, x, cell, list, noBump);
+        if (my === y) break;
+        y = my;
+      }
+      return y;
+    };
+    const outputOf = (cell: EngineNode) => map.get(cell.outputNodeId ?? '');
     let prevRider: number | null = null;
+    const riderOuts: EngineNode[] = [];
     for (const a of anchored) {
       const source = map.get(riders.get(a.cell.id)!)!;
-      const inWay = [...new Set([...blocking, source, ...stayRows])].sort(byRow).filter(blocks(a.cell));
-      const y = belowHeld(a.cell, rowStart(prevRider === null ? a.at : Math.max(a.at, prevRider + GRID), x, a.cell, inWay, noBump), inWay);
+      const inWay = [...[...new Set([...blocking, source, ...stayRows])].filter(blocks(a.cell)), ...riderOuts].sort(byRow);
+      const from = prevRider === null ? a.at : Math.max(a.at, prevRider + GRID);
+      let start = rowStart(from, x, a.cell, inWay, noBump);
+      // - one that cannot take its row waits under what is in the way, and outside Reflow no higher than
+      //   one gap under the output of a member there, as a plain member
+      if (!sets.reflow && start > a.at) {
+        const deep = inWay.map(n => { const o = outputOf(n); return o && own.has(n.id) && o.y <= n.y ? { ...n, h: Math.max(n.h, o.y + o.h - n.y) } : n; }).sort(byRow);
+        start = Math.max(start, Math.min(startY(a.cell), rowStart(from, x, a.cell, deep, noBump)));
+      }
+      const y = belowHeld(a.cell, clearOutputs(a.cell, start, inWay, riderOuts), inWay);
       place(a.cell, y, outputRow(a.cell, y));
       placed.add(a.cell.id);
-      prevRider = rowBottom(a.cell, map);
+      prevRider = a.cell.y + a.cell.h;
+      const o = outputOf(a.cell); if (o) riderOuts.push(o);
     }
     // - in y order, and nothing else this pack moves is in the list, so one ordering serves every
     //   member. The riders join it, with their outputs: fixed rows the rest of the column packs around.
-    //   In a regular call a rider reaches down to the bottom of its row, as a stacked member's row does,
-    //   so no member packs in beside the rider's output.
     const taken = new Set(anchored.map(a => a.cell.id));
-    const fixed = anchored.flatMap(a => [sets.reflow ? a.cell : { ...a.cell, h: rowBottom(a.cell, map) - a.cell.y }, map.get(a.cell.outputNodeId ?? '')].filter((n): n is EngineNode => n !== undefined));
+    const fixed = anchored.flatMap(a => [a.cell, outputOf(a.cell)].filter((n): n is EngineNode => n !== undefined));
     const obstacles = [...around, ...fixed, ...stayRows].sort(byRow);
     const otherRiders = around.filter(n => riders.has(n.id) && held.has(n.id));
     const others = new Set(otherRiders.map(n => n.id));
@@ -528,15 +560,26 @@ function packColumn(pair: Pair, nodes: EngineNode[], map: Map<string, EngineNode
     //   the bumps.
     const headRows = [...fixed, ...stayRows, ...around.filter(n => noBump.has(n.id) && (!others.has(n.id) || placed.has(n.id)))].sort(byRow);
     let prevBottom: number | null = null;
+    // - the outputs of the members this pack has stacked so far
+    const prevOuts: EngineNode[] = [];
+    // - and the bottom of the cell above with its output when that is on the cell's row and taller
+    let prevRowBottom = 0;
+    const stacked = (cell: EngineNode) => {
+      prevBottom = cell.y + cell.h;
+      const o = outputOf(cell); if (o) prevOuts.push(o);
+      prevRowBottom = Math.max(prevBottom, o && o.y <= cell.y ? o.y + o.h : 0);
+    };
     for (const cell of members) {
       if (taken.has(cell.id)) continue;
       if (under.has(cell.id)) {
         const source = map.get(riders.get(cell.id)!)!;
         const inWay = [...new Set([...blocking, source, ...fixed, ...stayRows])].sort(byRow).filter(blocks(cell));
-        const start = prevBottom === null ? rowOf(cell)! : Math.max(rowOf(cell)!, prevBottom + GRID);
-        place(cell, belowHeld(cell, rowStart(start, x, cell, inWay, noBump), inWay));
+        // - no higher than one gap under the output above, as a plain member
+        const start = prevBottom === null ? rowOf(cell)! : Math.max(rowOf(cell)!, prevBottom + GRID, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID));
+        const way = [...inWay, ...prevOuts].sort(byRow);
+        place(cell, belowHeld(cell, clearOutputs(cell, rowStart(start, x, cell, way, noBump), way, prevOuts), way));
         placed.add(cell.id);
-        prevBottom = rowBottom(cell, map);
+        stacked(cell);
         continue;
       }
       // - a node that stays keeps x and y; its output moves right only off the cell, and keeps its y
@@ -547,7 +590,7 @@ function packColumn(pair: Pair, nodes: EngineNode[], map: Map<string, EngineNode
           if (o.x !== ox) { if (patches) patches[o.id] = { x: ox, y: o.y }; o.x = ox; }
         }
         boxY.set(cell.id, cell.y);
-        prevBottom = rowBottom(cell, map);
+        stacked(cell);
         continue;
       }
       // - a member clears what no bump will move by a gap on either side, and a plain member packs
@@ -569,33 +612,25 @@ function packColumn(pair: Pair, nodes: EngineNode[], map: Map<string, EngineNode
       // - so does a member a node that stays pushes down: it goes straight down, and the bumps move what
       //   it now reaches, rather than the member jumping under a wide node crossing the column
       const pushed = members.slice(0, members.indexOf(cell)).some(m => sets.stays?.has(m.id));
-      const list = ((prevBottom === null || pushed) && !sets.reflow ? headRows : obstacles).filter(keep);
+      // - and every member clears the outputs of the members above it: one wider than its column reaches
+      //   under them
+      const list = [...((prevBottom === null || pushed) && !sets.reflow ? headRows : obstacles).filter(keep), ...prevOuts].sort(byRow);
       // - the member stays under every held node it sat under, even one that is a mover or whose source
       //   moved: it goes down with that node as with a plain member over it
-      const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter(a => !above(cell, a.cell)).map(a => rowBottom(a.cell, map) + GRID));
+      const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter(a => !above(cell, a.cell)).map(a => a.cell.y + a.cell.h + GRID));
       let y = prevBottom === null
         ? rowStart(Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor), x, cell, list, noBump)
-        : rowStart(Math.max(prevBottom + GRID, floor), x, cell, list, noBump);
+        : rowStart(Math.max(prevBottom + GRID, floor, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID)), x, cell, list, noBump);
       // - a member's output clears them too, at the member's row and the x `place` gives it: on Reflow
       //   all of them, in a regular call the held rows of this column, since no bump parts two nodes of
-      //   a packed column
-      const out = map.get(cell.outputNodeId ?? '');
+      //   a packed column; and always the outputs of the members stacked above it
       // - not the output of a held cell below this member: that output goes under this one's instead
       const theirs = new Set(anchored.filter(a => above(cell, a.cell)).map(a => a.cell.outputNodeId ?? ''));
-      const outRows = sets.reflow ? list : fixed.filter(keep).filter(n => !theirs.has(n.id));
+      const outRows = [...(sets.reflow ? list : fixed.filter(keep).filter(n => !theirs.has(n.id))), ...prevOuts].sort(byRow);
       boxY.set(cell.id, y);
-      if (out && outRows.length > 0) {
-        const ox = outX(cell, out, cell.y);
-        for (let guard = 0; guard < 16; guard++) {
-          const oy = rowStart(y, ox, out, outRows, noBump);
-          const my = rowStart(oy, x, cell, list, noBump);
-          if (my === y) break;
-          y = my;
-        }
-      }
-      y = belowHeld(cell, y, list);
+      y = belowHeld(cell, clearOutputs(cell, y, list, outRows), list);
       place(cell, y);
-      prevBottom = rowBottom(cell, map);
+      stacked(cell);
     }
   };
   // - except a held node that is a mover, or whose source moved in this call: it takes its row, and the
@@ -1066,18 +1101,18 @@ export function reflowSection(input: EngineNode[], opts: { riders?: Map<string, 
 }
 
 /**
- * Where a new node goes after `afterId`: its column, one gap below its row and below the row of every
- * member of the column at or above it, as the pack stacks the new node. Null when there is no such node.
+ * Where a new node goes after `afterId`: its column, one gap below it and below every member of the
+ * column at or above it, as the pack stacks the new node, which has no output yet. Null when there is no
+ * such node.
  */
 export function insertAfter(nodes: EngineNode[], afterId: string): { x: number; y: number } | null {
   const after = nodes.find(n => n.id === afterId);
   if (!after) return null;
-  const map = byId(nodes);
   const owners = outputOwners(nodes);
   const x = snapGrid(after.x);
-  // - a member above whose output reaches past a held cell's row (§3.5) ends the row lower than that cell
+  // - a member above that reaches past a held cell's row (§3.5) ends lower than that cell
   const above = isMember(after, owners) ? nodes.filter(n => isMember(n, owners) && snapGrid(n.x) === x && n.y <= after.y) : [];
-  return { x, y: Math.max(rowBottom(after, map), ...above.map(n => rowBottom(n, map))) + GRID };
+  return { x, y: Math.max(after.y + after.h, ...above.map(n => n.y + n.h)) + GRID };
 }
 
 /**
@@ -1141,7 +1176,8 @@ export function placeOutput(nodes: EngineNode[], codeId: string, existing?: { w:
   const pairs = derivePairs(nodes, deriveColumns(nodes));
   const pair = pairs.find(p => p.column.cellIds.includes(codeId));
   if (!pair) return null;
-  return { x: pair.outputX, y: snapGrid(code.y), width: existing?.w ?? OUTPUT_MIN_W, height: existing?.h ?? OUTPUT_DEFAULT_H };
+  // - level with the cell: code heights step by 50, so a cell's y is often off the 100 grid
+  return { x: pair.outputX, y: code.y, width: existing?.w ?? OUTPUT_MIN_W, height: existing?.h ?? OUTPUT_DEFAULT_H };
 }
 
 /**
