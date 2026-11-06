@@ -332,6 +332,9 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   const previewElRef = useRef<HTMLDivElement | null>(null);
   // - the shown code's scroll, while there are marks to keep level with their lines
   const hasMarks = marks.length > 0;
+  // - read by the editor's scroll listener, which is added once per editor
+  const hasMarksRef = useRef(hasMarks);
+  hasMarksRef.current = hasMarks;
   useEffect(() => {
     const el = previewElRef.current;
     if (!el || !hasMarks) return;
@@ -347,7 +350,8 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   const swapLogRef = useRef<SwapLog | null>(null);
   const onEditorMount = useCallback<OnMount>((editorInstance, monacoInstance) => {
     editorRef.current = editorInstance;
-    editorInstance.onDidScrollChange(e => { if (e.scrollTopChanged) setCodeScroll(e.scrollTop); });
+    // - a cell with no marks has nothing to keep level with its lines: no render per scroll frame
+    editorInstance.onDidScrollChange(e => { if (e.scrollTopChanged && hasMarksRef.current) setCodeScroll(e.scrollTop); });
     const mountedAt = performance.now();
     rememberMetrics(editorFont, editorInstance.getOption(monacoInstance.editor.EditorOption.fontInfo));
     cursorMovedRef.current = false;
