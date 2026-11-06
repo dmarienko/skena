@@ -4659,14 +4659,22 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
         }
       }
       const keep = (o) => riders.get(o.id) !== cell.id && !below.has(o.id) && !(isHeld && others.has(o.id));
-      const pushed = members.slice(0, members.indexOf(cell)).some((m) => sets.stays?.has(m.id));
-      const list = [...((prevBottom === null || pushed) && !sets.reflow ? headRows : obstacles).filter(keep), ...prevOuts].sort(byRow);
+      const list = [...(prevBottom === null && !sets.reflow ? headRows : obstacles).filter(keep), ...prevOuts].sort(byRow);
       const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter((a) => !above(cell, a.cell)).map((a) => a.cell.y + a.cell.h + GRID));
-      let y = prevBottom === null ? rowStart(Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor), x, cell, list, noBump) : rowStart(Math.max(prevBottom + GRID, floor, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID)), x, cell, list, noBump);
+      const from = prevBottom === null ? Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor) : Math.max(prevBottom + GRID, floor, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID));
       const theirs = new Set(anchored.filter((a) => above(cell, a.cell)).map((a) => a.cell.outputNodeId ?? ""));
       const outRows = [...sets.reflow ? list : fixed.filter(keep).filter((n) => !theirs.has(n.id)), ...prevOuts].sort(byRow);
-      boxY.set(cell.id, y);
-      y = belowHeld(cell, clearOutputs(cell, y, list, outRows), list);
+      const rowIn = (around2) => belowHeld(cell, clearOutputs(cell, rowStart(from, x, cell, around2, noBump), around2, outRows), around2);
+      let y = rowIn(list);
+      if (!sets.reflow && y > startY(cell) && !sets.movers?.has(cell.id)) {
+        const givesWay = (o) => isMember(o, owners) && snapGrid(o.x) < x && !noBump.has(o.id);
+        if (list.some(givesWay)) {
+          const pushed = rowIn(list.filter((o) => !givesWay(o)));
+          if (pushed >= startY(cell))
+            y = pushed;
+        }
+      }
+      boxY.set(cell.id, rowStart(from, x, cell, list, noBump));
       place(cell, y);
       stacked(cell);
     }
@@ -4784,7 +4792,7 @@ function nextBump(nodes, owners, pinned, active) {
   }
   return null;
 }
-function resolveBumps(nodes, owners, riders, pinned, placed, keepPlace, active, movedOutputs, hanging, opts = {}) {
+function resolveBumps(nodes, owners, riders, pinned, placed, keepPlace, active, movedOutputs, hanging, stays, opts = {}) {
   const map = byId(nodes);
   const before = nodes.map((n) => ({ node: n, x: n.x, y: n.y }));
   for (let guard = opts.maxSteps ?? nodes.length * 4 + 32; guard > 0; guard--) {
@@ -4797,7 +4805,7 @@ function resolveBumps(nodes, owners, riders, pinned, placed, keepPlace, active, 
     const dx = other.x < mover.x && !makesRoom || owners.has(other.id) || column.some((n) => pinned.has(n.id) || n.id === mover.id) ? 0 : gridUp(mover.x + mover.w + GRID - other.x);
     const dy = mover.y + mover.h + GRID - other.y;
     const drop = other.y + other.h + GRID - mover.y;
-    const yields = other.y < mover.y && (placed.has(mover.id) || pinned.has(mover.id) && !keepPlace.has(mover.id));
+    const yields = other.y < mover.y && (placed.has(mover.id) || pinned.has(mover.id) && !keepPlace.has(mover.id)) && !bumpGroup(mover, nodes, owners, map, true).some((n) => stays.has(n.id));
     const sideways = dx !== 0 && (makesRoom || (yields ? dx <= drop : other.y < mover.y || dx <= dy));
     const held = /* @__PURE__ */ new Set([mover.id, owners.get(mover.id) ?? mover.outputNodeId ?? ""]);
     if (sideways)
@@ -4812,7 +4820,7 @@ function resolveBumps(nodes, owners, riders, pinned, placed, keepPlace, active, 
       }
     else {
       const group = bumpGroup(other, nodes, owners, map, true).filter((n) => !pinned.has(n.id) && !held.has(n.id));
-      for (const n of withRiders(group, nodes, owners, riders, hanging, map, pinned, mover).filter((n2) => !held.has(n2.id))) {
+      for (const n of withRiders(group, nodes, owners, riders, hanging, map, pinned, mover).filter((n2) => !held.has(n2.id) && !stays.has(n2.id))) {
         n.y += dy;
         active.add(n.id);
       }
@@ -4904,7 +4912,7 @@ function layoutCall(input, opts, recheck) {
   const packed = new Set(pairs.filter((p) => touched.has(p.column.x)));
   const makeRoom = (pair, moved) => {
     const members = pair.column.cellIds.map((id) => map.get(id));
-    if (members.some((n) => placed.has(n.id) || wentUnder.has(n.id)))
+    if (members.some((n) => placed.has(n.id) || wentUnder.has(n.id) || stays.has(n.id)))
       return;
     for (const id of sets.movedOutputs) {
       const o = map.get(id);
@@ -4997,7 +5005,7 @@ function layoutCall(input, opts, recheck) {
       break;
     }
     const report = {};
-    resolveBumps(nodes, owners, riders, pinned, placed, held, /* @__PURE__ */ new Set([...movers, ...Object.keys(moved)]), sets.movedOutputs, hanging, { report, maxSteps: opts.maxSteps });
+    resolveBumps(nodes, owners, riders, pinned, placed, held, /* @__PURE__ */ new Set([...movers, ...Object.keys(moved)]), sets.movedOutputs, hanging, stays, { report, maxSteps: opts.maxSteps });
     if (report.capped) {
       if (opts.report)
         opts.report.capped = true;

@@ -289,6 +289,13 @@ N went under W instead; on the H3 fixture it moved M4 from y 2000 to 3800. With 
 two boxes intersecting (a code cell and its own output apart) 0, and Reflows that leave two boxes
 closer than a gap 0 (at 26cf0ab: 149 and 231 of 3000; at 76e4ec4: 125 and 257).
 
+**The wide node gives way in every call (decided by the user 2026-11-06).** Outside Reflow, a member that the
+call moves down does not go under a wide member of a column on the left reaching into its column when a bump can
+move that node: the member goes straight down and the bump moves the wide node down. A member moving up, or one the
+operation placed, still stops under it, and a node lying across the column from its own x or from the right is still
+an obstacle (test 19). Example: on the box-grid-details canvas E4's first output has to clear E3's, so E4 goes from
+1100 to 1200; I1, 1300 wide from column 0, moves from 1400 to 1500 instead of E4 going under it to 2300.
+
 **Reflow.** Reflow's tight pass runs again while it still moves a column, at most 8 rounds, then
 packs every column once more: a column's width is read off the members that stay clear of the next
 column, so moving a column changes which of its neighbour's members span. Measured: 3 rounds on H1's

@@ -608,27 +608,36 @@ function packColumn(pair: Pair, nodes: EngineNode[], map: Map<string, EngineNode
       const keep = (o: EngineNode) => riders.get(o.id) !== cell.id && !below.has(o.id) && !(isHeld && others.has(o.id));
       // - the head keeps its own y against a node a bump can still move (§3.4), and starts from `headY`
       //   each round, so it comes back up once what it cleared has moved on
-      // - on Reflow the head clears obstacles like a stacked member: no bump runs after this pack
-      // - so does a member a node that stays pushes down: it goes straight down, and the bumps move what
-      //   it now reaches, rather than the member jumping under a wide node crossing the column
-      const pushed = members.slice(0, members.indexOf(cell)).some(m => sets.stays?.has(m.id));
+      // - on Reflow every member clears obstacles: no bump runs after this pack
       // - and every member clears the outputs of the members above it: one wider than its column reaches
       //   under them
-      const list = [...((prevBottom === null || pushed) && !sets.reflow ? headRows : obstacles).filter(keep), ...prevOuts].sort(byRow);
+      const list = [...(prevBottom === null && !sets.reflow ? headRows : obstacles).filter(keep), ...prevOuts].sort(byRow);
       // - the member stays under every held node it sat under, even one that is a mover or whose source
       //   moved: it goes down with that node as with a plain member over it
       const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter(a => !above(cell, a.cell)).map(a => a.cell.y + a.cell.h + GRID));
-      let y = prevBottom === null
-        ? rowStart(Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor), x, cell, list, noBump)
-        : rowStart(Math.max(prevBottom + GRID, floor, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID)), x, cell, list, noBump);
+      const from = prevBottom === null
+        ? Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor)
+        : Math.max(prevBottom + GRID, floor, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID));
       // - a member's output clears them too, at the member's row and the x `place` gives it: on Reflow
       //   all of them, in a regular call the held rows of this column, since no bump parts two nodes of
       //   a packed column; and always the outputs of the members stacked above it
       // - not the output of a held cell below this member: that output goes under this one's instead
       const theirs = new Set(anchored.filter(a => above(cell, a.cell)).map(a => a.cell.outputNodeId ?? ''));
       const outRows = [...(sets.reflow ? list : fixed.filter(keep).filter(n => !theirs.has(n.id))), ...prevOuts].sort(byRow);
-      boxY.set(cell.id, y);
-      y = belowHeld(cell, clearOutputs(cell, y, list, outRows), list);
+      const rowIn = (around: EngineNode[]) => belowHeld(cell, clearOutputs(cell, rowStart(from, x, cell, around, noBump), around, outRows), around);
+      let y = rowIn(list);
+      // - outside Reflow a member this call moves down does not go under a wide member of a column on the
+      //   left reaching into this one that a bump can move: the bumps move that node down instead, as the
+      //   wide node gives way on Reflow (decided by the user 2026-09-24 for Reflow, 2026-11-06 here). A
+      //   member moving up, or one the user put there, still stops under it.
+      if (!sets.reflow && y > startY(cell) && !sets.movers?.has(cell.id)) {
+        const givesWay = (o: EngineNode) => isMember(o, owners) && snapGrid(o.x) < x && !noBump.has(o.id);
+        if (list.some(givesWay)) {
+          const pushed = rowIn(list.filter(o => !givesWay(o)));
+          if (pushed >= startY(cell)) y = pushed;
+        }
+      }
+      boxY.set(cell.id, rowStart(from, x, cell, list, noBump));
       place(cell, y);
       stacked(cell);
     }
@@ -751,7 +760,9 @@ function nextBump(nodes: EngineNode[], owners: Map<string, string>, pinned: Set<
  * does not actually reach is left alone. `report.capped` is set when the walk ran out of steps with
  * overlaps still on the section.
  */
-function resolveBumps(nodes: EngineNode[], owners: Map<string, string>, riders: Map<string, string>, pinned: Set<string>, placed: Set<string>, keepPlace: Set<string>, active: Set<string>, movedOutputs: Set<string>, hanging: Map<string, string[]>, opts: { report?: { capped?: boolean }; maxSteps?: number } = {}): void {
+// - `stays` = the nodes that keep their place whatever happens (`LayoutOpts.resized`): no step moves them,
+//   so a node does not yield when what it would take down with it holds one, and a bump does not carry one
+function resolveBumps(nodes: EngineNode[], owners: Map<string, string>, riders: Map<string, string>, pinned: Set<string>, placed: Set<string>, keepPlace: Set<string>, active: Set<string>, movedOutputs: Set<string>, hanging: Map<string, string[]>, stays: Set<string>, opts: { report?: { capped?: boolean }; maxSteps?: number } = {}): void {
   const map = byId(nodes);
   const before = nodes.map(n => ({ node: n, x: n.x, y: n.y }));
   // - the cap is a real limit, not a formality: a dense section (a diagonal staircase, a tight grid)
@@ -786,7 +797,8 @@ function resolveBumps(nodes: EngineNode[], owners: Map<string, string>, riders: 
     //   smaller of the two wins, ties sideways, the same comparison the other direction uses. A node
     //   the operation placed yields, and so does a cell pinned only because this call packs its column.
     //   A held node keeps its place, and so does a node no pack of this call laid out.
-    const yields = other.y < mover.y && (placed.has(mover.id) || (pinned.has(mover.id) && !keepPlace.has(mover.id)));
+    const yields = other.y < mover.y && (placed.has(mover.id) || (pinned.has(mover.id) && !keepPlace.has(mover.id)))
+      && !bumpGroup(mover, nodes, owners, map, true).some(n => stays.has(n.id));
     const sideways = dx !== 0 && (makesRoom || (yields ? dx <= drop : other.y < mover.y || dx <= dy));
     // - the down group is the node in the way and what sits under it in its column, and that can
     //   hold the node doing the bumping too, which then rides down with them and leaves the overlap
@@ -803,7 +815,7 @@ function resolveBumps(nodes: EngineNode[], owners: Map<string, string>, riders: 
     else if (yields) for (const n of withRiders(bumpGroup(mover, nodes, owners, map, true), nodes, owners, riders, new Map(), map, pinned, other)) { n.y += drop; active.add(n.id); }
     else {
       const group = bumpGroup(other, nodes, owners, map, true).filter(n => !pinned.has(n.id) && !held.has(n.id));
-      for (const n of withRiders(group, nodes, owners, riders, hanging, map, pinned, mover).filter(n => !held.has(n.id))) { n.y += dy; active.add(n.id); }
+      for (const n of withRiders(group, nodes, owners, riders, hanging, map, pinned, mover).filter(n => !held.has(n.id) && !stays.has(n.id))) { n.y += dy; active.add(n.id); }
     }
   }
   // - the last allowed step may be the one that cleared the section: out of steps is not out of
@@ -905,7 +917,7 @@ function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Pa
   //   instead.
   const makeRoom = (pair: Pair, moved: Patches) => {
     const members = pair.column.cellIds.map(id => map.get(id)!);
-    if (members.some(n => placed.has(n.id) || wentUnder.has(n.id))) return;
+    if (members.some(n => placed.has(n.id) || wentUnder.has(n.id) || stays.has(n.id))) return;
     for (const id of sets.movedOutputs!) {
       const o = map.get(id)!;
       if (snapGrid(o.x) > pair.column.x || !members.some(m => !heldElsewhere(m, riders, map) && !spansNext(m, nodes, owners) && overlaps(o, m))) continue;
@@ -1000,7 +1012,7 @@ function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Pa
     follow(was, moved);
     if (pass > 0 && Object.keys(moved).length === 0) { settled = true; break; }
     const report: { capped?: boolean } = {};
-    resolveBumps(nodes, owners, riders, pinned, placed, held, new Set([...movers, ...Object.keys(moved)]), sets.movedOutputs!, hanging, { report, maxSteps: opts.maxSteps });
+    resolveBumps(nodes, owners, riders, pinned, placed, held, new Set([...movers, ...Object.keys(moved)]), sets.movedOutputs!, hanging, stays, { report, maxSteps: opts.maxSteps });
     if (report.capped) { if (opts.report) opts.report.capped = true; if (pass === 0) settled = true; break; }
     if (pass === 0) first = nodes.map(n => ({ node: n, x: n.x, y: n.y }));
     const reread = rereadSlots();
