@@ -27,8 +27,10 @@ export interface Pair { column: Column; outputX: number; outputW: number; right:
 //   builds it from the canvas edges with `hangingBelow` below.
 // - `draggedFrom` = where each node the user dragged sat before the drag. The call sees them already
 //   moved, so without it the nodes hanging below a node dragged down would stay where they are.
-// - `resized` = the movers the user resized by hand. A resized output is not a moved output (§3.5): it
-//   pushes what it grows onto with the ordinary bumps, and no column moves right to make room for it.
+// - `resized` = the movers whose size changed, by hand or by typing in them. A resized output is not a
+//   moved output (§3.5): it pushes what it grows onto with the ordinary bumps, and no column moves right
+//   to make room for it. A resized member of a column keeps its row against what a bump can move: the
+//   user is typing in it or holding its edge, so what it now reaches moves, not it.
 // - `insertedIds`: movers the operation put right under the node they were added from (`insertAfter`:
 //   `o`, a downward add, an MCP add with `after`). On a y tie with a node held to another row they go
 //   first, as a node the user dropped there does (§3.5).
@@ -43,8 +45,9 @@ export interface LayoutOpts { moverIds?: Iterable<string>; columnX?: number; rid
 //   node held to another cell's row in a packed column, with its code cell; `wentUnder` = the held
 //   nodes such a code cell went under in this call, whose columns keep their x (§3.5); `hanging` = the
 //   nodes that move down with a node (`LayoutOpts.hanging`); `movers` = the call's movers, `dropped` = those
-//   the user dropped (`LayoutOpts.draggedFrom`), `startY` = every node's y when the call began.
-interface PackSets { held: Set<string>; noBump: Set<string>; placed: Set<string>; headY?: Map<string, number>; reflow?: boolean; movedOutputs?: Set<string>; wentUnder?: Set<string>; hanging?: Map<string, string[]>; movers?: Set<string>; dropped?: Set<string>; startY?: Map<string, number> }
+//   the user dropped (`LayoutOpts.draggedFrom`), `startY` = every node's y when the call began,
+//   `resized` = `LayoutOpts.resized`.
+interface PackSets { held: Set<string>; noBump: Set<string>; placed: Set<string>; headY?: Map<string, number>; reflow?: boolean; movedOutputs?: Set<string>; wentUnder?: Set<string>; hanging?: Map<string, string[]>; movers?: Set<string>; dropped?: Set<string>; startY?: Map<string, number>; resized?: Set<string> }
 
 const byId = (nodes: EngineNode[]) => new Map(nodes.map(n => [n.id, n] as const));
 
@@ -539,7 +542,9 @@ function packColumn(pair: Pair, nodes: EngineNode[], map: Map<string, EngineNode
       // - the head keeps its own y against a node a bump can still move (§3.4), and starts from `headY`
       //   each round, so it comes back up once what it cleared has moved on
       // - on Reflow the head clears obstacles like a stacked member: no bump runs after this pack
-      const list = (prevBottom === null && !sets.reflow ? headRows : obstacles).filter(keep);
+      // - a resized member clears what the head clears: it stays where the user is typing or resizing
+      //   it, and the bumps move what it now reaches
+      const list = (!sets.reflow && (prevBottom === null || sets.resized?.has(cell.id)) ? headRows : obstacles).filter(keep);
       // - the member stays under every held node it sat under, even one that is a mover or whose source
       //   moved: it goes down with that node as with a plain member over it
       const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter(a => !above(cell, a.cell)).map(a => rowBottom(a.cell, map) + GRID));
@@ -826,7 +831,7 @@ function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Pa
   }
   const wentUnder = new Set<string>();
   const inserted = new Set(opts.insertedIds ?? []);
-  const sets: PackSets = { held, noBump, placed: new Set(), movedOutputs: new Set([...movers].filter(id => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter(id => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map(n => [n.id, n.y] as const)) };
+  const sets: PackSets = { held, noBump, placed: new Set(), movedOutputs: new Set([...movers].filter(id => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter(id => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map(n => [n.id, n.y] as const)), resized };
   const packed = new Set(pairs.filter(p => touched.has(p.column.x)));
   // - an output the operation placed or moved that lands on a member of a packed column at or right of
   //   it, held to no other column's row and clear of the next column, moves that column right before it

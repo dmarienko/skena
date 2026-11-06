@@ -4042,7 +4042,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         nodes: canvasRef.current.nodes.map(n => n.id === id ? { ...n, height } : n),
       };
       setNodes(nds => nds.map(n => n.id === id ? { ...n, style: { ...n.style, height }, height } : n));
-      runEngine({ nodeId: id }, { moverIds: [id] });
+      // - `resized`: the cell the user is typing in stays put, what it now reaches moves
+      runEngine({ nodeId: id }, { moverIds: [id], resized: [id] });
       scheduleSave();
     };
     window.addEventListener('skena:codeHeight', handler);

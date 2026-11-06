@@ -4593,7 +4593,7 @@ function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, 
         }
       }
       const keep = (o) => riders.get(o.id) !== cell.id && !below.has(o.id) && !(isHeld && others.has(o.id));
-      const list = (prevBottom === null && !sets.reflow ? headRows : obstacles).filter(keep);
+      const list = (!sets.reflow && (prevBottom === null || sets.resized?.has(cell.id)) ? headRows : obstacles).filter(keep);
       const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter((a) => !above(cell, a.cell)).map((a) => rowBottom(a.cell, map) + GRID));
       let y = prevBottom === null ? rowStart(Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor), x, cell, list, noBump) : rowStart(Math.max(prevBottom + GRID, floor), x, cell, list, noBump);
       const out2 = map.get(cell.outputNodeId ?? "");
@@ -4837,7 +4837,7 @@ function layoutCall(input, opts, recheck) {
       }
   const wentUnder = /* @__PURE__ */ new Set();
   const inserted = new Set(opts.insertedIds ?? []);
-  const sets = { held, noBump, placed: /* @__PURE__ */ new Set(), movedOutputs: new Set([...movers].filter((id) => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter((id) => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map((n) => [n.id, n.y])) };
+  const sets = { held, noBump, placed: /* @__PURE__ */ new Set(), movedOutputs: new Set([...movers].filter((id) => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter((id) => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map((n) => [n.id, n.y])), resized };
   const packed = new Set(pairs.filter((p) => touched.has(p.column.x)));
   const makeRoom = (pair, moved) => {
     const members = pair.column.cellIds.map((id) => map.get(id));

@@ -2602,3 +2602,40 @@ test('§3.5: a cell added under E28 goes between E28 and the cell below it, whic
   const y = (id) => p[id]?.y ?? nodes.find(n => n.id === id).y;
   assert.ok(y('E28') < y('E30') && y('E30') < y('E27'), JSON.stringify(p));
 });
+
+// - the user's box-grid-details canvas of 2026-11-06: I1, an image 1100 wide under note N2, reaches into
+//   the column of E2, E3, E4. Typing in E4 grows it from 100 to 250, one gap short of I1's top.
+const details = (e4h) => [
+  note('N1', 0, 0, 700, 300),
+  code('E1', 800, 0, 300, 'C1'),
+  cell('C1', 1600, 0),
+  code('E2', 800, 400, 150),
+  note('N2', 0, 400, 700, 800),
+  { id: 'I1', type: 'file', x: 0, y: 1350, w: 1100, h: 800 },
+  code('E3', 800, 650, 150, 'C3'),
+  cell('C3', 1600, 650),
+  code('E4', 800, 1050, e4h, 'C2'),
+  cell('C2', 1600, 1050),
+];
+const detailsEdges = [
+  { fromNode: 'N1', toNode: 'E1', fromSide: 'right', toSide: 'left', keepRow: true },
+  { fromNode: 'E1', toNode: 'C1', fromSide: 'right', toSide: 'left' },
+  { fromNode: 'E1', toNode: 'E2', fromSide: 'bottom', toSide: 'top', keepRow: false },
+  { fromNode: 'N1', toNode: 'N2', fromSide: 'bottom', toSide: 'top', keepRow: false },
+  { fromNode: 'N2', toNode: 'I1', fromSide: 'bottom', toSide: 'top', keepRow: false },
+  { fromNode: 'E2', toNode: 'E3', fromSide: 'bottom', toSide: 'top', keepRow: false },
+  { fromNode: 'E3', toNode: 'E4', fromSide: 'bottom', toSide: 'top', keepRow: false },
+  { fromNode: 'N2', toNode: 'E3', fromSide: 'right', toSide: 'left', keepRow: true },
+  { fromNode: 'E4', toNode: 'C2', fromSide: 'right', toSide: 'left' },
+  { fromNode: 'E3', toNode: 'C3', fromSide: 'right', toSide: 'left' },
+];
+test('a cell that grows while the user types in it keeps its place: the wide node it now reaches moves down', () => {
+  const nodes = details(250);
+  const p = layoutSection(nodes, { moverIds: ['E4'], resized: ['E4'], riders: ridersOf(nodes, detailsEdges), hanging: hangingBelow(nodes, detailsEdges) });
+  assert.equal(p.E4, undefined, JSON.stringify(p));
+  assert.equal(p.C2, undefined, JSON.stringify(p));
+  assert.deepEqual(p.I1, { x: 0, y: 1400 }, JSON.stringify(p));
+  const after = apply(nodes, p);
+  for (const a of after) for (const b of after) if (a.id < b.id && !(a.outputNodeId === b.id || b.outputNodeId === a.id)) assert.ok(!tooClose(a, b), `${a.id} ${b.id} ${JSON.stringify(p)}`);
+  assert.deepEqual(layoutSection(after, { moverIds: ['E4'], resized: ['E4'], riders: ridersOf(after, detailsEdges), hanging: hangingBelow(after, detailsEdges) }), {});
+});
