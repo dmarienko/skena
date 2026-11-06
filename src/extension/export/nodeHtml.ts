@@ -14,7 +14,7 @@ import { nodeBorderColor } from '../../webview/canvas/palette';
 import { canvasColor } from './edges';
 import { escapeHtml } from './html';
 import { capOutputHtml } from '../../shared/outputCap';
-import { plotlyPartFigures, replacePlotlyParts } from '../../shared/plotlyParts';
+import { plotlyPartFigures, plotlyPartHeight, replacePlotlyParts } from '../../shared/plotlyParts';
 import type { CellOutput, ParsedNotebook } from '../notebook-parser';
 
 /** - a node border of 1.5 px through the zoom-invariant scaler at zoom 1 (BORDER_WIDTH_SCALE 1.8) */
@@ -205,12 +205,8 @@ export function cellFigure(node: CellNode): Figure | null {
 
 const partFigureId = (node: CellNode, k: number) => `skena-fig-${node.id}-${k}`;
 
-// - the height a stacked output gives a figure: its layout's, else plotly's default
 function figureHeight(json: string): number {
-  try {
-    const h = (JSON.parse(json) as { layout?: { height?: unknown } }).layout?.height;
-    return typeof h === 'number' && h > 0 ? h : 450;
-  } catch { return 450; }
+  try { return plotlyPartHeight((JSON.parse(json) as { layout?: { height?: unknown } }).layout); } catch { return plotlyPartHeight(undefined); }
 }
 
 /** - the figures of an output cell for the page: a plotly cell's one, a stacked output's in order */

@@ -43,6 +43,15 @@ export function replacePlotlyParts(html: string, draw: (figureJson: string, k: n
   return html.replace(PART, (_, b64: string) => draw(fromBase64(b64), k++));
 }
 
+// - plotly's own default height, for a figure whose layout gives none
+const FIGURE_H = 450;
+
+/** - the height a figure is drawn at in a stacked output: its layout's, else plotly's default */
+export function plotlyPartHeight(layout: { height?: unknown } | undefined): number {
+  const h = layout?.height;
+  return typeof h === 'number' && h > 0 ? h : FIGURE_H;
+}
+
 /** - the figures of `html`'s placeholders, in order */
 export function plotlyPartFigures(html: string): string[] {
   const out: string[] = [];

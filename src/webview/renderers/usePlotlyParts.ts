@@ -5,10 +5,7 @@
  */
 import { useEffect, type RefObject } from 'react';
 import { loadPlotly } from './plotlyLoader';
-import { PLOTLY_PART_CLASS, plotlyPartFigure } from '../../shared/plotlyParts';
-
-// - the height of a figure whose layout gives none: plotly's own default
-const FIGURE_H = 450;
+import { PLOTLY_PART_CLASS, plotlyPartFigure, plotlyPartHeight } from '../../shared/plotlyParts';
 
 type Plotly = Awaited<ReturnType<typeof loadPlotly>>;
 interface Figure { data: unknown[]; layout?: { height?: unknown } & Record<string, unknown> }
@@ -36,8 +33,7 @@ export function usePlotlyParts(ref: RefObject<HTMLElement>, html: string): void 
         for (const el of els) {
           const fig = figureOf(el);
           if (!fig) { el.textContent = 'Plotly: invalid figure JSON'; continue; }
-          const h = typeof fig.layout?.height === 'number' ? fig.layout.height : FIGURE_H;
-          Object.assign(el.style, { width: '100%', height: `${h}px`, margin: '6px 0' });
+          Object.assign(el.style, { width: '100%', height: `${plotlyPartHeight(fig.layout)}px`, margin: '6px 0' });
           void P.newPlot(el, fig.data, fig.layout ?? {}, { responsive: true, displaylogo: false });
           ro.observe(el);
         }

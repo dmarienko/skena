@@ -1,7 +1,7 @@
 // - run: npx esbuild src/shared/plotlyParts.ts --bundle --format=esm --platform=node --outfile=tests/.build/plotlyParts.mjs && npx esbuild src/webview/canvas/searchMatch.ts --bundle --format=esm --outfile=tests/.build/searchMatch.mjs && npx esbuild src/shared/outputCap.ts --bundle --format=esm --platform=node --outfile=tests/.build/outputCap.mjs && node --test tests/plotly-parts.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { plotlyPartHtml, plotlyPartFigures, plotlyPartFigure, replacePlotlyParts } from './.build/plotlyParts.mjs';
+import { plotlyPartHtml, plotlyPartFigures, plotlyPartFigure, plotlyPartHeight, replacePlotlyParts } from './.build/plotlyParts.mjs';
 import { matches } from './.build/searchMatch.mjs';
 import { capOutputHtml, MAX_OUTPUT_HTML_BYTES } from './.build/outputCap.mjs';
 
@@ -36,4 +36,9 @@ test('figures do not count toward the 400 KB display limit, and survive it whole
   const html = `<p>table</p>${plotlyPartHtml(big)}${plotlyPartHtml(big)}`;
   assert.ok(html.length > MAX_OUTPUT_HTML_BYTES);
   assert.equal(capOutputHtml(html), html);
+});
+
+test('a figure is drawn at its layout height, and at 450 when the layout gives none or not a positive number', () => {
+  assert.equal(plotlyPartHeight({ height: 300 }), 300);
+  for (const layout of [undefined, {}, { height: 0 }, { height: -5 }, { height: '300' }]) assert.equal(plotlyPartHeight(layout), 450, JSON.stringify(layout));
 });
