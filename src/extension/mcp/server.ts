@@ -764,8 +764,9 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
     ? { x: args.x as number, y: args.y as number }
     : autoPlace(d.nodes, w, h));
 
-  // - never off the canvas, as the webview's creation funnel
-  const at = clampToOrigin(snapGrid(pos.x), snapGrid(pos.y));
+  // - never off the canvas, as the webview's creation funnel. A slot the engine gave keeps its y: code
+  //   heights step by 50, and rounded up the new node would start under a cell waiting at that y (§3.5)
+  const at = clampToOrigin(snapGrid(pos.x), placed ? pos.y : snapGrid(pos.y));
 
   // - build the shared base fields for all node types
   const base = {
@@ -925,7 +926,7 @@ async function canvasAddKnowledge(args: Record<string, unknown>): Promise<string
   const pos = placed ?? ((args.x !== undefined && args.y !== undefined)
     ? { x: args.x as number, y: args.y as number }
     : autoPlace(d.nodes, w, h));
-  const at = clampToOrigin(snapGrid(pos.x), snapGrid(pos.y));
+  const at = clampToOrigin(snapGrid(pos.x), placed ? pos.y : snapGrid(pos.y));
 
   // - no `changed`: a node that was just fetched has nothing to compare against
   const node: CanvasNode = {

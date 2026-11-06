@@ -4832,20 +4832,12 @@ function layoutCall(input, opts, recheck) {
   if (opts.columnX !== void 0)
     touched.add(snapGrid(opts.columnX));
   const stays = /* @__PURE__ */ new Set();
-  for (const id of resized) {
-    const n = map.get(id);
-    if (!n)
-      continue;
-    const memberId = owners.get(id) ?? id;
-    stays.add(id);
-    stays.add(memberId);
-    if (owners.has(id))
-      continue;
-    const o = map.get(n.outputNodeId ?? "");
-    if (o)
-      stays.add(o.id);
-  }
-  const placed = new Set([...pinned].filter((id) => !stays.has(id)));
+  for (const id of resized)
+    if (map.has(id)) {
+      stays.add(id);
+      stays.add(owners.get(id) ?? id);
+    }
+  const placed = new Set([...pinned].filter((id) => !stays.has(id) && !stays.has(owners.get(id) ?? "")));
   for (let more = true; more; ) {
     more = false;
     for (const [target, source] of riders) {
@@ -8039,7 +8031,7 @@ async function canvasAddNode(args) {
         return "a left fork does not fit before the origin";
     }
     const pos = placed ?? (args.x !== void 0 && args.y !== void 0 ? { x: args.x, y: args.y } : autoPlace(d.nodes, w, h));
-    const at = clampToOrigin(snapGrid(pos.x), snapGrid(pos.y));
+    const at = clampToOrigin(snapGrid(pos.x), placed ? pos.y : snapGrid(pos.y));
     const base = {
       id: uid(),
       type,
@@ -8187,7 +8179,7 @@ async function canvasAddKnowledge(args) {
       placed = insertAfter(around, anchor.id);
     }
     const pos = placed ?? (args.x !== void 0 && args.y !== void 0 ? { x: args.x, y: args.y } : autoPlace(d.nodes, w, h));
-    const at = clampToOrigin(snapGrid(pos.x), snapGrid(pos.y));
+    const at = clampToOrigin(snapGrid(pos.x), placed ? pos.y : snapGrid(pos.y));
     const node = {
       id: uid(),
       type: "knowledge",
