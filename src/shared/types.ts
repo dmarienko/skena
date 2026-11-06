@@ -625,9 +625,11 @@ export interface MsgRunOutput {
   outputNode?:  CellNode;    // - present when the run produced output (upsert by id)
   edge?:        CanvasEdge;  // - present only when the output node was newly created
   source?:      'host' | 'mcp';   // - TEMP diagnosis: which agent-run path emitted this (single-writer host vs MCP fallback)
-  // - the host wrote this run's result: the file went from prevVersion to version with exactly this change
+  // - the host wrote this run's result: the file went from prevVersion to version with exactly this change,
+  //   plus the nodes it moved making room for a new output (`moved`: their new x/y)
   version?:     number;
   prevVersion?: number;
+  moved?:       Record<string, { x: number; y: number }>;
 }
 export interface MsgRunStatus {
   type:         'runStatus';

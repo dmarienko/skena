@@ -4,7 +4,7 @@
  * handles user interactions (drag, connect, delete) and saves back to host.
  */
 
-import { makeSaveDelta } from '../../shared/saveDelta';
+import { makeSaveDelta, sameNodes } from '../../shared/saveDelta';
 import React, { useCallback, useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
 import {
   ReactFlow,
@@ -810,8 +810,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       console.warn(`[skena reload] IGNORED empty reload (have ${nodesRef.current.length} nodes on screen) — treating as a torn read`);
       return;
     }
-    // - a file version this view is already past (the same canvas sent twice) brings nothing new
-    if (!isInitialLoad && canvasVersion !== undefined && baseVersionRef.current !== undefined && canvasVersion <= baseVersionRef.current) return;
+    // - a file version this view is already past (the same canvas sent twice) brings nothing new. The
+    //   version this view is at, with nodes its copy of the host's canvas does not have, is the answer to
+    //   a save the host could not apply because that copy was wrong: it is taken as a new version is, so
+    //   the copy is put right and this view's changes go out again.
+    if (!isInitialLoad && canvasVersion !== undefined && baseVersionRef.current !== undefined && canvasVersion <= baseVersionRef.current
+      && (canvasVersion < baseVersionRef.current || sameNodes(hostBaseRef.current, canvas))) return;
     loadedPathRef.current = canvasPath;
     const labeled = ensureLabels(canvas.nodes);
     // - TEMP INSTRUMENT (agent-run node-shift): log any node whose incoming DISK position differs from
@@ -4170,8 +4174,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - the host wrote exactly this to the file, from the version this view is based on: the view is
       //   at the new version too, and its next save is based on it
       if (d.version !== undefined && d.prevVersion === baseVersionRef.current) {
-        baseRef.current = mirror(baseRef.current);
-        hostBaseRef.current = mirror(hostBaseRef.current);
+        // - with the nodes the host moved making room for a new output, which the webview's own engine
+        //   run below may not move the same way
+        const atHost = (cr: CanvasData): CanvasData => {
+          const m = mirror(cr), moved = d.moved;
+          return moved ? { ...m, nodes: m.nodes.map(n => (moved[n.id] ? { ...n, ...moved[n.id] } : n)) } : m;
+        };
+        baseRef.current = atHost(baseRef.current);
+        hostBaseRef.current = atHost(hostBaseRef.current);
         baseVersionRef.current = d.version;
       }
       // - the host pinned this output to the folded section under a suppressed write; mirror it, or the

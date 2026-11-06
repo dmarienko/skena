@@ -127,7 +127,10 @@ function openedCanvas(raw: CanvasData, was?: CanvasData): CanvasData {
  * otherwise the whole canvas is sent and `step` is empty.
  */
 type Commit = <R = void>(change?: (c: CanvasData) => R, opts?: { step?: boolean | ((result: R) => boolean) }) =>
-  Promise<Committed<R> & { step: { version?: number; prevVersion?: number } }>;
+  Promise<Committed<R> & { step: Step }>;
+// - a version step, and the existing nodes the change moved (a new output's layout): the webview's copy of
+//   the host's canvas has to move them too, or its next save leaves them out (saveDelta.ts)
+type Step = { version?: number; prevVersion?: number; moved?: Record<string, { x: number; y: number }> };
 
 // - where a run's output cell goes: its pair's output column, its code cell's y. The fallback covers
 //   a canvas with no sections; a code cell inside one is always in a column, so it cannot miss there.
@@ -312,11 +315,19 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     };
     const commit: Commit = async <R,>(change?: (c: CanvasData) => R, opts: { step?: boolean | ((result: R) => boolean) } = {}) => {
       try {
-        const r = await file.commit(change);
+        let moved: Record<string, { x: number; y: number }> = {};
+        const tracked = change && ((c: CanvasData): R => {
+          const was = new Map(c.nodes.map(n => [n.id, { x: n.x, y: n.y }] as const));
+          const result = change(c);
+          moved = {};
+          for (const n of c.nodes) { const w = was.get(n.id); if (w && (w.x !== n.x || w.y !== n.y)) moved[n.id] = { x: n.x, y: n.y }; }
+          return result;
+        });
+        const r = await file.commit(tracked);
         const wantsStep = typeof opts.step === 'function' ? opts.step(r.result) : !!opts.step;
         if (wantsStep && !r.merged && r.prevVersion === announced) {
           announced = r.version;
-          return { ...r, step: { version: r.version, prevVersion: r.prevVersion } };
+          return { ...r, step: { version: r.version, prevVersion: r.prevVersion, ...(Object.keys(moved).length > 0 ? { moved } : {}) } };
         }
         sendLoaded(r.canvas, r.version);
         return { ...r, step: {} };
@@ -1702,6 +1713,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     panel:          vscode.WebviewPanel,
     document:       SkenaDocument,
     commit:         Commit,
+    // - ms from the key to the run request's arrival (webview clock), for the run log; none: not measured
+    arrived?:       number,
   ): Promise<'ok' | 'error'> {
     // - the run can outlive its panel (user closes the canvas mid-run); posting to a
     // - disposed webview throws, so swallow it — the output is still persisted to disk.
@@ -1723,7 +1736,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     const marks: { queued?: number; marker?: number; kernel?: number; done?: number } = {};
     const wire: { open?: number; first?: number } = {};
     const at = (t?: number) => (t === undefined ? '-' : `${Math.round(t - t0)}`);
-    const transit = msg.sentAt === undefined ? '-' : `${Date.now() - msg.sentAt}`;
+    const transit = arrived === undefined ? '-' : `${arrived}`;
     const logRun = (outcome: string) => skenaChannel().appendLine(
       `[run] ${codeNode.nodeLabel ?? codeNode.id}: arrived ${transit} ms after the key (webview clock), running mark queued ${at(marks.queued)} ms, written ${at(marks.marker)}, kernel ready ${at(marks.kernel)}, socket open ${at(wire.open)}, first message ${at(wire.first)}, done ${at(marks.done)} (${outcome})`);
 
@@ -1733,12 +1746,14 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     const kernel: KernelLike | null = boundKernelId ? kernelById(canvas, boundKernelId) : null;
     if (!kernel) {
       send({ type: 'runStatus', cellNodeId: codeNode.id, kernelNodeId: null, state: 'error', error: 'no kernel bound' });
+      logRun('no kernel bound');
       return 'error';
     }
 
     const server = manager.serverByName(kernel.server);
     if (!server) {
       send({ type: 'runStatus', cellNodeId: codeNode.id, kernelNodeId: kernel.id, state: 'error', error: 'unknown server' });
+      logRun('unknown server');
       return 'error';
     }
 
@@ -1771,7 +1786,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       status: 'ok' | 'error',
       output: { format: 'markdown' | 'image' | 'html' | 'plotly'; content: string } | null,
       presetId?: string,
-    ): Promise<{ outputNode?: CellNode; edge?: CanvasEdge; version?: number; prevVersion?: number }> => {
+    ): Promise<{ outputNode?: CellNode; edge?: CanvasEdge } & Step> => {
       const r = await commit(c => applyRun(c, status, output, presetId), { step: res => res !== null });
       if (!r.result) return {};
       return { ...r.result, ...r.step };
@@ -1880,7 +1895,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         format, content, createdBy: 'ai',
       };
       const edge: CanvasEdge = { id: `e-${liveOutputId}`, fromNode: cn.id, fromSide: 'right', toNode: liveOutputId, toSide: 'left', toEnd: 'arrow' };
-      const sendFrame = (step: { version?: number; prevVersion?: number } = {}, written?: CellNode) => {
+      const sendFrame = (step: Step = {}, written?: CellNode) => {
         try {
           send({ type: 'runOutput', codeNodeId: codeNode.id, lastStatus: 'running', kernelNodeId: kernel.id, kernelId, outputNode: written ?? outputNode, edge, ...step });
         } catch { /* - webview disposed mid-run; disk write at completion still happens */ }
@@ -1972,6 +1987,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     document:       SkenaDocument,
     commit:         Commit,
   ): Promise<void> {
+    // - read on arrival: the cells run first would otherwise count in it
+    const arrived  = msg.sentAt === undefined ? undefined : Date.now() - msg.sentAt;
     const canvas   = document.canvas;
     const upstream = msg.upstream ? upstreamCellsForRun(msg.cellNodeId, cellKernelView(canvas)) : [];
     // - run upstream cells that need it (clear flag), in order; stop if one errors
@@ -1985,7 +2002,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       if (st === 'error') return;   // - a failed upstream cell aborts the chain (don't run downstream)
     }
     // - finally run the requested cell (always) with the code the user is running
-    await this.runOneCell(msg, manager, panel, document, commit);
+    await this.runOneCell(msg, manager, panel, document, commit, arrived);
   }
 
   /**

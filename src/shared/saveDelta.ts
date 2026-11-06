@@ -39,6 +39,11 @@ export function makeSaveDelta(base: CanvasData, mine: CanvasData): SaveDelta {
   return { upsert, order: mine.nodes.map(n => n.id), rest };
 }
 
+/** Whether `b` holds the nodes of `a`, in the same order and with the same fields. */
+export function sameNodes(a: CanvasData, b: CanvasData): boolean {
+  return a.nodes.length === b.nodes.length && a.nodes.every((n, i) => b.nodes[i].id === n.id && sameNode(n, b.nodes[i]));
+}
+
 /**
  * `host` with `delta` applied: the canvas the webview saved, when `host` is the version its delta was
  * made from. Null when the order names a node neither `host` nor the delta has: the two are not the

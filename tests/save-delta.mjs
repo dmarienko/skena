@@ -1,7 +1,7 @@
 // - run: npx esbuild src/shared/saveDelta.ts --bundle --format=esm --platform=node --outfile=tests/.build/saveDelta.mjs && node --test tests/save-delta.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { makeSaveDelta, applySaveDelta } from './.build/saveDelta.mjs';
+import { makeSaveDelta, applySaveDelta, sameNodes } from './.build/saveDelta.mjs';
 
 const big = 'x'.repeat(2_000_000);   // - an output cell's 2 MB of figure
 const base = () => ({
@@ -56,4 +56,12 @@ test('applied to a canvas that lacks a node the order names, the delta is refuse
   const mine = { ...b, nodes: b.nodes.map(n => (n.id === 'n1' ? { ...n, y: 400 } : n)) };
   const other = { ...b, nodes: b.nodes.filter(n => n.id !== 'c1') };
   assert.equal(applySaveDelta(other, makeSaveDelta(b, mine)), null);
+});
+
+test('sameNodes: the same nodes in the same order, whatever objects hold them; a moved, reordered or missing node is a difference', () => {
+  const b = base();
+  assert.equal(sameNodes(b, { ...b, nodes: b.nodes.map(n => ({ ...n })) }), true);
+  assert.equal(sameNodes(b, { ...b, nodes: b.nodes.map(n => (n.id === 'n1' ? { ...n, y: 400 } : n)) }), false);
+  assert.equal(sameNodes(b, { ...b, nodes: [...b.nodes].reverse() }), false);
+  assert.equal(sameNodes(b, { ...b, nodes: b.nodes.slice(1) }), false);
 });
