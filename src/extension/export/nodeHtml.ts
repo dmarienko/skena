@@ -14,6 +14,7 @@ import { nodeBorderColor } from '../../webview/canvas/palette';
 import { canvasColor } from './edges';
 import { escapeHtml } from './html';
 import { capOutputHtml } from '../../shared/outputCap';
+import { framePage } from '../../shared/frameState';
 import { plotlyPartFigures, plotlyPartHeight, replacePlotlyParts } from '../../shared/plotlyParts';
 import type { CellOutput, ParsedNotebook } from '../notebook-parser';
 
@@ -86,6 +87,11 @@ export function cellNodeHtml(node: CellNode, markdownHtml: string | null, mdStyl
   let body: string;
   if (node.format === 'markdown') body = markdownDiv(markdownHtml ?? '', mdStyle);
   else if (node.format === 'image') body = `<img src="${escapeHtml(node.content ?? '')}" alt="cell" style="max-width:100%;max-height:100%;object-fit:contain">`;
+  // - an interactive cell: its page in a sandboxed frame, as on the canvas, started with what it kept; its
+  //   scripts do not run in the export page itself
+  else if (node.format === 'html' && node.interactive) {
+    body = `<iframe sandbox="allow-scripts" title="${escapeHtml(node.nodeLabel ?? node.id)}" srcdoc="${escapeHtml(framePage(node.content ?? '', node.state)).replace(/'/g, '&#39;')}" style="display:block;width:100%;height:${node.height - 2 * NODE_BORDER - 12}px;border:0"></iframe>`;
+  }
   else if (node.format === 'html') {
     // - a plotly figure in a stacked output: a page figure box in its place, the figure's height tall
     const plotW = node.width - 2 * NODE_BORDER - 16;

@@ -3796,6 +3796,12 @@ var os4 = __toESM(require("os"));
 var readline = __toESM(require("readline"));
 var crypto = __toESM(require("crypto"));
 
+// src/shared/frameState.ts
+var FRAME_STATE_LIMIT = 256 * 1024;
+function isFrameState(v) {
+  return typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "string");
+}
+
 // src/shared/kernelPalette.ts
 var KERNEL_PALETTE = [
   "#4cc8a0",
@@ -7611,7 +7617,7 @@ function nodeSnippet(node) {
     case "group":
       return node.label ? `"${node.label}"` : "(unnamed group)";
     case "cell":
-      return `${node.format} (${node.content.length} chars)`;
+      return `${node.format}${node.interactive ? " interactive" : ""} (${node.content.length} chars)${node.state ? `, state: ${Object.keys(node.state).length} key(s)` : ""}`;
     case "code":
       return truncate((node.code ?? "").replace(/\n/g, " "), 80) || "(empty code cell)";
     case "kernel":
@@ -7897,6 +7903,10 @@ async function canvasRead(args) {
     meta.push(`Output: ${out.nodeLabel ?? "?"} (id: ${out.id})`);
   if (of)
     meta.push(`Output of: ${of.nodeLabel ?? "?"} (id: ${of.id})`);
+  if (n.type === "cell" && n.interactive)
+    meta.push("Interactive: yes (its page runs its scripts in a sandboxed frame)");
+  if ((n.type === "cell" || n.type === "file") && n.state)
+    meta.push(`State: ${JSON.stringify(n.state)}`);
   if (incoming.length || outgoing.length) {
     meta.push(`Connections: ${[...incoming, ...outgoing].join("  ")}`);
   }
@@ -8090,9 +8100,14 @@ async function canvasAddNode(args) {
       case "text":
         newNode = { ...base, type: "text", text: args.content ?? "" };
         break;
-      case "cell":
-        newNode = { ...base, type: "cell", format: args.format ?? "markdown", content: args.content ?? "" };
+      case "cell": {
+        const interactive = args.interactive === true;
+        const format2 = interactive ? "html" : args.format ?? "markdown";
+        if (interactive && args.format !== void 0 && args.format !== "html")
+          return `interactive needs format html, not ${String(args.format)}`;
+        newNode = { ...base, type: "cell", format: format2, content: args.content ?? "", ...interactive ? { interactive: true } : {} };
         break;
+      }
       case "code":
         newNode = { ...base, type: "code", code: args.content ?? "", language: "python" };
         break;
@@ -8158,6 +8173,26 @@ async function canvasUpdateNode(args) {
         updated.content = args.content;
       if (n.type === "code")
         updated.code = args.content;
+    }
+    if (args.interactive !== void 0) {
+      if (n.type !== "cell" || n.format !== "html")
+        return "interactive is settable on an html cell only";
+      if (args.interactive === true)
+        updated.interactive = true;
+      else
+        delete updated.interactive;
+    }
+    if (args.state !== void 0) {
+      if (n.type !== "cell" && n.type !== "file")
+        return "state is settable on an html cell or an .html file node only";
+      if (args.state === null)
+        delete updated.state;
+      else if (!isFrameState(args.state))
+        return "state must be an object of string values (key \u2192 string), or null";
+      else if (JSON.stringify(args.state).length > FRAME_STATE_LIMIT)
+        return `state is over ${FRAME_STATE_LIMIT / 1024} KB`;
+      else
+        updated.state = args.state;
     }
     if (args.tags !== void 0)
       updated.tags = args.tags;
@@ -9064,6 +9099,7 @@ var TOOLS = [
         type: { type: "string", description: `Node type: ${ADD_NODE_TYPES.join(", ")}; text is the default (code under a code cell)` },
         content: { type: "string", description: "Text of a text note or a cell, or the code of a code node" },
         format: { type: "string", description: "Cell format: markdown (default), html, image" },
+        interactive: { type: "boolean", description: "cell only: an html page whose <script>s run, in a sandboxed frame (no access to the canvas, other nodes or VS Code); scripts may load from cdnjs, jsdelivr and unpkg. Its localStorage is kept in the node and shown by canvas_read as State. Implies format html" },
         file: { type: "string", description: "File path for file nodes (vault:// URI, or a path; an absolute one under the canvas folder is stored relative to it)" },
         url: { type: "string", description: "URL for link nodes" },
         canvas: { type: "string", description: "portal: path of the target canvas relative to this canvas's folder, stored as given. noderef: the target .canvas \u2014 absolute (stored relative to the workspace folder, as Copy node reference writes it) or relative to the workspace folder \u2014 or the whole reference path.canvas#N3" },
@@ -9094,6 +9130,8 @@ var TOOLS = [
         tags: { type: "array", items: { type: "string" }, description: "Replace tags list" },
         color: { type: "string", description: "New accent color (1-6)" },
         label: { type: "string", description: "Override the node label (e.g. rename N5 to N1); not checked against the labels already in use" },
+        interactive: { type: "boolean", description: "html cell only: true runs its page's scripts in a sandboxed frame, false shows it as plain html again" },
+        state: { type: ["object", "null"], additionalProperties: { type: "string" }, description: "html cell or .html file node: replace what its page keeps in localStorage (key \u2192 string); null clears it. The open page starts again with it" },
         x: { type: "number", description: "Move: absolute x (left)" },
         y: { type: "number", description: "Move: absolute y (top)" },
         width: { type: "number", description: "Resize: width" },

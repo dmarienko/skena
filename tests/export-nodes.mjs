@@ -127,3 +127,16 @@ test('5b. a stacked output with plotly figures: each becomes a page figure box i
   assert.deepEqual(cellFigures(cell), [{ id: 'skena-fig-h-0', json: f1 }, { id: 'skena-fig-h-1', json: f2 }]);
   assert.deepEqual(cellFigures({ ...cell, format: 'plotly', content: f1 }), [{ id: 'skena-fig-h', json: f1 }]);
 });
+
+test('an interactive html cell exports as its page in a sandboxed frame, started with what it kept; a plain html cell stays inline', () => {
+  const page = '<!doctype html><html><head></head><body><p class="q">2+2?</p><script>document.title = "x" + \'y\'</script></body></html>';
+  const out = cellNodeHtml({ id: 'q', type: 'cell', format: 'html', interactive: true, state: { a: '4' }, content: page, ...at }, null);
+  const m = /<iframe sandbox="allow-scripts"[^>]* srcdoc="([^"]*)"/.exec(out);
+  assert.ok(m, out.slice(0, 200));
+  const doc = m[1].replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  assert.ok(doc.includes('<p class="q">2+2?</p>') && doc.includes('document.title = "x" + \'y\''), doc.slice(-200));
+  assert.ok(doc.includes('"a":"4"'), 'the kept state is in the page');
+  assert.ok(!/<script>document\.title/.test(out), 'the page\'s script is not live in the export page');
+  const plain = cellNodeHtml({ id: 'p', type: 'cell', format: 'html', content: '<b>x</b>', ...at }, null);
+  assert.ok(!plain.includes('<iframe') && plain.includes('<b>x</b>'));
+});

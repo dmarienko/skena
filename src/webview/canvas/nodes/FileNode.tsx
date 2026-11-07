@@ -58,10 +58,12 @@ interface ContentProps {
   html?:        string;
   /** - canvas node ID of the enclosing FileNode; forwarded to NotebookRenderer for pin-to-canvas */
   sourceNodeId: string;
+  /** - an .html page's kept localStorage (frameState.ts) */
+  state?:       Record<string, string>;
 }
 
 const MemoContent = memo(function FileNodeContent({
-  fileType, content, resourceUri, zoom, baseUri, file, truncated, totalSize, html, sourceNodeId,
+  fileType, content, resourceUri, zoom, baseUri, file, truncated, totalSize, html, sourceNodeId, state,
 }: ContentProps): JSX.Element {
   const mdHtml = useHighlightedHtml(html);
   return (
@@ -77,7 +79,7 @@ const MemoContent = memo(function FileNodeContent({
       )}
       {fileType === 'image' && <ImageRenderer resourceUri={resourceUri ?? ''} />}
       {/* - its own frame: the page's scripts run, and its styles stay inside it */}
-      {fileType === 'html' && <HtmlFrame html={content} title={file ?? ''} />}
+      {fileType === 'html' && <HtmlFrame html={content} title={file ?? ''} nodeId={sourceNodeId} state={state} />}
       {fileType !== 'markdown' && fileType !== 'notebook' && fileType !== 'python' &&
        fileType !== 'yaml' && fileType !== 'image' && fileType !== 'html' && (
         <div className="skena-unknown">No preview available</div>
@@ -125,9 +127,10 @@ interface ZoomGateProps {
   file:         string;
   html?:        string;
   sourceNodeId: string;
+  state?:       Record<string, string>;
 }
 
-function ZoomGate({ id, status, content, fileType, resourceUri, error, truncated, totalSize, file, html, sourceNodeId }: ZoomGateProps): JSX.Element {
+function ZoomGate({ id, status, content, fileType, resourceUri, error, truncated, totalSize, file, html, sourceNodeId, state }: ZoomGateProps): JSX.Element {
   const zoom = useZoomLevel();
   const bandVars = useBandVars();
 
@@ -148,7 +151,7 @@ function ZoomGate({ id, status, content, fileType, resourceUri, error, truncated
           fileType={fileType} content={content} resourceUri={resourceUri}
           zoom={zoom} baseUri={file} file={file}
           truncated={truncated} totalSize={totalSize} html={html}
-          sourceNodeId={sourceNodeId}
+          sourceNodeId={sourceNodeId} state={state}
         />
       )}
     </ScrollableContent>
@@ -208,7 +211,7 @@ function FileNodeInner({ data, id, selected }: NodeProps): JSX.Element {
         id={id} status={status} content={content} fileType={fileType}
         resourceUri={resourceUri} error={error}
         truncated={truncated} totalSize={totalSize} file={node.file} html={html}
-        sourceNodeId={id}
+        sourceNodeId={id} state={node.state}
       />
     </div>
     <NodeBorder base={1.5} color={borderColor} />

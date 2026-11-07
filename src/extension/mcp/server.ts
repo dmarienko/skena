@@ -22,6 +22,7 @@ import * as readline from 'readline';
 import * as crypto   from 'crypto';
 
 import { CanvasData, CanvasNode, CanvasEdge, CanvasNodeBase, CellNode, CodeNode, KernelRecord, AgentRunPersist, AgentRunPersistResult } from '../../shared/types';
+import { FRAME_STATE_LIMIT, isFrameState } from '../../shared/frameState';
 import { nextKernelColorIndex } from '../../shared/kernelPalette';
 import { assignLabel, ensureLabels } from '../../shared/nodeLabels';
 import { snapGrid } from '../../shared/grid';
@@ -286,7 +287,7 @@ function nodeSnippet(node: CanvasNode): string {
     case 'file':    return node.file;
     case 'link':    return node.url;
     case 'group':   return node.label ? `"${node.label}"` : '(unnamed group)';
-    case 'cell':    return `${node.format} (${node.content.length} chars)`;
+    case 'cell':    return `${node.format}${node.interactive ? ' interactive' : ''} (${node.content.length} chars)${node.state ? `, state: ${Object.keys(node.state).length} key(s)` : ''}`;
     case 'code':    return truncate((node.code ?? '').replace(/\n/g, ' '), 80) || '(empty code cell)';
     case 'kernel':  return `kernel: ${node.displayName ?? node.server}${node.kernelId ? ' (live)' : ''}`;
     case 'chat':    return `${node.agent}: ${node.title}`;
@@ -603,6 +604,9 @@ async function canvasRead(args: Record<string, unknown>): Promise<string> {
   const out = links.output.get(n.id), of = links.outputOf.get(n.id);
   if (out) meta.push(`Output: ${out.nodeLabel ?? '?'} (id: ${out.id})`);
   if (of)  meta.push(`Output of: ${of.nodeLabel ?? '?'} (id: ${of.id})`);
+  if (n.type === 'cell' && n.interactive) meta.push('Interactive: yes (its page runs its scripts in a sandboxed frame)');
+  // - what the page kept in its localStorage: key → string, as the page wrote it
+  if ((n.type === 'cell' || n.type === 'file') && n.state) meta.push(`State: ${JSON.stringify(n.state)}`);
   if (incoming.length || outgoing.length) {
     meta.push(`Connections: ${[...incoming, ...outgoing].join('  ')}`);
   }
@@ -786,9 +790,14 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
     case 'text':
       newNode = { ...base, type: 'text', text: (args.content as string | undefined) ?? '' } as CanvasNode;
       break;
-    case 'cell':
-      newNode = { ...base, type: 'cell', format: (args.format as 'html' | 'markdown' | 'image' | undefined) ?? 'markdown', content: (args.content as string | undefined) ?? '' } as CanvasNode;
+    case 'cell': {
+      // - interactive: an html page whose scripts run in a sandboxed frame; it implies html
+      const interactive = args.interactive === true;
+      const format = interactive ? 'html' : (args.format as 'html' | 'markdown' | 'image' | undefined) ?? 'markdown';
+      if (interactive && args.format !== undefined && args.format !== 'html') return `interactive needs format html, not ${String(args.format)}`;
+      newNode = { ...base, type: 'cell', format, content: (args.content as string | undefined) ?? '', ...(interactive ? { interactive: true } : {}) } as CanvasNode;
       break;
+    }
     case 'code':
       newNode = { ...base, type: 'code', code: (args.content as string | undefined) ?? '', language: 'python' } as CanvasNode;
       break;
@@ -856,6 +865,18 @@ async function canvasUpdateNode(args: Record<string, unknown>): Promise<string> 
     if (n.type === 'text') (updated as typeof n & { text: string }).text = args.content as string;
     if (n.type === 'cell') (updated as typeof n & { content: string }).content = args.content as string;
     if (n.type === 'code') (updated as typeof n & { code: string }).code = args.content as string;
+  }
+  if (args.interactive !== undefined) {
+    if (n.type !== 'cell' || n.format !== 'html') return 'interactive is settable on an html cell only';
+    if (args.interactive === true) (updated as CellNode).interactive = true;
+    else delete (updated as CellNode).interactive;
+  }
+  if (args.state !== undefined) {
+    if (n.type !== 'cell' && n.type !== 'file') return 'state is settable on an html cell or an .html file node only';
+    if (args.state === null) delete (updated as CellNode).state;
+    else if (!isFrameState(args.state)) return 'state must be an object of string values (key → string), or null';
+    else if (JSON.stringify(args.state).length > FRAME_STATE_LIMIT) return `state is over ${FRAME_STATE_LIMIT / 1024} KB`;
+    else (updated as CellNode).state = args.state;
   }
   if (args.tags  !== undefined) updated.tags  = args.tags  as string[];
   if (args.color !== undefined) updated.color = args.color as CanvasNodeBase['color'];
@@ -1837,6 +1858,7 @@ const TOOLS = [
         type:       { type: 'string', description: `Node type: ${ADD_NODE_TYPES.join(', ')}; text is the default (code under a code cell)` },
         content:    { type: 'string', description: 'Text of a text note or a cell, or the code of a code node' },
         format:     { type: 'string', description: 'Cell format: markdown (default), html, image' },
+        interactive: { type: 'boolean', description: 'cell only: an html page whose <script>s run, in a sandboxed frame (no access to the canvas, other nodes or VS Code); scripts may load from cdnjs, jsdelivr and unpkg. Its localStorage is kept in the node and shown by canvas_read as State. Implies format html' },
         file:       { type: 'string', description: 'File path for file nodes (vault:// URI, or a path; an absolute one under the canvas folder is stored relative to it)' },
         url:        { type: 'string', description: 'URL for link nodes' },
         canvas:     { type: 'string', description: 'portal: path of the target canvas relative to this canvas\'s folder, stored as given. noderef: the target .canvas — absolute (stored relative to the workspace folder, as Copy node reference writes it) or relative to the workspace folder — or the whole reference path.canvas#N3' },
@@ -1867,6 +1889,8 @@ const TOOLS = [
         tags:       { type: 'array',  items: { type: 'string' }, description: 'Replace tags list' },
         color:      { type: 'string', description: 'New accent color (1-6)' },
         label:      { type: 'string', description: 'Override the node label (e.g. rename N5 to N1); not checked against the labels already in use' },
+        interactive: { type: 'boolean', description: 'html cell only: true runs its page\'s scripts in a sandboxed frame, false shows it as plain html again' },
+        state:      { type: ['object', 'null'], additionalProperties: { type: 'string' }, description: 'html cell or .html file node: replace what its page keeps in localStorage (key → string); null clears it. The open page starts again with it' },
         x:          { type: 'number', description: 'Move: absolute x (left)' },
         y:          { type: 'number', description: 'Move: absolute y (top)' },
         width:      { type: 'number', description: 'Resize: width' },

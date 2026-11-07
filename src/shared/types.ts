@@ -55,6 +55,8 @@ export interface FileNode extends CanvasNodeBase {
   type: 'file';
   /** vault://vaultName/path or relative project path */
   file: string;
+  /** - an .html file's page: the localStorage it kept, key → string (frameState.ts) */
+  state?: Record<string, string>;
 }
 
 export interface TextNode extends CanvasNodeBase {
@@ -80,6 +82,10 @@ export interface CellNode extends CanvasNodeBase {
   format: 'markdown' | 'image' | 'html' | 'plotly';
   /** - markdown/html: raw string; image: base64 data URI; plotly: figure JSON string */
   content: string;
+  /** - html only: a page that runs its scripts in a sandboxed frame (HtmlFrame); a run's output never sets it */
+  interactive?: boolean;
+  /** - an interactive cell's page: the localStorage it kept, key → string (frameState.ts) */
+  state?: Record<string, string>;
 }
 
 /** AI agent chat terminal */

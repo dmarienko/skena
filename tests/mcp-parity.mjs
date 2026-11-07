@@ -74,6 +74,23 @@ test('canvas_add_node clamps to the origin and seeds the first section', async (
   assert.equal(d.metadata.sections[0].y, 0);
 });
 
+test('an interactive html cell: created over MCP, its state set, read back and cleared', async () => {
+  const p = fresh('interactive');
+  const page = '<p>2+2?</p><input id="a"><script>a.oninput = () => localStorage.setItem("a", a.value)</script>';
+  await call('canvas_add_node', { canvasPath: p, type: 'cell', interactive: true, content: page });
+  const n = read(p).nodes[0];
+  assert.deepEqual([n.type, n.format, n.interactive, n.content], ['cell', 'html', true, page]);
+  assert.match(await call('canvas_add_node', { canvasPath: p, type: 'cell', interactive: true, format: 'markdown', content: 'x' }), /interactive needs format html/);
+  await call('canvas_update_node', { canvasPath: p, ref: n.nodeLabel, state: { a: '4' } });
+  assert.deepEqual(read(p).nodes[0].state, { a: '4' });
+  assert.match(await call('canvas_read', { canvasPath: p, ref: n.nodeLabel }), /\nInteractive: yes[^\n]*\nState: \{"a":"4"\}/);
+  assert.match(await call('canvas_update_node', { canvasPath: p, ref: n.nodeLabel, state: { a: 4 } }), /state must be an object of string values/);
+  await call('canvas_update_node', { canvasPath: p, ref: n.nodeLabel, state: null });
+  assert.equal(read(p).nodes[0].state, undefined);
+  await call('canvas_update_node', { canvasPath: p, ref: n.nodeLabel, interactive: false });
+  assert.equal(read(p).nodes[0].interactive, undefined);
+});
+
 test('canvas_update_node / canvas_layout clamp, and leave an unsupplied axis alone', async () => {
   const p = fresh('clamp2');
   await call('canvas_add_node', { canvasPath: p, type: 'text', content: 'a', x: 0, y: 0 });

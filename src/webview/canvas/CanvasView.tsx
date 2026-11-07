@@ -4057,6 +4057,30 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     return () => window.removeEventListener('skena:codeHeight', handler);
   }, [setNodes, scheduleSave, runEngine]);
 
+  // - the page of an interactive html node (HtmlFrame) changed what it keeps: stored on the node and saved.
+  //   No history entry: an answer typed into the page is the page's, not a canvas step to undo.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { id, state } = (e as CustomEvent<{ id: string; state: Record<string, string> }>).detail;
+      const cur = canvasRef.current.nodes.find(n => n.id === id);
+      if (!cur || (cur.type !== 'cell' && cur.type !== 'file')) return;
+      const empty = Object.keys(state).length === 0;
+      if (JSON.stringify(cur.state ?? {}) === JSON.stringify(state)) return;
+      canvasRef.current = {
+        ...canvasRef.current,
+        nodes: canvasRef.current.nodes.map(n => {
+          if (n.id !== id || (n.type !== 'cell' && n.type !== 'file')) return n;
+          const { state: _old, ...rest } = n;
+          return (empty ? rest : { ...rest, state }) as CanvasNode;
+        }),
+      };
+      setNodes(nds => nds.map(n => (n.id === id ? { ...n, data: { ...n.data, state: empty ? undefined : state } } : n)));
+      scheduleSave();
+    };
+    window.addEventListener('skena:nodeState', handler);
+    return () => window.removeEventListener('skena:nodeState', handler);
+  }, [setNodes, scheduleSave]);
+
   // - transient run status from the host: drive the code node's status glyph and
   // - animate the code↔kernel edge while running. This is UI-only — it must NOT
   // - touch canvasRef or schedule a save (the persisted lastStatus arrives via the

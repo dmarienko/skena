@@ -11,6 +11,7 @@ import { capOutputHtml } from '../../../shared/outputCap';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
 import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
 import { PlotlyRenderer } from '../../renderers/PlotlyRenderer';
+import { HtmlFrame } from '../../renderers/HtmlFrame';
 import { usePlotlyParts } from '../../renderers/usePlotlyParts';
 import { PLOTLY_PART_CLASS } from '../../../shared/plotlyParts';
 import { ScrollableContent } from '../../components/ScrollableContent';
@@ -114,6 +115,9 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
     () => (node.format === 'html' ? capOutputHtml(node.content) : node.content),
     [node.format, node.content],
   );
+  // - an html cell made to run its scripts (an MCP quiz): its own page in a sandboxed frame
+  const framed = node.format === 'html' && node.interactive === true;
+  const inlineHtml = node.format === 'html' && !framed;
 
   // - auto-tail: when a live run grows the content, follow to the bottom so the latest output is
   //   visible — but only if the user is already near the bottom (don't yank them back if they
@@ -127,10 +131,10 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
 
   const cellRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
-  const selecting = useSelectMode(cellRef, textRef, selected, node.format === 'html' || node.format === 'markdown');
+  const selecting = useSelectMode(cellRef, textRef, selected, inlineHtml || node.format === 'markdown');
   // - the plotly figures a stacked output holds, drawn into their placeholders
-  usePlotlyParts(textRef, node.format === 'html' ? htmlContent : '');
-  const hasFigure = node.format === 'plotly' || (node.format === 'html' && htmlContent.includes(PLOTLY_PART_CLASS));
+  usePlotlyParts(textRef, inlineHtml ? htmlContent : '');
+  const hasFigure = node.format === 'plotly' || (inlineHtml && htmlContent.includes(PLOTLY_PART_CLASS));
   const textProps = selecting ? { onMouseDown: onTextMouseDown } : {};
   // - dashed, not solid: sets output cells apart from other node types at a glance; solid while its
   //   text is in select mode
@@ -159,7 +163,8 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
       <ScrollableContent ref={scrollRef} scrollKey={id} className={BAND_CLASS} style={{ ...bandVars, ...bandHeldScroller(6, 8, 6, 8) }}>
         {node.format === 'markdown' && <div ref={textRef} className={selecting ? TEXT_CLASS : undefined} {...textProps}><MarkdownRenderer content={node.content} /></div>}
         {node.format === 'image'    && <img src={node.content} alt="cell" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />}
-        {node.format === 'html'     && <div ref={textRef} className={selecting ? `skena-cell-html ${TEXT_CLASS}` : 'skena-cell-html'} {...textProps} dangerouslySetInnerHTML={{ __html: htmlContent }} />}
+        {inlineHtml                 && <div ref={textRef} className={selecting ? `skena-cell-html ${TEXT_CLASS}` : 'skena-cell-html'} {...textProps} dangerouslySetInnerHTML={{ __html: htmlContent }} />}
+        {framed                     && <HtmlFrame html={node.content} title={node.nodeLabel ?? id} nodeId={id} state={node.state} />}
         {node.format === 'plotly'   && <PlotlyRenderer json={node.content} />}
       </ScrollableContent>
     </div>
