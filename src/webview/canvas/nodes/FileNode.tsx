@@ -33,7 +33,7 @@ import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
 import { NotebookRenderer } from '../../renderers/NotebookRenderer';
 import { CodeRenderer } from '../../renderers/CodeRenderer';
 import { ImageRenderer } from '../../renderers/ImageRenderer';
-import { HtmlShadow } from '../../renderers/HtmlShadow';
+import { HtmlFrame } from '../../renderers/HtmlFrame';
 import { useHighlightedHtml } from '../../lib/codeHighlight';
 import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, focusRingStyle, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
@@ -76,8 +76,8 @@ const MemoContent = memo(function FileNodeContent({
         <CodeRenderer content={content} language={fileType === 'yaml' ? 'yaml' : 'python'} />
       )}
       {fileType === 'image' && <ImageRenderer resourceUri={resourceUri ?? ''} />}
-      {/* - shadow-scoped so the doc's global body/ * / :root styles can't leak into the canvas */}
-      {fileType === 'html' && <HtmlShadow html={content} />}
+      {/* - its own frame: the page's scripts run, and its styles stay inside it */}
+      {fileType === 'html' && <HtmlFrame html={content} title={file ?? ''} />}
       {fileType !== 'markdown' && fileType !== 'notebook' && fileType !== 'python' &&
        fileType !== 'yaml' && fileType !== 'image' && fileType !== 'html' && (
         <div className="skena-unknown">No preview available</div>

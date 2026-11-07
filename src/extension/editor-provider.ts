@@ -2608,7 +2608,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       `default-src 'none'`,
       // - wasm-unsafe-eval: shiki's oniguruma syntax-highlighter is WebAssembly; without
       // - this the WASM compile is CSP-blocked (breaks code highlighting in nodes + CodeRenderer)
-      `script-src ${webview.cspSource} 'unsafe-inline' 'wasm-unsafe-eval'`,
+      // - the script CDNs: an .html file node's page loads its libraries from them (HtmlFrame, a srcdoc
+      // - frame, keeps this policy)
+      `script-src ${webview.cspSource} 'unsafe-inline' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com`,
       `style-src ${webview.cspSource} 'unsafe-inline' https:`,
       `img-src ${webview.cspSource} data: blob: https:`,
       `font-src ${webview.cspSource} data: https:`,
