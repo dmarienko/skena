@@ -15,7 +15,7 @@ import { parseNotebook } from '../notebook-parser';
 import { exportEdges } from './edges';
 import { codeCellHtml } from './codeHtml';
 import { escapeHtml, staticHtml } from './html';
-import { fileMarkdownHtml, nodeMarkdownHtml, rendererMarkdownHtml, rendersOnHost } from './markdown';
+import { fileMarkdownHtml, nodeMarkdownHtml, rendererMarkdownHtml } from './markdown';
 import {
   cellFigures, cellNodeHtml, chatNodeHtml, codeNodeHtml, errorNodeHtml, fileNodeHtml, kernelNodeHtml, knowledgeNodeHtml, linkNodeHtml,
   NODE_BORDER, noderefNodeHtml, notebookHtml, portalNodeHtml, textNodeHtml, type Figure, type FileView,
@@ -91,7 +91,9 @@ export async function exportCanvasHtml(canvasPath: string, deps: ExportDeps): Pr
   const factors = deps.mdTheme === 'factors';
   const codeTok = codeTokenizer(hl, codeTheme);
   const editorBg = deps.theme.vars['--vscode-editor-background'] ?? (deps.theme.dark ? '#1e1e1e' : '#ffffff');
-  const mdStyle = [deps.mdFont?.family && `font-family:${deps.mdFont.family}`, deps.mdFont?.size && `font-size:${deps.mdFont.size}px`].filter(Boolean).join(';');
+  // - VS Code's markdown preview font, under the default theme only and for every markdown node, as on the
+  //   canvas; the factors theme sets its own (skena.markdownFont*)
+  const mdStyle = factors ? '' : [deps.mdFont?.family && `font-family:${deps.mdFont.family}`, deps.mdFont?.size && `font-size:${deps.mdFont.size}px`].filter(Boolean).join(';');
   const missing: string[] = [];
 
   // - each image address of a node as a data url, or null when it cannot be read (listed in `missing`);
@@ -157,11 +159,11 @@ export async function exportCanvasHtml(canvasPath: string, deps: ExportDeps): Pr
     switch (n.type) {
       case 'text': {
         const text = n.text ?? '';
-        return { html: textNodeHtml(n, await nodeMarkdownHtml(text, factors, hl), rendersOnHost(text, factors) ? '' : mdStyle) };
+        return { html: textNodeHtml(n, await nodeMarkdownHtml(text, factors, hl), mdStyle) };
       }
       case 'knowledge': {
         const text = n.text ?? '';
-        return { html: knowledgeNodeHtml(n, await nodeMarkdownHtml(text, factors, hl), rendersOnHost(text, factors) ? '' : mdStyle), server: n.server };
+        return { html: knowledgeNodeHtml(n, await nodeMarkdownHtml(text, factors, hl), mdStyle), server: n.server };
       }
       case 'code': return { html: codeNodeHtml(n, codeCellHtml(n.code ?? '', codeTok, editorBg, deps.theme.dark)) };
       case 'cell': {

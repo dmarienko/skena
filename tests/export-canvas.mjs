@@ -160,17 +160,22 @@ test('10. nothing that runs or loads is left from any node: notes, cells, knowle
   assert.deepEqual(r.missing, []);
 });
 
-test('11. markdown cells and notebook markdown cells: MarkdownRenderer\'s KaTeX HTML and font, never the host path', async () => {
+test('11. markdown cells and notebook markdown cells: MarkdownRenderer\'s KaTeX HTML, never the host path; VS Code\'s preview font under the default theme only', async () => {
   const md = 'growth of 5% vs 7% a year, $x^2$';
   writeFileSync(join(DIR, 'md.ipynb'), notebook(md, '<p>out</p>'));
-  const r = await exportNodes('md-cells', [
+  const nodes = [
     box('m', 'cell', 0, 0, { format: 'markdown', content: md }),
     box('n', 'file', 700, 0, { file: 'md.ipynb' }),
-  ], [], undefined, { mdFont: { family: 'Georgia', size: 15 } });
+  ];
+  const r = await exportNodes('md-cells', nodes, [], undefined, { mdFont: { family: 'Georgia', size: 15 } });
   const body = r.html.slice(r.html.indexOf('<body'));
   assert.ok(!body.includes('<math'));
   assert.equal(body.match(/class="katex-html"/g).length, 2);
-  assert.equal(body.match(/<div class="skena-markdown" style="font-family:Georgia;font-size:15px">/g).length, 2);
+  // - deps.mdTheme is factors here: the theme's own fonts, not the preview's
+  assert.ok(!body.includes('font-family:Georgia'));
+  const plain = await exportNodes('md-cells-vscode', nodes, [], undefined, { mdTheme: 'vscode', mdFont: { family: 'Georgia', size: 15 } });
+  const plainBody = plain.html.slice(plain.html.indexOf('<body'));
+  assert.equal(plainBody.match(/<div class="skena-markdown" style="font-family:Georgia;font-size:15px">/g).length, 2);
 });
 
 test('12. a node with fields missing is drawn with the canvas defaults; a node that cannot be built shows why, and the rest is written', async () => {

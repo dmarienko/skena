@@ -20,7 +20,6 @@ import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import rehypeRaw from 'rehype-raw';
 import { useFileContent } from '../hooks/useFileContent';
-import { useMarkdownConfig } from '../context/MarkdownConfigContext';
 import { normalizeMath } from '../../shared/mathDelims';
 import { hrefToOpenTarget } from '../../shared/markdownHref';
 import { markdownUrlTransform } from './markdownUrlTransform';
@@ -74,8 +73,6 @@ function InlineImage({ uri, alt }: { uri: string; alt: string }): JSX.Element {
 }
 
 function MarkdownRendererInner({ content, baseUri }: MarkdownRendererProps): JSX.Element {
-  const { fontFamily, fontSize } = useMarkdownConfig();
-
   const components = useMemo(() => ({
     a: ({ href, children }: React.HTMLProps<HTMLAnchorElement>) => (
       <a
@@ -103,16 +100,12 @@ function MarkdownRendererInner({ content, baseUri }: MarkdownRendererProps): JSX
     },
   }), [baseUri]);
 
-  const fontStyle: React.CSSProperties = {};
-  if (fontFamily) fontStyle.fontFamily = fontFamily;
-  if (fontSize)   fontStyle.fontSize   = fontSize;
-
   // - rewrite \(…\) / \[…\] LaTeX delimiters to $ / $$ so remark-math renders them (papers exported
   //   without dollar signs), and put a display $$ glued to text on its own line
   const mdContent = useMemo(() => normalizeMath(content), [content]);
 
   return (
-    <div className="skena-markdown" style={fontStyle}>
+    <div className="skena-markdown">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

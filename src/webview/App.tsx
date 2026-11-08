@@ -152,6 +152,16 @@ export function App(): JSX.Element {
           document.documentElement.style.setProperty(
             '--skena-md-maxw', msg.config.maxWidth ? `${msg.config.maxWidth}ch` : 'none',
           );
+          // - VS Code's markdown preview font for the default theme, the same for every markdown node
+          //   however it is rendered; the factors theme sets its own (markdown.css)
+          const preview: Record<string, string | undefined> = {
+            '--skena-md-preview-font': msg.config.fontFamily?.replace(/[;{}<>]/g, '').trim() || undefined,
+            '--skena-md-preview-size': msg.config.fontSize ? `${msg.config.fontSize}px` : undefined,
+          };
+          for (const [v, value] of Object.entries(preview)) {
+            if (value) document.documentElement.style.setProperty(v, value);
+            else document.documentElement.style.removeProperty(v);
+          }
           // - the factors theme's fonts and size; a setting left empty removes its property
           const fontVars = markdownFontVars(msg.config.fonts);
           for (const v of MARKDOWN_FONT_VARS) {
