@@ -8156,12 +8156,18 @@ async function canvasAddNode(args) {
   });
 }
 async function canvasUpdateNode(args) {
+  const fields = Object.keys(args).filter((k) => k !== "canvasPath" && k !== "ref");
+  if (fields.length === 0)
+    return `Nothing changed: canvas_update_node got no field to change (${changeFields("canvas_update_node")})`;
   const p = resolvePath(args.canvasPath);
   return withFileLock(p, async () => {
     const d = await readCanvas(p);
     const n = findNode(d, args.ref);
     if (!n)
       return `Node not found: ${args.ref}`;
+    if (args.content !== void 0 && n.type !== "text" && n.type !== "cell" && n.type !== "code" && n.type !== "knowledge") {
+      return `Nothing changed: a ${n.type} node has no content to set`;
+    }
     const idx = d.nodes.indexOf(n);
     const updated = { ...n };
     if (args.content !== void 0) {
@@ -8369,6 +8375,8 @@ async function canvasAddEdge(args) {
   });
 }
 async function canvasUpdateEdge(args) {
+  if (Object.keys(args).every((k) => k === "canvasPath" || k === "ref"))
+    return `Nothing changed: canvas_update_edge got no field to change (${changeFields("canvas_update_edge")})`;
   const p = resolvePath(args.canvasPath);
   return withFileLock(p, async () => {
     const d = await readCanvas(p);
@@ -9028,6 +9036,39 @@ ${reply.missing.length} images could not be read and show their address instead:
 ${reply.missing.slice(0, 20).join("\n")}` : "";
   return `Exported ${reply.nodes} nodes and ${reply.edges} edges to ${reply.outPath} (${(reply.bytes / 1e6).toFixed(1)} MB).${missing}`;
 }
+function changeFields(name) {
+  const tool = TOOLS.find((t) => t.name === name);
+  return Object.keys(tool?.inputSchema?.properties ?? {}).filter((k) => k !== "canvasPath" && k !== "ref").join(", ");
+}
+function unknownKeys(value, schema, at) {
+  const known = schema.properties ?? {};
+  const out = [];
+  for (const [k, v] of Object.entries(value)) {
+    const sub = known[k];
+    if (!sub) {
+      out.push(`${at}${k}`);
+      continue;
+    }
+    if (sub.properties && v && typeof v === "object" && !Array.isArray(v))
+      out.push(...unknownKeys(v, sub, `${at}${k}.`));
+    if (sub.items?.properties && Array.isArray(v))
+      v.forEach((item, i) => {
+        if (item && typeof item === "object")
+          out.push(...unknownKeys(item, sub.items, `${at}${k}[${i}].`));
+      });
+  }
+  return out;
+}
+function checkArgs(name, args) {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool)
+    return;
+  const schema = tool.inputSchema;
+  const bad = unknownKeys(args, schema, "");
+  if (bad.length === 0)
+    return;
+  throw new Error(`${name} does not take ${bad.join(", ")} \u2014 nothing was changed. It takes: ${Object.keys(schema.properties ?? {}).join(", ")}`);
+}
 var TOOLS = [
   {
     name: "canvas_list",
@@ -9425,6 +9466,7 @@ async function dispatch(msg) {
     const name = params?.name ?? "";
     const args = params?.arguments ?? {};
     try {
+      checkArgs(name, args);
       let text;
       switch (name) {
         case "canvas_list":

@@ -849,11 +849,17 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
 }
 
 async function canvasUpdateNode(args: Record<string, unknown>): Promise<string> {
+  const fields = Object.keys(args).filter(k => k !== 'canvasPath' && k !== 'ref');
+  if (fields.length === 0) return `Nothing changed: canvas_update_node got no field to change (${changeFields('canvas_update_node')})`;
   const p = resolvePath(args.canvasPath as string);
   return withFileLock(p, async () => {
   const d = await readCanvas(p);
   const n = findNode(d, args.ref as string);
   if (!n) return `Node not found: ${args.ref}`;
+  // - content is the text of a note or a cell and the code of a code cell; no other type has any
+  if (args.content !== undefined && n.type !== 'text' && n.type !== 'cell' && n.type !== 'code' && n.type !== 'knowledge') {
+    return `Nothing changed: a ${n.type} node has no content to set`;
+  }
 
   const idx     = d.nodes.indexOf(n);
   const updated = { ...n } as CanvasNode & { tags?: string[] };
@@ -1070,6 +1076,7 @@ async function canvasAddEdge(args: Record<string, unknown>): Promise<string> {
 }
 
 async function canvasUpdateEdge(args: Record<string, unknown>): Promise<string> {
+  if (Object.keys(args).every(k => k === 'canvasPath' || k === 'ref')) return `Nothing changed: canvas_update_edge got no field to change (${changeFields('canvas_update_edge')})`;
   const p = resolvePath(args.canvasPath as string);
   return withFileLock(p, async () => {
     const d = await readCanvas(p);
@@ -1787,6 +1794,35 @@ async function canvasExportHtml(args: Record<string, unknown>): Promise<string> 
 
 // ─── tool definitions ─────────────────────────────────────────────────────────
 
+// - the fields a tool changes: its parameters other than the canvas and the thing it names
+function changeFields(name: string): string {
+  const tool = TOOLS.find(t => t.name === name);
+  return Object.keys((tool?.inputSchema as unknown as ArgSchema | undefined)?.properties ?? {}).filter(k => k !== 'canvasPath' && k !== 'ref').join(', ');
+}
+
+// - a parameter a tool does not know is refused before the tool runs: ignored, it let a call that changed
+//   nothing reply as if it had (canvas_update_node with text= instead of content= replied "Updated node")
+interface ArgSchema { type?: unknown; properties?: Record<string, ArgSchema>; items?: ArgSchema; required?: string[] }
+function unknownKeys(value: Record<string, unknown>, schema: ArgSchema, at: string): string[] {
+  const known = schema.properties ?? {};
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(value)) {
+    const sub = known[k];
+    if (!sub) { out.push(`${at}${k}`); continue; }
+    if (sub.properties && v && typeof v === 'object' && !Array.isArray(v)) out.push(...unknownKeys(v as Record<string, unknown>, sub, `${at}${k}.`));
+    if (sub.items?.properties && Array.isArray(v)) v.forEach((item, i) => { if (item && typeof item === 'object') out.push(...unknownKeys(item as Record<string, unknown>, sub.items!, `${at}${k}[${i}].`)); });
+  }
+  return out;
+}
+function checkArgs(name: string, args: Record<string, unknown>): void {
+  const tool = TOOLS.find(t => t.name === name);
+  if (!tool) return;   // - the dispatcher answers an unknown tool
+  const schema = tool.inputSchema as unknown as ArgSchema;
+  const bad = unknownKeys(args, schema, '');
+  if (bad.length === 0) return;
+  throw new Error(`${name} does not take ${bad.join(', ')} — nothing was changed. It takes: ${Object.keys(schema.properties ?? {}).join(', ')}`);
+}
+
 const TOOLS = [
   {
     name: 'canvas_list',
@@ -2200,6 +2236,7 @@ async function dispatch(msg: JsonRpcMsg): Promise<void> {
     const name = (params?.name as string | undefined) ?? '';
     const args = (params?.arguments as Record<string, unknown> | undefined) ?? {};
     try {
+      checkArgs(name, args);
       let text: string;
       switch (name) {
         case 'canvas_list':        text = await canvasList(args);        break;

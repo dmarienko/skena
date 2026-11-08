@@ -91,6 +91,26 @@ test('an interactive html cell: created over MCP, its state set, read back and c
   assert.equal(read(p).nodes[0].interactive, undefined);
 });
 
+test('a parameter a tool does not take is refused by name, and an update that changes nothing says so', async () => {
+  const p = fresh('unknown-args');
+  await call('canvas_add_node', { canvasPath: p, type: 'code', content: '', x: 0, y: 0 });   // - E1
+  await call('canvas_add_node', { canvasPath: p, type: 'text', content: 'n', x: 0, y: 400 }); // - N1
+  await call('canvas_add_edge', { canvasPath: p, from: 'E1', to: 'N1' });
+  const before = readFileSync(p, 'utf8');
+  // - text= is not content=: refused, the file untouched, and the reply lists what the tool takes
+  const out = await call('canvas_update_node', { canvasPath: p, ref: 'E1', text: 'x = 1' });
+  assert.match(out, /^Error: canvas_update_node does not take text — nothing was changed\. It takes: canvasPath, ref, content, /);
+  assert.equal(readFileSync(p, 'utf8'), before);
+  // - inside a list too
+  assert.match(await call('canvas_layout', { canvasPath: p, nodes: [{ ref: 'E1', x: 0, y: 0, label: 'E9' }] }), /^Error: canvas_layout does not take nodes\[0\]\.label/);
+  assert.match(await call('canvas_update_node', { canvasPath: p, ref: 'E1' }), /^Nothing changed: canvas_update_node got no field to change \(content, /);
+  assert.match(await call('canvas_update_edge', { canvasPath: p, ref: { from: 'E1', to: 'N1' } }), /^Nothing changed: canvas_update_edge got no field to change/);
+  assert.equal(readFileSync(p, 'utf8'), before);
+  // - content= on a code cell still applies
+  assert.match(await call('canvas_update_node', { canvasPath: p, ref: 'E1', content: 'x = 1' }), /^Updated node E1/);
+  assert.equal(read(p).nodes.find(n => n.nodeLabel === 'E1').code, 'x = 1');
+});
+
 test('canvas_update_node / canvas_layout clamp, and leave an unsupplied axis alone', async () => {
   const p = fresh('clamp2');
   await call('canvas_add_node', { canvasPath: p, type: 'text', content: 'a', x: 0, y: 0 });
