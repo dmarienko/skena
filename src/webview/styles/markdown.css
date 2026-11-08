@@ -153,18 +153,21 @@
   --f-bg: #0c1117; --f-elev: #0f161d; --f-grid: #17202a; --f-hover: #131d25;
   --f-txt: #c7d1cc; --f-bright: #e8efeb; --f-dim: #7c8a84; --f-faint: #56635d;
   --f-teal: #4cc8a0; --f-teal-deep: #2f8d6f; --f-amber: #d9a23f; --f-red: #e5707a;
-  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --f-sans: "IBM Plex Sans", system-ui, sans-serif;
-  font-family: var(--f-sans); font-size: 13px; line-height: 1.65;
+  /* - the fonts and the base size: skena.markdownFontFamily / CodeFontFamily / FontSize (markdownFonts.ts),
+     - else IBM Plex at 13px. Every other size below is in proportion to the base. */
+  --f-mono: var(--skena-md-code-font, "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  --f-sans: var(--skena-md-font, "IBM Plex Sans", system-ui, sans-serif);
+  --f-size: var(--skena-md-size, 13px);
+  font-family: var(--f-sans); font-size: var(--f-size); line-height: 1.65;
   color: var(--f-txt); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
 :root[data-md-theme="factors"] .skena-markdown h1,
 :root[data-md-theme="factors"] .skena-markdown h2,
 :root[data-md-theme="factors"] .skena-markdown h3,
 :root[data-md-theme="factors"] .skena-markdown h4 { font-family: var(--f-sans); color: var(--f-bright); line-height: 1.25; }
-:root[data-md-theme="factors"] .skena-markdown h1 { font-size: 18px; font-weight: 700; margin: 10px 0 6px; padding-bottom: 5px; border-bottom: 1px solid var(--f-grid); }
-:root[data-md-theme="factors"] .skena-markdown h2 { font-size: 14px; font-weight: 600; color: var(--f-teal); text-transform: uppercase; letter-spacing: .12em; margin: 12px 0 4px; }
-:root[data-md-theme="factors"] .skena-markdown h3 { font-size: 13px; font-weight: 600; color: var(--f-bright); margin: 8px 0 3px; }
+:root[data-md-theme="factors"] .skena-markdown h1 { font-size: calc(var(--f-size) * 18 / 13); font-weight: 700; margin: 10px 0 6px; padding-bottom: 5px; border-bottom: 1px solid var(--f-grid); }
+:root[data-md-theme="factors"] .skena-markdown h2 { font-size: calc(var(--f-size) * 14 / 13); font-weight: 600; color: var(--f-teal); text-transform: uppercase; letter-spacing: .12em; margin: 12px 0 4px; }
+:root[data-md-theme="factors"] .skena-markdown h3 { font-size: var(--f-size); font-weight: 600; color: var(--f-bright); margin: 8px 0 3px; }
 :root[data-md-theme="factors"] .skena-markdown p { margin: 5px 0; }
 :root[data-md-theme="factors"] .skena-markdown strong { color: var(--f-bright); font-weight: 600; }
 :root[data-md-theme="factors"] .skena-markdown em { color: var(--f-amber); font-style: italic; }
@@ -174,15 +177,15 @@
 :root[data-md-theme="factors"] .skena-markdown li::marker { color: var(--f-teal-deep); }
 :root[data-md-theme="factors"] .skena-markdown a { color: var(--f-teal); text-decoration: none; border-bottom: 1px solid transparent; }
 :root[data-md-theme="factors"] .skena-markdown a:hover { border-bottom-color: var(--f-teal-deep); }
-:root[data-md-theme="factors"] .skena-markdown code { font-family: var(--f-mono); font-size: 11.5px; background: var(--f-elev); color: var(--f-amber); border: 1px solid var(--f-grid); border-radius: 3px; padding: 0 4px; }
-:root[data-md-theme="factors"] .skena-markdown pre { background: var(--f-elev); border: 1px solid var(--f-grid); border-radius: 5px; padding: 10px 12px; overflow: auto; font-size: 11.5px; }
+:root[data-md-theme="factors"] .skena-markdown code { font-family: var(--f-mono); font-size: calc(var(--f-size) * 11.5 / 13); background: var(--f-elev); color: var(--f-amber); border: 1px solid var(--f-grid); border-radius: 3px; padding: 0 4px; }
+:root[data-md-theme="factors"] .skena-markdown pre { background: var(--f-elev); border: 1px solid var(--f-grid); border-radius: 5px; padding: 10px 12px; overflow: auto; font-size: calc(var(--f-size) * 11.5 / 13); }
 :root[data-md-theme="factors"] .skena-markdown pre code { background: none; border: none; padding: 0; color: var(--f-txt); }
 :root[data-md-theme="factors"] .skena-markdown blockquote { border-left: 3px solid var(--f-teal-deep); margin: 6px 0; padding: 2px 10px; color: var(--f-dim); background: rgba(76,200,160,.04); }
-:root[data-md-theme="factors"] .skena-markdown table { border-collapse: collapse; font-size: 12px; width: 100%; margin: 8px 0; }
+:root[data-md-theme="factors"] .skena-markdown table { border-collapse: collapse; font-size: calc(var(--f-size) * 12 / 13); width: 100%; margin: 8px 0; }
 /* - visible slate gridlines (--f-grid #17202a was invisible on the #0c1117 node) */
 :root[data-md-theme="factors"] .skena-markdown th,
 :root[data-md-theme="factors"] .skena-markdown td { border: 1px solid #2b3b48; padding: 4px 9px; text-align: left; }
-:root[data-md-theme="factors"] .skena-markdown th { background: #0e151c; color: var(--f-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; border-bottom: 2px solid var(--f-teal-deep); }
+:root[data-md-theme="factors"] .skena-markdown th { background: #0e151c; color: var(--f-dim); font-weight: 600; text-transform: uppercase; letter-spacing: .08em; font-size: calc(var(--f-size) * 10.5 / 13); border-bottom: 2px solid var(--f-teal-deep); }
 /* - force cell text to the theme text color: something (untraced) tints numeric cells
    - chartreuse; !important + inherit on children guarantees readable grey. Links stay teal. */
 :root[data-md-theme="factors"] .skena-markdown td { color: var(--f-txt) !important; }

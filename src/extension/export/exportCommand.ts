@@ -8,7 +8,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import type { ExportReply } from '../../shared/types';
 import { FileResolver } from '../file-resolver';
-import { getVaults } from '../settings';
+import { getMarkdownFonts, getVaults } from '../settings';
 import type { SkenaEditorProvider } from '../editor-provider';
 import { defaultHtmlPath, exportCanvasToFile, type ExportDeps } from './exportCanvas';
 import { FALLBACK_THEME } from './page';
@@ -31,6 +31,7 @@ async function exportDeps(context: vscode.ExtensionContext, provider: SkenaEdito
     mdTheme: skena.get<'vscode' | 'factors'>('markdownTheme') ?? 'vscode',
     mdMaxWidth: skena.get<number>('markdownMaxWidth') ?? 0,
     mdFont: { family: preview.get<string>('fontFamily'), size: preview.get<number>('fontSize') },
+    mdFonts: getMarkdownFonts(),
     notebookShowSource: skena.get<{ showSourceCells?: boolean }>('notebook')?.showSourceCells ?? false,
     theme: (await provider.requestTheme(canvasPath)) ?? FALLBACK_THEME,
     resolveFile: (uri, dir) => {

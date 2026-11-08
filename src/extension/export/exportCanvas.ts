@@ -22,6 +22,7 @@ import {
 } from './nodeHtml';
 import { buildPage, sectionFrames, type PageTheme } from './page';
 import { exportHighlighter } from './shikiHost';
+import type { MarkdownFonts } from '../../shared/markdownFonts';
 
 export interface ExportDeps {
   /** - the extension's dist/: plotly.min.js and export-assets/*.css */
@@ -34,6 +35,8 @@ export interface ExportDeps {
   mdMaxWidth: number;
   /** - markdown.preview.fontFamily / fontSize, which the webview's own markdown path applies */
   mdFont?: { family?: string; size?: number };
+  /** - the factors theme's fonts (skena.markdownFontFamily, …CodeFontFamily, …FontSize) */
+  mdFonts?: MarkdownFonts;
   /** - skena.notebook.showSourceCells */
   notebookShowSource: boolean;
   theme: PageTheme;
@@ -211,6 +214,7 @@ export async function exportCanvasHtml(canvasPath: string, deps: ExportDeps): Pr
     theme: deps.theme,
     mdTheme: deps.mdTheme,
     mdMaxWidth: deps.mdMaxWidth,
+    mdFonts: deps.mdFonts,
     plotlyJs,
   });
   return { html, nodes: layout.nodes.length, edges: edges.length, missing };

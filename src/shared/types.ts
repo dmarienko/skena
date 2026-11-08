@@ -1092,6 +1092,8 @@ export interface MarkdownConfig {
   theme?:               'vscode' | 'factors';  // - skena.markdownTheme
   /** - max line length (chars) for readable columns in md nodes; 0/undefined = unlimited */
   maxWidth?:            number;                 // - skena.markdownMaxWidth
+  /** - the factors theme's fonts: skena.markdownFontFamily, markdownCodeFontFamily, markdownFontSize */
+  fonts?:               { text?: string; code?: string; size?: number };
 }
 
 export interface MsgMarkdownConfig {

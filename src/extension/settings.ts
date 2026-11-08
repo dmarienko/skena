@@ -22,7 +22,8 @@
 import * as vscode from 'vscode';
 import * as fs     from 'fs/promises';
 import * as path   from 'path';
-import { CodeConfig, VaultConfig, VimConfig } from '../shared/types';
+import { CodeConfig, MarkdownConfig, VaultConfig, VimConfig } from '../shared/types';
+import type { MarkdownFonts } from '../shared/markdownFonts';
 import type { KnowledgeServerConfig } from '../shared/knowledge/types';
 import type { SettingsRead } from './jupyter/config';
 import { parseSettingsJson } from './settingsJson';
@@ -159,4 +160,25 @@ export function getVimConfig(): VimConfig {
 /** - skena.code.* for the webview: the code cells' theme, as set */
 export function getCodeConfig(): CodeConfig {
   return { theme: vscode.workspace.getConfiguration('skena.code').get<string>('theme') ?? 'ayu-dark' };
+}
+
+/** - the markdown settings for the webview: VS Code's markdown preview font and styles, and skena's own */
+export function getMarkdownConfig(): MarkdownConfig {
+  const skena = vscode.workspace.getConfiguration('skena');
+  const preview = vscode.workspace.getConfiguration('markdown.preview');
+  return {
+    fontFamily:         preview.get<string>('fontFamily'),
+    fontSize:           preview.get<number>('fontSize'),
+    styles:             vscode.workspace.getConfiguration('markdown').get<string[]>('styles') ?? [],
+    notebookShowSource: skena.get<{ showSourceCells?: boolean }>('notebook')?.showSourceCells ?? false,
+    theme:              skena.get<'vscode' | 'factors'>('markdownTheme') ?? 'vscode',
+    maxWidth:           skena.get<number>('markdownMaxWidth') ?? 0,
+    fonts:              getMarkdownFonts(),
+  };
+}
+
+/** - the factors theme's fonts, as set (markdownFonts.ts turns them into CSS) */
+export function getMarkdownFonts(): MarkdownFonts {
+  const skena = vscode.workspace.getConfiguration('skena');
+  return { text: skena.get<string>('markdownFontFamily'), code: skena.get<string>('markdownCodeFontFamily'), size: skena.get<number>('markdownFontSize') };
 }

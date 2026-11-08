@@ -13,6 +13,7 @@ import { THEME } from '../../webview/canvas/palette';
 import { EDGE_OPACITY, EDGE_WIDTH, type ExportEdge } from './edges';
 import { escapeHtml, jsonForScript } from './html';
 import type { Figure } from './nodeHtml';
+import { markdownFontVars, type MarkdownFonts } from '../../shared/markdownFonts';
 
 export interface PageSection { id: string; label: string; title: string; color: string; kernelName: string | null; top: number; bottom: number }
 
@@ -31,6 +32,8 @@ export interface PageInput {
   mdTheme: 'vscode' | 'factors';
   /** - skena.markdownMaxWidth in characters; 0 = none */
   mdMaxWidth: number;
+  /** - the factors theme's fonts, set as markdown.css's custom properties */
+  mdFonts?: MarkdownFonts;
   /** - the plotly figures the nodes' boxes name, written as JSON after the nodes */
   figures: Figure[];
   /** - plotly.min.js, only when a plotly figure is on the page */
@@ -110,6 +113,7 @@ export function buildPage(p: PageInput): string {
     ...Object.entries(p.theme.vars).map(([k, v]) => `${k}:${v}`),
     ...Object.entries(sk).map(([k, v]) => `--sk-${k}:${v}`),
     `--skena-md-maxw:${p.mdMaxWidth ? `${p.mdMaxWidth}ch` : 'none'}`,
+    ...Object.entries(markdownFontVars(p.mdFonts)).map(([k, v]) => `${k}:${v}`),
   ].join(';');
   const figures = p.figures.map(f => `<script type="application/json" id="${escapeHtml(f.id)}">${jsonForScript(f.json)}</script>`).join('');
   const plot = p.plotlyJs ? `<script>${p.plotlyJs}</script><script>${PLOT_SCRIPT}</script>` : '';

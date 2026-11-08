@@ -27,7 +27,7 @@ import { VaultIndexer } from './vault-indexer';
 import { FileWatcher } from './file-watcher';
 import { parseNotebook } from './notebook-parser';
 import { renderMarkdownToHtml } from './markdown-html';
-import { getVaults, getKnowledgeServers, getKnowledgeRefreshAfterHours, getVimConfig, getCodeConfig } from './settings';
+import { getVaults, getKnowledgeServers, getKnowledgeRefreshAfterHours, getVimConfig, getCodeConfig, getMarkdownConfig } from './settings';
 import { KnowledgeService } from './knowledge/service';
 import { createLLMClient, CANVAS_TOOLS, ILLMClient } from './llm-client';
 import { buildSystemPrompt, buildStaticSystemPrompt, buildCanvasContext, nodeTitle, nodeContent } from './context-builder';
@@ -418,23 +418,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
               }
               send({ type: 'marksRestored', marks: savedMarks } satisfies MsgMarksRestored);
             }
-            // - forward VS Code markdown preview settings so the webview matches the editor look
-            const mdPreview = vscode.workspace.getConfiguration('markdown.preview');
-            const md        = vscode.workspace.getConfiguration('markdown');
-            const nbCfg     = vscode.workspace.getConfiguration('skena').get<{ showSourceCells?: boolean }>('notebook') ?? {};
-            const mdTheme   = vscode.workspace.getConfiguration('skena').get<'vscode' | 'factors'>('markdownTheme') ?? 'vscode';
-            const mdMaxW    = vscode.workspace.getConfiguration('skena').get<number>('markdownMaxWidth') ?? 0;
-            send({
-              type: 'markdownConfig',
-              config: {
-                fontFamily:         mdPreview.get<string>('fontFamily'),
-                fontSize:           mdPreview.get<number>('fontSize'),
-                styles:             md.get<string[]>('styles') ?? [],
-                notebookShowSource: nbCfg.showSourceCells ?? false,
-                theme:              mdTheme,
-                maxWidth:           mdMaxW,
-              },
-            });
+            send({ type: 'markdownConfig', config: getMarkdownConfig() });
           } catch (e) {
             vscode.window.showErrorMessage(`Skena: failed to open canvas: ${e}`);
           }
@@ -900,6 +884,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       if (e.affectsConfiguration('skena.vim')) send({ type: 'vimConfig', config: getVimConfig() });
       // - open code cells take the new colours
       if (e.affectsConfiguration('skena.code')) send({ type: 'codeConfig', config: getCodeConfig() });
+      // - rendered markdown takes a new theme, width or font at once
+      if (['skena.markdownTheme', 'skena.markdownMaxWidth', 'skena.markdownFontFamily', 'skena.markdownCodeFontFamily', 'skena.markdownFontSize', 'skena.notebook', 'markdown.preview', 'markdown.styles']
+        .some(k => e.affectsConfiguration(k))) send({ type: 'markdownConfig', config: getMarkdownConfig() });
     });
     // - VS Code reports no configuration change for settings.local.json, which can hold the kernel list
     const localSettingsWatcher = vscode.workspace.createFileSystemWatcher('**/.vscode/settings.local.json');

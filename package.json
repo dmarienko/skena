@@ -338,6 +338,26 @@
           "description": "Theme for rendered markdown in nodes and chat.",
           "scope": "window"
         },
+        "skena.markdownFontFamily": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Text font of rendered markdown in nodes under `skena.markdownTheme` `factors`: a CSS font-family list, e.g. `\"Inter\", sans-serif` or `\"Source Serif 4\", Georgia, serif`. Empty: IBM Plex Sans (bundled). Another font must be installed on the machine VS Code's window runs on, or loaded by a stylesheet in `markdown.styles` (e.g. a Google Fonts CSS URL). Applies at once.",
+          "scope": "window"
+        },
+        "skena.markdownCodeFontFamily": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Font of code and code blocks in rendered markdown under `skena.markdownTheme` `factors`: a CSS font-family list, e.g. `\"JetBrains Mono\", monospace`. Empty: IBM Plex Mono (bundled). Applies at once.",
+          "scope": "window"
+        },
+        "skena.markdownFontSize": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 48,
+          "markdownDescription": "Base text size in px of rendered markdown under `skena.markdownTheme` `factors`; headings, code and tables keep their proportions to it. 0: 13 px. Applies at once.",
+          "scope": "window"
+        },
         "skena.markdownMaxWidth": {
           "type": "number",
           "default": 0,

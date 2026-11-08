@@ -17,6 +17,7 @@ import type { NodeAdded, RestoredChat } from './hooks/useFloatingChat';
 import { useCanvasData } from './hooks/useCanvasData';
 import { invalidateFileCache } from './hooks/useFileContent';
 import { HostToWebview, MarkdownConfig, ChatToolEvent, ChatTokenUsage } from '../shared/types';
+import { MARKDOWN_FONT_VARS, markdownFontVars } from '../shared/markdownFonts';
 import { MarkdownConfigContext, DEFAULT_MARKDOWN_CONFIG } from './context/MarkdownConfigContext';
 import { warmCodeHighlighter } from './lib/codeHighlight';
 import { installThemeVars } from './theme';
@@ -151,6 +152,13 @@ export function App(): JSX.Element {
           document.documentElement.style.setProperty(
             '--skena-md-maxw', msg.config.maxWidth ? `${msg.config.maxWidth}ch` : 'none',
           );
+          // - the factors theme's fonts and size; a setting left empty removes its property
+          const fontVars = markdownFontVars(msg.config.fonts);
+          for (const v of MARKDOWN_FONT_VARS) {
+            const value = fontVars[v];
+            if (value) document.documentElement.style.setProperty(v, value);
+            else document.documentElement.style.removeProperty(v);
+          }
           // - nodes mount before this arrives; nudge the code highlighter to (re)run
           window.dispatchEvent(new CustomEvent('skena:mdTheme', { detail: msg.config.theme ?? 'vscode' }));
           // - warm shiki on idle so its WASM init doesn't hitch the first pan/interaction

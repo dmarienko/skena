@@ -102,3 +102,11 @@ test('7. a figure whose JSON does not parse shows the error in its box; the othe
   assert.match(boxes[0].textContent, /^Plot failed: /);
   assert.deepEqual(boxes[0].classList.names, ['skena-error']);
 });
+
+test('the factors theme fonts that are set go on <html> as markdown.css reads them', () => {
+  const html = buildPage(input({ mdFonts: { text: '"Inter", sans-serif', size: 15 } }));
+  const root = /<html[^>]* style="([^"]*)"/.exec(html)[1];
+  assert.ok(root.includes('--skena-md-font:&quot;Inter&quot;, sans-serif') && root.includes('--skena-md-size:15px'), root.slice(-160));
+  assert.ok(!root.includes('--skena-md-code-font'));
+  assert.ok(!/<html[^>]* style="[^"]*--skena-md-font/.test(buildPage(input())));
+});
