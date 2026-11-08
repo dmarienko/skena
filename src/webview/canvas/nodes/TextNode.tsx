@@ -538,40 +538,57 @@ export function applyVimClipboard(): void {
   }
 }
 
+// - the editor as monaco-vim's actions see it (its CodeMirror adapter)
+interface JoinPos { line: number; ch: number }
+interface JoinCm {
+  getCursor(which?: 'anchor' | 'head'): JoinPos;
+  getLine(n: number): string;
+  lastLine(): number;
+  replaceRange(text: string, from: JoinPos, to: JoinPos): void;
+  setCursor(pos: JoinPos): void;
+}
+
+/** - vim's J of two lines: the next line's indent dropped, one space between them, none after a blank or before a ")" */
+export function joinTwoLines(cur: string, next: string): string {
+  const rest = next.replace(/^\s+/, '');
+  const sep = cur === '' || /\s$/.test(cur) || rest === '' || rest.startsWith(')') ? '' : ' ';
+  return cur + sep + rest;
+}
+
 /**
- * Fix monaco-vim's J (join lines): its built-in join misbehaves under Monaco. Intercept Shift+J
- * at the Monaco level and, when vim is in NORMAL mode (read from the status bar text, the same
- * signal the Esc handler uses), join the current + next line vim-style — single space, drop the
- * next line's leading whitespace — in one synchronous edit. In INSERT/VISUAL/REPLACE we bail so
- * vim/Monaco handle the key normally. Best-effort unmap of the built-in J so it can't also fire.
+ * vim J / gJ, with a count and in visual mode. monaco-vim's own join replaces "\n" plus the next line's
+ * indent with a space, so on text with CRLF line ends (a cell typed on Windows) it leaves the "\r", which
+ * Monaco reads as a line break again: J joined nothing. Its action is replaced, once for the Vim singleton,
+ * by one that joins over the lines themselves, whatever ends them. It is the only J: a second join on
+ * Shift+J joined two lines on every LF cell.
  */
-export function patchVimJoin(
-  editor:   MonacoEditor.IStandaloneCodeEditor,
-  statusEl: HTMLElement | null,
-): void {
-  const Vim = getVimSingleton() as unknown as { unmap?: (lhs: string, ctx: string) => void } | undefined;
-  try { Vim?.unmap?.('J', 'normal'); } catch { /* built-in map may not be user-removable */ }
-
-  editor.onKeyDown(e => {
-    // - Shift+J only (plain J is 'j'); ignore chorded variants so Ctrl/Cmd/Alt+J pass through
-    if (e.browserEvent.key !== 'J' || e.ctrlKey || e.metaKey || e.altKey) return;
-    const mode = statusEl?.textContent ?? '';
-    if (mode.includes('INSERT') || mode.includes('VISUAL') || mode.includes('REPLACE')) return;
-
-    const model = editor.getModel();
-    const pos   = editor.getPosition();
-    if (!model || !pos || pos.lineNumber >= model.getLineCount()) { e.preventDefault(); e.stopPropagation(); return; }
-    e.preventDefault();
-    e.stopPropagation();
-    const ln   = pos.lineNumber;
-    const cur  = model.getLineContent(ln);
-    const next = model.getLineContent(ln + 1).replace(/^\s+/, '');   // - vim J drops the next line's indent
-    const sep  = (cur.length === 0 || cur.endsWith(' ')) ? '' : ' ';
-    editor.executeEdits('vim-join', [{
-      range: { startLineNumber: ln, startColumn: 1, endLineNumber: ln + 1, endColumn: model.getLineMaxColumn(ln + 1) },
-      text: cur + sep + next,
-    }]);
-    editor.setPosition({ lineNumber: ln, column: cur.length + 1 });   // - cursor at the junction (vim behaviour)
+export function patchVimJoin(): void {
+  const Vim = getVimSingleton() as unknown as {
+    defineAction?: (name: string, fn: (cm: JoinCm, args: { repeat?: number; keepSpaces?: boolean }, vim: { visualMode?: boolean }) => void) => void;
+    exitVisualMode?: (cm: JoinCm, moveHead: boolean) => void;
+    __skenaJoin?: boolean;
+  } | undefined;
+  if (!Vim?.defineAction || Vim.__skenaJoin) return;
+  Vim.__skenaJoin = true;
+  Vim.defineAction('joinLines', (cm, args, vim) => {
+    let from: number, to: number;
+    if (vim.visualMode) {
+      const a = cm.getCursor('anchor'), h = cm.getCursor('head');
+      from = Math.min(a.line, h.line);
+      to = Math.max(a.line, h.line, from + 1);   // - one visual line joins with the next, as in vim
+    } else {
+      from = cm.getCursor().line;
+      to = from + Math.max(args.repeat ?? 1, 2) - 1;   // - J and 2J join two lines, 3J three
+    }
+    to = Math.min(to, cm.lastLine());
+    let ch = cm.getLine(from).length;
+    for (let i = from; i < to; i++) {
+      const cur = cm.getLine(from), next = cm.getLine(from + 1);
+      ch = cur.length;
+      cm.replaceRange(args.keepSpaces ? cur + next : joinTwoLines(cur, next), { line: from, ch: 0 }, { line: from + 1, ch: next.length });
+    }
+    if (vim.visualMode) Vim.exitVisualMode?.(cm, false);
+    cm.setCursor({ line: from, ch });   // - on the join, as vim leaves it
   });
 }
 
@@ -870,7 +887,7 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
     patchVimVisualCursor();
     patchVimExternalSelection();
     patchVimDeleteLastLine();
-    patchVimJoin(editorInstance, vimStatusRef.current);
+    patchVimJoin();
     bindSuggestNav(editorInstance, monacoInstance);
     releaseVsCodeKeys(monacoInstance);
     installJumpLabels(editorInstance, vimMode);

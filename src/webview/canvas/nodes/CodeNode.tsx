@@ -408,7 +408,7 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
     patchVimVisualCursor();
     patchVimExternalSelection();
     patchVimDeleteLastLine();
-    patchVimJoin(editorInstance, vimStatusRef.current);
+    patchVimJoin();
     // - any key clears the note and drops a lookup still running. Added before the jump labels' listener
     //   on the same container at capture, so it runs first and sees a leader they stop
     const container = editorInstance.getContainerDomNode();
