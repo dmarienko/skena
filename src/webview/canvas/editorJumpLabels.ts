@@ -172,7 +172,7 @@ export function installJumpLabels(editor: MonacoEditor.IStandaloneCodeEditor, vi
   const self = {
     take(e: KeyboardEvent) {
       if (shown || held === 0) return;
-      const step = leaderStep(held, keyOf(e), vimSettings().leader, code);
+      const step = leaderStep(held, keyOf(e), vimSettings().leader, code ? 'code' : 'text');
       if (step.do === 'release') release(step.held);
     },
   };
@@ -257,7 +257,7 @@ export function installJumpLabels(editor: MonacoEditor.IStandaloneCodeEditor, vi
     if (!editor.hasTextFocus()) return;
     if (held === 0 && !idleNormal(vimState(vim))) return;
     const { leader } = vimSettings();
-    const step = leaderStep(held, k, leader, code);
+    const step = leaderStep(held, k, leader, code ? 'code' : 'text');
     if (step.do === 'none') return;
     if (step.do === 'release') {
       // - the window listener has normally done this already; here for a key that did not reach it
@@ -269,6 +269,11 @@ export function installJumpLabels(editor: MonacoEditor.IStandaloneCodeEditor, vi
     if (step.do === 'hold') { held = step.next; return; }
     held = 0;
     if (step.do === 'definition' || step.do === 'references') { opts.onLookup?.(step.do); return; }
+    // - leader h / leader l: vim's own ^ and $
+    if (step.do === 'motion') {
+      try { Vim.handleKey(vim, step.keys); } catch { /* - vim logs and resets its state on an error */ }
+      return;
+    }
     show(step.dir);
   };
 

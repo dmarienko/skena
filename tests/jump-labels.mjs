@@ -197,18 +197,18 @@ test('23. after a typed first character a label shows only the characters still 
 });
 
 test('24. leader g and leader z are the code cell lookups, only where they are on and only after one leader', () => {
-  assert.deepEqual(leaderStep(1, key('g'), ';', true), { do: 'definition' });
-  assert.deepEqual(leaderStep(1, key('z'), ';', true), { do: 'references' });
+  assert.deepEqual(leaderStep(1, key('g'), ';', 'code'), { do: 'definition' });
+  assert.deepEqual(leaderStep(1, key('z'), ';', 'code'), { do: 'references' });
   for (const k of ['g', 'z']) {
     assert.deepEqual(leaderStep(1, key(k), ';'), { do: 'release', held: 1 }, k);
     assert.deepEqual(leaderStep(1, key(k), ';', false), { do: 'release', held: 1 }, k);
-    assert.deepEqual(leaderStep(2, key(k), ';', true), { do: 'release', held: 2 }, k);
-    assert.deepEqual(leaderStep(0, key(k), ';', true), { do: 'none' }, k);
-    assert.deepEqual(leaderStep(1, key(k.toUpperCase()), ';', true), { do: 'release', held: 1 }, k);
-    assert.deepEqual(leaderStep(1, key(k, { ctrl: true }), ';', true), { do: 'release', held: 1 }, k);
+    assert.deepEqual(leaderStep(2, key(k), ';', 'code'), { do: 'release', held: 2 }, k);
+    assert.deepEqual(leaderStep(0, key(k), ';', 'code'), { do: 'none' }, k);
+    assert.deepEqual(leaderStep(1, key(k.toUpperCase()), ';', 'code'), { do: 'release', held: 1 }, k);
+    assert.deepEqual(leaderStep(1, key(k, { ctrl: true }), ';', 'code'), { do: 'release', held: 1 }, k);
   }
-  assert.deepEqual(leaderStep(1, key(';'), ';', true), { do: 'hold', next: 2 });
-  assert.deepEqual(leaderStep(1, key('Shift'), ';', true), { do: 'none' });
+  assert.deepEqual(leaderStep(1, key(';'), ';', 'code'), { do: 'hold', next: 2 });
+  assert.deepEqual(leaderStep(1, key('Shift'), ';', 'code'), { do: 'none' });
 });
 
 test('25. the horizontal scrollbar covers the bottom of the text only when it is shown: not hidden, text wider than the view', () => {
@@ -217,4 +217,16 @@ test('25. the horizontal scrollbar covers the bottom of the text only when it is
   assert.equal(horizontalScrollbarCover(false, 700, 700, 12), 0);
   assert.equal(horizontalScrollbarCover(false, 700, 650, 12), 0);
   assert.equal(horizontalScrollbarCover(false, 700, 701, 4), 4);
+});
+
+test('leader h is vim ^ and leader l is $ in a text note\'s or a code cell\'s editor; on the canvas they release the leader as before', () => {
+  for (const where of ['text', 'code']) {
+    assert.deepEqual(leaderStep(1, key('h'), ';', where), { do: 'motion', keys: '^' }, where);
+    assert.deepEqual(leaderStep(1, key('l'), ';', where), { do: 'motion', keys: '$' }, where);
+    // - leader leader h/l still shows the word-start labels
+    assert.deepEqual(leaderStep(2, key('h'), ';', where), { do: 'show', dir: 'h' }, where);
+    assert.deepEqual(leaderStep(1, key('h', { ctrl: true }), ';', where), { do: 'release', held: 1 }, where);
+  }
+  assert.deepEqual(leaderStep(1, key('h'), ';'), { do: 'release', held: 1 });
+  assert.deepEqual(leaderStep(1, key('g'), ';', 'text'), { do: 'release', held: 1 });
 });

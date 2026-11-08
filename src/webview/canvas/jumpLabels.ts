@@ -28,7 +28,8 @@ export type LeaderStep =
   | { do: 'show'; dir: JumpDir }
   | { do: 'release'; held: 1 | 2 }
   | { do: 'definition' }
-  | { do: 'references' };
+  | { do: 'references' }
+  | { do: 'motion'; keys: '^' | '$' };
 
 export type JumpMatch =
   | { kind: 'jump'; index: number }
@@ -100,16 +101,19 @@ export function labelKey(labels: readonly string[], typed: string, k: JumpKey): 
 
 /**
  * - one key of leader leader h/j/k/l, from `state` leaders held. Shift does not count as a modifier.
- *   With `code` (a code cell's editor) leader g is go to definition and leader z find references.
+ *   In an editor (`where` text or code) leader h is vim's ^ and leader l its $; in a code cell's editor
+ *   leader g is go to definition and leader z find references.
  */
-export function leaderStep(state: LeaderState, k: JumpKey, leader: string, code = false): LeaderStep {
+export function leaderStep(state: LeaderState, k: JumpKey, leader: string, where: 'canvas' | 'text' | 'code' = 'canvas'): LeaderStep {
   if (MODIFIER_KEYS.has(k.key)) return { do: 'none' };
   const plain = !k.ctrl && !k.meta && !k.alt;
   if (state === 0) return plain && k.key === leader ? { do: 'hold', next: 1 } : { do: 'none' };
   if (state === 1) {
     if (plain && k.key === leader) return { do: 'hold', next: 2 };
-    if (plain && code && k.key === 'g') return { do: 'definition' };
-    if (plain && code && k.key === 'z') return { do: 'references' };
+    if (plain && where !== 'canvas' && k.key === 'h') return { do: 'motion', keys: '^' };
+    if (plain && where !== 'canvas' && k.key === 'l') return { do: 'motion', keys: '$' };
+    if (plain && where === 'code' && k.key === 'g') return { do: 'definition' };
+    if (plain && where === 'code' && k.key === 'z') return { do: 'references' };
     return { do: 'release', held: 1 };
   }
   return plain && DIRS.has(k.key) ? { do: 'show', dir: k.key as JumpDir } : { do: 'release', held: 2 };
