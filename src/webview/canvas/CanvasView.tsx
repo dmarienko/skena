@@ -153,6 +153,19 @@ function paneArea(el: HTMLElement): Rect {
   return area;
 }
 
+// - the node's running page (HtmlFrame: an .html file node, an interactive html cell) takes the keyboard:
+//   false when the node has none, or it is not drawn
+function focusLivePage(n: Node): boolean {
+  const d = n.data as { file?: string; format?: string; interactive?: boolean };
+  const live = (n.type === 'file' && /\.html?$/i.test(d.file ?? '')) || (n.type === 'cell' && d.format === 'html' && d.interactive === true);
+  if (!live) return false;
+  const frame = document.querySelector<HTMLIFrameElement>(`.react-flow__node[data-id="${CSS.escape(n.id)}"] iframe.skena-html-frame`);
+  if (!frame) return false;
+  frame.focus();
+  frame.contentWindow?.focus();
+  return true;
+}
+
 function vscodePostMessage(msg: unknown) {
   (window as unknown as Record<string, { postMessage: (m: unknown) => void }>)['vscodeApi']?.postMessage(msg);
 }
@@ -3435,6 +3448,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         e.preventDefault();
         const modal = e.ctrlKey || e.metaKey;
         const d = current.data as Record<string, unknown>;
+        // - a running page (an .html file node, an interactive cell): Enter puts the keys into it; Ctrl+Enter
+        //   still opens the file
+        if (!modal && focusLivePage(current)) return;
         if (current.type === 'file') {
           vscodePostMessage({ type: 'openFile', uri: (d.file as string) ?? '', modal });
         } else if (current.type === 'portal') {
@@ -3461,6 +3477,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         if (!current) return;
         e.preventDefault();
         const d = current.data as Record<string, unknown>;
+        if (focusLivePage(current)) return;
         if (current.type === 'text' || current.type === 'code') {
           window.dispatchEvent(new CustomEvent('skena:enterEdit', { detail: { id: current.id } }));
         } else if (current.type === 'file') {
