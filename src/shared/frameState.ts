@@ -1,10 +1,14 @@
 /**
- * What an interactive html node keeps (an html cell with `interactive`, an .html file node). The page runs in
- * a sandboxed frame with an opaque origin, which has no storage of its own, so a script put in front of the
- * page's own scripts gives it a `localStorage` kept in the node (key → string) and a `sessionStorage` kept in
- * memory. A change goes to the frame's parent as `{ skenaState }` a quarter second after the last one, and
- * once more when the page goes away; the canvas stores it on the node. No vscode or DOM import: the webview
- * (HtmlFrame) and the HTML export build the page with it.
+ * What an interactive html node keeps (an html cell with `interactive`, an .html file node), and its live
+ * channel. The page runs in a sandboxed frame with an opaque origin, which has no storage of its own, so a
+ * script put in front of the page's own scripts gives it a `localStorage` kept in the node (key → string) and
+ * a `sessionStorage` kept in memory. A change goes to the frame's parent as `{ skenaState }` a quarter second
+ * after the last one, and once more when the page goes away; the canvas stores it on the node.
+ * The same script gives the page `skena.onMessage(fn)`, which hands it each message an agent sends the node
+ * (canvas_post_message; the messages that came before the page asked are kept for its first handler), and
+ * `skena.send(data)`, which sends an event to the canvas for canvas_events to read. It tells the parent
+ * `{ skenaReady }` as the page starts, so messages wait in the canvas until then.
+ * No vscode or DOM import: the webview (HtmlFrame) and the HTML export build the page with it.
  */
 
 export type FrameState = Record<string, string>;
@@ -49,6 +53,18 @@ function shim(state: FrameState): string {
   try { Object.defineProperty(window, 'localStorage', { value: store(kept, true), configurable: true }); } catch (e) {}
   try { Object.defineProperty(window, 'sessionStorage', { value: store({}, false), configurable: true }); } catch (e) {}
   addEventListener('pagehide', function () { if (timer) { clearTimeout(timer); send(); } });
+  var inbox = [], handlers = [];
+  addEventListener('message', function (e) {
+    var d = e.data;
+    if (e.source !== parent || !d || d.skena !== 'message') return;
+    if (!handlers.length) { inbox.push(d.data); return; }
+    handlers.forEach(function (h) { try { h(d.data); } catch (err) { setTimeout(function () { throw err; }); } });
+  });
+  window.skena = {
+    onMessage: function (fn) { handlers.push(fn); var q = inbox; inbox = []; q.forEach(function (x) { fn(x); }); },
+    send: function (data) { parent.postMessage({ skenaEvent: data }, '*'); }
+  };
+  try { parent.postMessage({ skenaReady: true }, '*'); } catch (e) {}
 })();`;
 }
 

@@ -28,6 +28,7 @@ import { FileWatcher } from './file-watcher';
 import { parseNotebook } from './notebook-parser';
 import { renderMarkdownToHtml } from './markdown-html';
 import { getVaults, getKnowledgeServers, getKnowledgeRefreshAfterHours, getVimConfig, getCodeConfig, getMarkdownConfig } from './settings';
+import { channelData, nodeChannel } from './nodeChannel';
 import { KnowledgeService } from './knowledge/service';
 import { createLLMClient, CANVAS_TOOLS, ILLMClient } from './llm-client';
 import { buildSystemPrompt, buildStaticSystemPrompt, buildCanvasContext, nodeTitle, nodeContent } from './context-builder';
@@ -186,6 +187,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
   // - canvasPath (document.uri.fsPath) → its open panel, so the run-ipc relay can forward an
   // - out-of-process agent run's live output to the right webview.
   static panelsByPath = new Map<string, vscode.WebviewPanel>();
+  // - the canvases whose webview has loaded its canvas: a message for a node's page can go to them now
+  //   (nodeChannel.ts); before that it waits and goes out once they have
+  static channelReady = new Set<string>();
 
   // - canvasPath → the host-side persist function for an agent run. When present, the MCP delegates
   // - the .canvas WRITE here (single-writer) instead of writing the file itself, killing the
@@ -419,6 +423,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
               send({ type: 'marksRestored', marks: savedMarks } satisfies MsgMarksRestored);
             }
             send({ type: 'markdownConfig', config: getMarkdownConfig() });
+            // - the messages for its nodes' pages that came while it was closed
+            SkenaEditorProvider.channelReady.add(document.uri.fsPath);
+            nodeChannel.flush(document.uri.fsPath, m => send({ type: 'nodeMessage', nodeId: m.nodeId, data: m.data }));
           } catch (e) {
             vscode.window.showErrorMessage(`Skena: failed to open canvas: ${e}`);
           }
@@ -427,6 +434,13 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           break;
         }
         case 'requestFile':  await this.handleRequestFile(msg, panel, document, resolver, canvasDir); break;
+        // - an event a node's page sent: kept for canvas_events (nodeChannel.ts)
+        case 'nodeEvent': {
+          if (!channelData(msg.data)) break;
+          const n = document.canvas.nodes.find(x => x.id === msg.nodeId);
+          nodeChannel.record(document.uri.fsPath, { nodeId: msg.nodeId, ...(n?.nodeLabel ? { label: n.nodeLabel } : {}), data: msg.data });
+          break;
+        }
         case 'saveCanvas': {
           // - a save carries the whole canvas: log one that was slow to arrive or to write
           const received = Date.now();
@@ -902,6 +916,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       }
       if (SkenaEditorProvider.panelsByPath.get(document.uri.fsPath) === panel) {
         SkenaEditorProvider.panelsByPath.delete(document.uri.fsPath);
+        SkenaEditorProvider.channelReady.delete(document.uri.fsPath);
       }
       if (SkenaEditorProvider.agentPersistByPath.get(document.uri.fsPath)?.panel === panel) {
         SkenaEditorProvider.agentPersistByPath.delete(document.uri.fsPath);
@@ -2601,6 +2616,10 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       `style-src ${webview.cspSource} 'unsafe-inline' https:`,
       `img-src ${webview.cspSource} data: blob: https:`,
       `font-src ${webview.cspSource} data: https:`,
+      // - an interactive html node's page (HtmlFrame keeps this policy): workers it makes from blob: URLs, and
+      // - fetch / XHR to the script CDNs (three.js loaders read models and JSON with fetch)
+      `worker-src blob:`,
+      `connect-src https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com`,
     ].join('; ');
 
     return `<!DOCTYPE html>

@@ -19,6 +19,12 @@ type PersistHandler = (canvasPath: string, payload: unknown) => Promise<AgentRun
 type ExportHandler = (canvasPath: string, outPath: string | undefined) => Promise<ExportReply>;
 // - request/response: the extension's vault list as it is now (settings.getVaults), for the MCP's vault:// nodes
 type VaultsHandler = () => Promise<VaultConfig[]>;
+// - request/response: the live channel to the pages of interactive html nodes (nodeChannel.ts):
+//   /node-message sends one to a node, /node-events reads what pages sent
+export interface ChannelHandlers {
+  post: (canvasPath: string, nodeId: string, data: unknown) => { state: 'delivered' | 'queued' } | { error: string };
+  read: (canvasPath: string, since: number, nodeId?: string) => { events: unknown[]; last: number };
+}
 
 class RunIpc {
   private server: http.Server | null = null;
@@ -28,6 +34,7 @@ class RunIpc {
   private persistHandler: PersistHandler | null = null;
   private exportHandler: ExportHandler | null = null;
   private vaultsHandler: VaultsHandler | null = null;
+  private channel: ChannelHandlers | null = null;
   // - the workspace folders whose endpoint file this relay wrote, or will write once it listens
   private advertised: string[] = [];
 
@@ -59,6 +66,10 @@ class RunIpc {
 
   setVaultsHandler(fn: VaultsHandler): void {
     this.vaultsHandler = fn;
+  }
+
+  setChannelHandlers(h: ChannelHandlers): void {
+    this.channel = h;
   }
 
   /**
@@ -106,6 +117,20 @@ class RunIpc {
         if (this.exportHandler) reply = await this.exportHandler(canvasPath, outPath);
       } catch (e) {
         reply = { ok: false, error: (e as Error).message };
+      }
+      res.statusCode = 200;
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify(reply)); return;
+    }
+    if ((url === '/node-message' || url === '/node-events') && this.channel) {
+      let reply: unknown;
+      try {
+        const b = JSON.parse(body) as { canvasPath: string; nodeId?: string; data?: unknown; since?: number };
+        reply = url === '/node-message'
+          ? this.channel.post(b.canvasPath, b.nodeId ?? '', b.data)
+          : this.channel.read(b.canvasPath, typeof b.since === 'number' ? b.since : 0, b.nodeId);
+      } catch (e) {
+        reply = { error: (e as Error).message };
       }
       res.statusCode = 200;
       res.setHeader('content-type', 'application/json');

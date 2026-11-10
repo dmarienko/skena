@@ -18,6 +18,7 @@ import { useCanvasData } from './hooks/useCanvasData';
 import { invalidateFileCache } from './hooks/useFileContent';
 import { HostToWebview, MarkdownConfig, ChatToolEvent, ChatTokenUsage } from '../shared/types';
 import { MARKDOWN_FONT_VARS, markdownFontVars } from '../shared/markdownFonts';
+import { deliverToFrame } from './renderers/frameChannel';
 import { MarkdownConfigContext, DEFAULT_MARKDOWN_CONFIG } from './context/MarkdownConfigContext';
 import { warmCodeHighlighter } from './lib/codeHighlight';
 import { installThemeVars } from './theme';
@@ -180,6 +181,10 @@ export function App(): JSX.Element {
         }
         case 'vimConfig':
           setVimSettings(msg.config);
+          break;
+        // - a message for the page of an interactive html node (canvas_post_message)
+        case 'nodeMessage':
+          deliverToFrame(msg.nodeId, msg.data);
           break;
         case 'codeConfig':
           setCodeTheme(msg.config.theme);

@@ -526,7 +526,13 @@ export interface MsgKnowledgeRefreshed {
   done?: boolean;
 }
 
+/** - host → webview: a message for the page of an interactive html node (canvas_post_message, nodeChannel.ts) */
+export interface MsgNodeMessage { type: 'nodeMessage'; nodeId: string; data: unknown }
+/** - webview → host: an event the page of an interactive html node sent (skena.send), for canvas_events */
+export interface MsgNodeEvent { type: 'nodeEvent'; nodeId: string; data: unknown }
+
 export type HostToWebview =
+  | MsgNodeMessage
   | MsgCanvasLoaded
   | MsgCanvasSaved
   | MsgExportThemeRequest
@@ -886,6 +892,7 @@ export interface MsgKnowledgeAsset   { type: 'knowledgeAsset';  server: string; 
 export interface MsgKnowledgeOpen    { type: 'knowledgeOpen'; server: string; uri: string }
 
 export type WebviewToHost =
+  | MsgNodeEvent
   | MsgRequestFile
   | MsgExportThemeResult
   | MsgSaveCanvas

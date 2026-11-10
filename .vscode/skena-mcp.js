@@ -9002,6 +9002,58 @@ function extensionRelay(canvasPath) {
   return null;
 }
 var EXPORT_WAIT_MS = 30 * 6e4;
+var NO_CHANNEL_HOST = "no running skena extension found for this workspace. Messages and events go through the extension of the VS Code window that has this workspace open: open it there (any .canvas starts skena) and call this again.";
+async function channelCall(canvasPath, route, body) {
+  const relay = extensionRelay(canvasPath);
+  if (!relay)
+    throw new Error(NO_CHANNEL_HOST);
+  let res;
+  try {
+    res = await fetch(`http://127.0.0.1:${relay.port}${route}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-skena-token": relay.token },
+      body: JSON.stringify({ canvasPath, ...body }),
+      signal: AbortSignal.timeout(1e4)
+    });
+  } catch {
+    throw new Error(NO_CHANNEL_HOST);
+  }
+  if (!res.ok)
+    throw new Error(`the skena extension of this window refused the request (${res.status}); it may be older than this MCP server: install the skena VSIX this server came with and reload the window`);
+  return res.json();
+}
+function hasLivePage(n) {
+  return n.type === "cell" && n.format === "html" && n.interactive === true || n.type === "file" && /\.html?$/i.test(n.file);
+}
+async function canvasPostMessage(args) {
+  const p = resolvePath(args.canvasPath);
+  const d = await readCanvas(p);
+  const n = findNode(d, args.ref);
+  if (!n)
+    return `Node not found: ${args.ref}`;
+  if (!hasLivePage(n))
+    return `Nothing sent: ${n.nodeLabel ?? n.id} has no live page \u2014 only an interactive html cell or an .html file node takes messages`;
+  if (args.data === void 0)
+    return "Nothing sent: data is required";
+  const r = await channelCall(p, "/node-message", { nodeId: n.id, data: args.data });
+  if (r.error)
+    throw new Error(r.error);
+  return r.state === "delivered" ? `Sent to ${n.nodeLabel ?? n.id}: the canvas is open; its page gets it now, or as soon as it is drawn and ready` : `Queued for ${n.nodeLabel ?? n.id}: the canvas is not open; its page gets it when the canvas opens`;
+}
+async function canvasEvents(args) {
+  const p = resolvePath(args.canvasPath);
+  const since = typeof args.since === "number" ? args.since : 0;
+  let nodeId;
+  if (args.ref !== void 0) {
+    const n = findNode(await readCanvas(p), args.ref);
+    if (!n)
+      return `Node not found: ${args.ref}`;
+    nodeId = n.id;
+  }
+  const r = await channelCall(p, "/node-events", { since, ...nodeId ? { nodeId } : {} });
+  const lines = r.events.map((e) => JSON.stringify({ seq: e.seq, at: e.at, node: e.label ?? e.nodeId, data: e.data }));
+  return [`${r.events.length} event(s) after ${since}; next since: ${r.last}`, ...lines].join("\n");
+}
 async function canvasExportHtml(args) {
   const canvasPath = resolvePath(String(args.canvasPath ?? ""));
   if (!canvasPath.endsWith(".canvas"))
@@ -9435,6 +9487,32 @@ var TOOLS = [
       },
       required: ["canvasPath"]
     }
+  },
+  {
+    name: "canvas_post_message",
+    description: 'Send a message to the running page of an interactive html cell or an .html file node, without reloading it. The page receives it with skena.onMessage(fn) as fn(data) (messages that came before it called onMessage are handed to its first handler), or as a window message event whose data is { skena: "message", data } from its parent. While the canvas is not open the message waits in the skena extension of the VS Code window that has this workspace open, and goes to the page when the canvas opens; a window reload drops what waits. Needs that window running; without it this tool says so. Read-only on the .canvas file.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { type: "string", description: `Label or id of an interactive html cell or an .html file node. ${ID_OVER_LABEL}` },
+        data: { description: "The message: any JSON value, at most 256 KB as JSON" }
+      },
+      required: ["canvasPath", "ref", "data"]
+    }
+  },
+  {
+    name: "canvas_events",
+    description: "Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. Read-only on the .canvas file.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        since: { type: "number", description: "Only events numbered after this (default 0: all that are kept)" },
+        ref: { type: "string", description: "Only the events of this node (label or id)" }
+      },
+      required: ["canvasPath"]
+    }
   }
 ];
 function send(msg) {
@@ -9543,6 +9621,12 @@ async function dispatch(msg) {
           break;
         case "canvas_export_html":
           text = await canvasExportHtml(args);
+          break;
+        case "canvas_post_message":
+          text = await canvasPostMessage(args);
+          break;
+        case "canvas_events":
+          text = await canvasEvents(args);
           break;
         default:
           throw new Error(`Unknown tool: ${name}`);

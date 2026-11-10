@@ -16,6 +16,7 @@ import { FileWatcher } from './file-watcher';
 import { getVaults } from './settings';
 import { runIpc } from './run-ipc';
 import type { AgentRunPersist } from '../shared/types';
+import { channelData, DATA_LIMIT, nodeChannel } from './nodeChannel';
 
 let indexer: VaultIndexer | undefined;
 let watcher: FileWatcher | undefined;
@@ -146,6 +147,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   });
   // - the relay's /vaults: the MCP resolves vault:// file nodes with the list this window uses
   runIpc.setVaultsHandler(() => getVaults());
+  // - the relay's live channel to the pages of interactive html nodes (canvas_post_message, canvas_events)
+  runIpc.setChannelHandlers({
+    post: (canvasPath, nodeId, data) => {
+      if (!channelData(data)) return { error: `data must be JSON of at most ${DATA_LIMIT / 1024} KB` };
+      const panel = SkenaEditorProvider.channelReady.has(canvasPath) ? SkenaEditorProvider.panelsByPath.get(canvasPath) : undefined;
+      return { state: nodeChannel.post(canvasPath, { nodeId, data }, panel && (m => void panel.webview.postMessage({ type: 'nodeMessage', nodeId: m.nodeId, data: m.data }))) };
+    },
+    read: (canvasPath, since, nodeId) => nodeChannel.read(canvasPath, since, nodeId),
+  });
 
   // - deploy MCP server to each workspace folder
   const folders = vscode.workspace.workspaceFolders ?? [];
