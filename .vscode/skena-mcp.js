@@ -2306,7 +2306,7 @@ var require_websocket = __commonJS({
     "use strict";
     var EventEmitter = require("events");
     var https = require("https");
-    var http4 = require("http");
+    var http3 = require("http");
     var net = require("net");
     var tls = require("tls");
     var { randomBytes: randomBytes2, createHash: createHash2 } = require("crypto");
@@ -2865,7 +2865,7 @@ var require_websocket = __commonJS({
       }
       const defaultPort = isSecure ? 443 : 80;
       const key = randomBytes2(16).toString("base64");
-      const request4 = isSecure ? https.request : http4.request;
+      const request3 = isSecure ? https.request : http3.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
       opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
@@ -2943,12 +2943,12 @@ var require_websocket = __commonJS({
         if (opts.auth && !options.headers.authorization) {
           options.headers.authorization = "Basic " + Buffer.from(opts.auth).toString("base64");
         }
-        req = websocket._req = request4(opts);
+        req = websocket._req = request3(opts);
         if (websocket._redirects) {
           websocket.emit("redirect", websocket.url, req);
         }
       } else {
-        req = websocket._req = request4(opts);
+        req = websocket._req = request3(opts);
       }
       if (opts.timeout) {
         req.on("timeout", () => {
@@ -3384,7 +3384,7 @@ var require_websocket_server = __commonJS({
   "node_modules/ws/lib/websocket-server.js"(exports2, module2) {
     "use strict";
     var EventEmitter = require("events");
-    var http4 = require("http");
+    var http3 = require("http");
     var { Duplex } = require("stream");
     var { createHash: createHash2 } = require("crypto");
     var extension2 = require_extension();
@@ -3465,8 +3465,8 @@ var require_websocket_server = __commonJS({
           );
         }
         if (options.port != null) {
-          this._server = http4.createServer((req, res) => {
-            const body = http4.STATUS_CODES[426];
+          this._server = http3.createServer((req, res) => {
+            const body = http3.STATUS_CODES[426];
             res.writeHead(426, {
               "Content-Length": body.length,
               "Content-Type": "text/plain"
@@ -3764,7 +3764,7 @@ var require_websocket_server = __commonJS({
       this.destroy();
     }
     function abortHandshake(socket, code, message, headers) {
-      message = message || http4.STATUS_CODES[code];
+      message = message || http3.STATUS_CODES[code];
       headers = {
         Connection: "close",
         "Content-Type": "text/html",
@@ -3773,7 +3773,7 @@ var require_websocket_server = __commonJS({
       };
       socket.once("finish", socket.destroy);
       socket.end(
-        `HTTP/1.1 ${code} ${http4.STATUS_CODES[code]}\r
+        `HTTP/1.1 ${code} ${http3.STATUS_CODES[code]}\r
 ` + Object.keys(headers).map((h) => `${h}: ${headers[h]}`).join("\r\n") + "\r\n\r\n" + message
       );
     }
@@ -3791,7 +3791,6 @@ var require_websocket_server = __commonJS({
 
 // src/extension/mcp/server.ts
 var fs5 = __toESM(require("fs/promises"));
-var http3 = __toESM(require("http"));
 var path7 = __toESM(require("path"));
 var os4 = __toESM(require("os"));
 var readline = __toESM(require("readline"));
@@ -9004,47 +9003,24 @@ function extensionRelay(canvasPath) {
 }
 var EXPORT_WAIT_MS = 30 * 6e4;
 var NO_CHANNEL_HOST = "no running skena extension found for this workspace. Messages and events go through the extension of the VS Code window that has this workspace open: open it there (any .canvas starts skena) and call this again.";
-function channelCall(canvasPath, route, body, timeoutMs = 1e4) {
+async function channelCall(canvasPath, route, body) {
   const relay = extensionRelay(canvasPath);
   if (!relay)
-    return Promise.reject(new Error(NO_CHANNEL_HOST));
-  const data = JSON.stringify({ canvasPath, ...body });
-  return new Promise((resolve7, reject) => {
-    const req = http3.request({
-      host: "127.0.0.1",
-      port: relay.port,
-      path: route,
+    throw new Error(NO_CHANNEL_HOST);
+  let res;
+  try {
+    res = await fetch(`http://127.0.0.1:${relay.port}${route}`, {
       method: "POST",
-      headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data), "x-skena-token": relay.token }
-    }, (res) => {
-      let text = "";
-      res.setEncoding("utf8");
-      res.on("data", (c) => {
-        text += c;
-      });
-      res.on("end", () => {
-        clearTimeout(timer);
-        if (res.statusCode !== 200) {
-          reject(new Error(`the skena extension of this window refused the request (${res.statusCode}); it may be older than this MCP server: install the skena VSIX this server came with and reload the window`));
-          return;
-        }
-        try {
-          resolve7(JSON.parse(text));
-        } catch (e) {
-          reject(e);
-        }
-      });
+      headers: { "content-type": "application/json", "x-skena-token": relay.token },
+      body: JSON.stringify({ canvasPath, ...body }),
+      signal: AbortSignal.timeout(1e4)
     });
-    const timer = setTimeout(() => {
-      req.destroy();
-      reject(new Error("the skena extension did not answer in time"));
-    }, timeoutMs);
-    req.on("error", () => {
-      clearTimeout(timer);
-      reject(new Error(NO_CHANNEL_HOST));
-    });
-    req.end(data);
-  });
+  } catch {
+    throw new Error(NO_CHANNEL_HOST);
+  }
+  if (!res.ok)
+    throw new Error(`the skena extension of this window refused the request (${res.status}); it may be older than this MCP server: install the skena VSIX this server came with and reload the window`);
+  return res.json();
 }
 function hasLivePage(n) {
   return n.type === "cell" && n.format === "html" && n.interactive === true || n.type === "file" && /\.html?$/i.test(n.file);
@@ -9074,8 +9050,7 @@ async function canvasEvents(args) {
       return `Node not found: ${args.ref}`;
     nodeId = n.id;
   }
-  const waitMs = Math.round(Math.min(Math.max(typeof args.wait === "number" ? args.wait : 0, 0), 300) * 1e3);
-  const r = await channelCall(p, "/node-events", { since, waitMs, ...nodeId ? { nodeId } : {} }, waitMs + 15e3);
+  const r = await channelCall(p, "/node-events", { since, ...nodeId ? { nodeId } : {} });
   const lines = r.events.map((e) => JSON.stringify({ seq: e.seq, at: e.at, node: e.label ?? e.nodeId, data: e.data }));
   return [`${r.events.length} event(s) after ${since}; next since: ${r.last}`, ...lines].join("\n");
 }
@@ -9528,14 +9503,13 @@ var TOOLS = [
   },
   {
     name: "canvas_events",
-    description: "Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. With wait (seconds, up to 300) and nothing new yet, the call stays open and returns the moment an event comes, or with 0 events when the wait ends: call it in a loop to answer a page as soon as it asks. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. Read-only on the .canvas file.",
+    description: "Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. Read-only on the .canvas file.",
     inputSchema: {
       type: "object",
       properties: {
         canvasPath: { type: "string", description: "Path to the .canvas file" },
         since: { type: "number", description: "Only events numbered after this (default 0: all that are kept)" },
-        ref: { type: "string", description: "Only the events of this node (label or id)" },
-        wait: { type: "number", description: "Seconds to wait for a new event when there is none yet, 0-300 (default 0: answer at once)" }
+        ref: { type: "string", description: "Only the events of this node (label or id)" }
       },
       required: ["canvasPath"]
     }

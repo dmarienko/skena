@@ -16,7 +16,6 @@
  */
 
 import * as fs       from 'fs/promises';
-import * as http from 'http';
 import * as path     from 'path';
 import * as os       from 'os';
 import * as readline from 'readline';
@@ -1764,31 +1763,21 @@ const EXPORT_WAIT_MS = 30 * 60_000;
 
 const NO_CHANNEL_HOST = 'no running skena extension found for this workspace. Messages and events go through the extension of the VS Code window that has this workspace open: open it there (any .canvas starts skena) and call this again.';
 
-// - one request to the relay's live channel (nodeChannel.ts); an extension older than these tools answers 403.
-//   node:http rather than fetch: a waiting canvas_events holds the reply for minutes, and fetch gives up
-//   waiting for a reply's headers after 300 s.
-function channelCall(canvasPath: string, route: '/node-message' | '/node-events', body: Record<string, unknown>, timeoutMs = 10_000): Promise<unknown> {
+// - one request to the relay's live channel (nodeChannel.ts); an extension older than these tools answers 403
+async function channelCall(canvasPath: string, route: '/node-message' | '/node-events', body: Record<string, unknown>): Promise<unknown> {
   const relay = extensionRelay(canvasPath);
-  if (!relay) return Promise.reject(new Error(NO_CHANNEL_HOST));
-  const data = JSON.stringify({ canvasPath, ...body });
-  return new Promise((resolve, reject) => {
-    const req = http.request({
-      host: '127.0.0.1', port: relay.port, path: route, method: 'POST',
-      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data), 'x-skena-token': relay.token },
-    }, res => {
-      let text = '';
-      res.setEncoding('utf8');
-      res.on('data', (c: string) => { text += c; });
-      res.on('end', () => {
-        clearTimeout(timer);
-        if (res.statusCode !== 200) { reject(new Error(`the skena extension of this window refused the request (${res.statusCode}); it may be older than this MCP server: install the skena VSIX this server came with and reload the window`)); return; }
-        try { resolve(JSON.parse(text)); } catch (e) { reject(e); }
-      });
+  if (!relay) throw new Error(NO_CHANNEL_HOST);
+  let res: Response;
+  try {
+    res = await fetch(`http://127.0.0.1:${relay.port}${route}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-skena-token': relay.token },
+      body: JSON.stringify({ canvasPath, ...body }),
+      signal: AbortSignal.timeout(10_000),
     });
-    const timer = setTimeout(() => { req.destroy(); reject(new Error('the skena extension did not answer in time')); }, timeoutMs);
-    req.on('error', () => { clearTimeout(timer); reject(new Error(NO_CHANNEL_HOST)); });
-    req.end(data);
-  });
+  } catch { throw new Error(NO_CHANNEL_HOST); }
+  if (!res.ok) throw new Error(`the skena extension of this window refused the request (${res.status}); it may be older than this MCP server: install the skena VSIX this server came with and reload the window`);
+  return res.json();
 }
 
 // - the nodes whose page runs in a frame and can take messages
@@ -1819,9 +1808,7 @@ async function canvasEvents(args: Record<string, unknown>): Promise<string> {
     if (!n) return `Node not found: ${args.ref}`;
     nodeId = n.id;
   }
-  // - wait: seconds to hold the call open for the next event, at most 300
-  const waitMs = Math.round(Math.min(Math.max(typeof args.wait === 'number' ? args.wait : 0, 0), 300) * 1000);
-  const r = await channelCall(p, '/node-events', { since, waitMs, ...(nodeId ? { nodeId } : {}) }, waitMs + 15_000) as { events: { seq: number; at: string; nodeId: string; label?: string; data: unknown }[]; last: number };
+  const r = await channelCall(p, '/node-events', { since, ...(nodeId ? { nodeId } : {}) }) as { events: { seq: number; at: string; nodeId: string; label?: string; data: unknown }[]; last: number };
   const lines = r.events.map(e => JSON.stringify({ seq: e.seq, at: e.at, node: e.label ?? e.nodeId, data: e.data }));
   return [`${r.events.length} event(s) after ${since}; next since: ${r.last}`, ...lines].join('\n');
 }
@@ -2268,14 +2255,13 @@ const TOOLS = [
   },
   {
     name: 'canvas_events',
-    description: 'Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. With wait (seconds, up to 300) and nothing new yet, the call stays open and returns the moment an event comes, or with 0 events when the wait ends: call it in a loop to answer a page as soon as it asks. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. Read-only on the .canvas file.',
+    description: 'Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. Read-only on the .canvas file.',
     inputSchema: {
       type: 'object',
       properties: {
         canvasPath: { type: 'string', description: 'Path to the .canvas file' },
         since:      { type: 'number', description: 'Only events numbered after this (default 0: all that are kept)' },
         ref:        { type: 'string', description: 'Only the events of this node (label or id)' },
-        wait:       { type: 'number', description: 'Seconds to wait for a new event when there is none yet, 0-300 (default 0: answer at once)' },
       },
       required: ['canvasPath'],
     },

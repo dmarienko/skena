@@ -56,21 +56,3 @@ test('channelData: plain JSON within the limit', () => {
   const cyclic = {}; cyclic.self = cyclic;
   assert.equal(channelData(cyclic), false);
 });
-
-test('a waiting read answers at once when there is an event, the moment a matching one comes, and with none when the wait ends', async () => {
-  const ch = new NodeChannel();
-  ch.record('/a.canvas', { nodeId: 'q1', data: 'old' });
-  assert.deepEqual((await ch.wait('/a.canvas', 0, undefined, 5000)).events.map(e => e.data), ['old']);
-  const t0 = Date.now();
-  const waiting = ch.wait('/a.canvas', 1, 'q1', 5000);
-  setTimeout(() => ch.record('/a.canvas', { nodeId: 'q2', data: 'other node' }), 20);
-  setTimeout(() => ch.record('/b.canvas', { nodeId: 'q1', data: 'other canvas' }), 30);
-  setTimeout(() => ch.record('/a.canvas', { nodeId: 'q1', data: 'asked' }), 60);
-  const got = await waiting;
-  assert.deepEqual(got.events.map(e => e.data), ['asked']);
-  assert.ok(Date.now() - t0 < 1000, `${Date.now() - t0} ms`);
-  const t1 = Date.now();
-  const none = await ch.wait('/a.canvas', got.last, undefined, 120);
-  assert.deepEqual(none.events, []);
-  assert.ok(Date.now() - t1 >= 110, `${Date.now() - t1} ms`);
-});
