@@ -23,7 +23,7 @@ type VaultsHandler = () => Promise<VaultConfig[]>;
 //   /node-message sends one to a node, /node-events reads what pages sent
 export interface ChannelHandlers {
   post: (canvasPath: string, nodeId: string, data: unknown) => { state: 'delivered' | 'queued' } | { error: string };
-  read: (canvasPath: string, since: number, nodeId?: string) => { events: unknown[]; last: number };
+  read: (canvasPath: string, since: number, nodeId: string | undefined, waitMs: number) => Promise<{ events: unknown[]; last: number }>;
 }
 
 class RunIpc {
@@ -125,10 +125,10 @@ class RunIpc {
     if ((url === '/node-message' || url === '/node-events') && this.channel) {
       let reply: unknown;
       try {
-        const b = JSON.parse(body) as { canvasPath: string; nodeId?: string; data?: unknown; since?: number };
+        const b = JSON.parse(body) as { canvasPath: string; nodeId?: string; data?: unknown; since?: number; waitMs?: number };
         reply = url === '/node-message'
           ? this.channel.post(b.canvasPath, b.nodeId ?? '', b.data)
-          : this.channel.read(b.canvasPath, typeof b.since === 'number' ? b.since : 0, b.nodeId);
+          : await this.channel.read(b.canvasPath, typeof b.since === 'number' ? b.since : 0, b.nodeId, typeof b.waitMs === 'number' ? b.waitMs : 0);
       } catch (e) {
         reply = { error: (e as Error).message };
       }

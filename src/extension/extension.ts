@@ -154,7 +154,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const panel = SkenaEditorProvider.channelReady.has(canvasPath) ? SkenaEditorProvider.panelsByPath.get(canvasPath) : undefined;
       return { state: nodeChannel.post(canvasPath, { nodeId, data }, panel && (m => void panel.webview.postMessage({ type: 'nodeMessage', nodeId: m.nodeId, data: m.data }))) };
     },
-    read: (canvasPath, since, nodeId) => nodeChannel.read(canvasPath, since, nodeId),
+    // - with a wait, the reply is held until an event comes or the wait ends (canvas_events wait)
+    read: (canvasPath, since, nodeId, waitMs) => nodeChannel.wait(canvasPath, since, nodeId, waitMs),
   });
 
   // - deploy MCP server to each workspace folder

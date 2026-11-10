@@ -22,13 +22,16 @@ writeFileSync(CANVAS, JSON.stringify({ nodes: [
 // - the stand-in relay: records each request, answers what the test set for its route
 const seen = [];
 const answer = {};
+let answerAfterMs = 0;
 const relay = createServer((req, res) => {
   let body = '';
   req.on('data', c => { body += c; });
   req.on('end', () => {
-    seen.push({ url: req.url, token: req.headers['x-skena-token'], body: JSON.parse(body) });
+    const b = JSON.parse(body);
+    seen.push({ url: req.url, token: req.headers['x-skena-token'], body: b });
     res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify(answer[req.url] ?? {}));
+    // - a waiting read is answered later, as the extension holds it until an event comes
+    setTimeout(() => res.end(JSON.stringify(answer[req.url] ?? {})), b.waitMs ? answerAfterMs : 0);
   });
 });
 
@@ -81,7 +84,7 @@ test('canvas_events asks for the events after since, of one node when named, and
     { seq: 7, at: '2026-11-10T10:00:05.000Z', nodeId: 'quiz', label: 'C1', data: 'pause' },
   ] };
   const out = await call('canvas_events', { canvasPath: CANVAS, since: 4, ref: 'C1' });
-  assert.deepEqual(seen.at(-1).body, { canvasPath: CANVAS, since: 4, nodeId: 'quiz' });
+  assert.deepEqual(seen.at(-1).body, { canvasPath: CANVAS, since: 4, waitMs: 0, nodeId: 'quiz' });
   assert.deepEqual(out.split('\n'), [
     '2 event(s) after 4; next since: 7',
     '{"seq":5,"at":"2026-11-10T10:00:00.000Z","node":"C1","data":{"ask":"why 1/3?","step":2}}',
@@ -89,5 +92,18 @@ test('canvas_events asks for the events after since, of one node when named, and
   ]);
   answer['/node-events'] = { last: 7, events: [] };
   assert.equal(await call('canvas_events', { canvasPath: CANVAS, since: 7 }), '0 event(s) after 7; next since: 7');
-  assert.deepEqual(seen.at(-1).body, { canvasPath: CANVAS, since: 7 });
+  assert.deepEqual(seen.at(-1).body, { canvasPath: CANVAS, since: 7, waitMs: 0 });
+});
+
+test('canvas_events with wait asks the extension to hold the reply, stays open until it comes, and caps the wait at 300 s', async () => {
+  answer['/node-events'] = { last: 9, events: [{ seq: 9, at: '2026-11-10T10:01:00.000Z', nodeId: 'quiz', label: 'C1', data: { ask: 'why?' } }] };
+  answerAfterMs = 1500;
+  const t0 = Date.now();
+  const out = await call('canvas_events', { canvasPath: CANVAS, since: 8, wait: 2 });
+  assert.ok(Date.now() - t0 >= 1400, `${Date.now() - t0} ms`);
+  assert.deepEqual(seen.at(-1).body, { canvasPath: CANVAS, since: 8, waitMs: 2000 });
+  assert.match(out, /^1 event\(s\) after 8; next since: 9\n\{"seq":9/);
+  answerAfterMs = 0;
+  await call('canvas_events', { canvasPath: CANVAS, since: 9, wait: 900 });
+  assert.equal(seen.at(-1).body.waitMs, 300000);
 });
