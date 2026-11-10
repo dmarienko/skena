@@ -14,6 +14,7 @@ import * as vscode from 'vscode';
 import { VaultConfig, VaultUri, FileType } from '../shared/types';
 import { VAULT_SCHEME, NOTION_VAULT_NAME } from '../shared/constants';
 import { vaultRoot, vaultUriFor } from './filePaths';
+import { mediaKind } from '../shared/media';
 
 export interface ResolvedFile {
   fsPath: string;
@@ -43,7 +44,7 @@ function extensionToFileType(ext: string): FileType {
     case '.gif':   return 'image';
     case '.html':
     case '.htm':   return 'html';
-    default:       return 'unknown';
+    default:       return mediaKind(ext) ?? 'unknown';
   }
 }
 

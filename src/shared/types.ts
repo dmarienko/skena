@@ -225,7 +225,7 @@ export interface CanvasData {
 
 // ─── Vault / file resolution ──────────────────────────────────────────────────
 
-export type FileType = 'markdown' | 'notebook' | 'python' | 'yaml' | 'image' | 'html' | 'notion' | 'unknown';
+export type FileType = 'markdown' | 'notebook' | 'python' | 'yaml' | 'image' | 'html' | 'video' | 'audio' | 'notion' | 'unknown';
 
 export interface VaultConfig {
   name: string;

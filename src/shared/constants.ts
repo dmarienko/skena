@@ -107,6 +107,8 @@ export const FILE_TYPE_ICONS: Record<string, string> = {
   python:   'symbol-file',
   yaml:     'settings-gear',
   image:    'file-media',
+  video:    'device-camera-video',
+  audio:    'unmute',
   notion:   'book',
   unknown:  'file',
 };
@@ -118,6 +120,8 @@ export const FILE_TYPE_COLORS: Record<string, string> = {
   python:   '#3fb950',  //  — Python source
   yaml:     '#a78bfa',  //  — config / data
   image:    '#727df4',  //  — visual assets
+  video:    '#e5707a',  //  — video
+  audio:    '#d9a23f',  //  — audio
   notion:   '#e2e8f0',  //  — Notion pages
   unknown:  '#6b7280',  //  — unrecognised files
 };

@@ -62,6 +62,25 @@ interface ContentProps {
   state?:       Record<string, string>;
 }
 
+/** - a video or audio file, played from the URL the extension gives it; what the element reports if it cannot */
+function MediaPlayer({ kind, src }: { kind: 'video' | 'audio'; src: string }): JSX.Element {
+  const [error, setError] = React.useState<string | null>(null);
+  const onError = (e: React.SyntheticEvent<HTMLMediaElement>) => {
+    const code = e.currentTarget.error?.code;
+    // - MediaError codes: 2 network, 3 decode, 4 format or codec not supported
+    setError(code === 4 ? 'this format or codec cannot be played here' : code === 3 ? 'the file could not be decoded' : code === 2 ? 'the file could not be loaded' : 'the file cannot be played');
+  };
+  const style: React.CSSProperties = { display: 'block', width: '100%', ...(kind === 'video' ? { maxHeight: '100%', background: '#000' } : {}) };
+  return (
+    <>
+      {kind === 'video'
+        ? <video className="nodrag" src={src} controls preload="metadata" style={style} onError={onError} />
+        : <audio className="nodrag" src={src} controls preload="metadata" style={style} onError={onError} />}
+      {error && <div className="skena-error">{error} — Ctrl+click the title to open it in VS Code</div>}
+    </>
+  );
+}
+
 const MemoContent = memo(function FileNodeContent({
   fileType, content, resourceUri, zoom, baseUri, file, truncated, totalSize, html, sourceNodeId, state,
 }: ContentProps): JSX.Element {
@@ -78,10 +97,13 @@ const MemoContent = memo(function FileNodeContent({
         <CodeRenderer content={content} language={fileType === 'yaml' ? 'yaml' : 'python'} />
       )}
       {fileType === 'image' && <ImageRenderer resourceUri={resourceUri ?? ''} />}
+      {/* - the player's controls take the pointer (nodrag); the wheel stays the canvas's */}
+      {fileType === 'video' && <MediaPlayer kind="video" src={resourceUri ?? ''} />}
+      {fileType === 'audio' && <MediaPlayer kind="audio" src={resourceUri ?? ''} />}
       {/* - its own frame: the page's scripts run, and its styles stay inside it */}
       {fileType === 'html' && <HtmlFrame html={content} title={file ?? ''} nodeId={sourceNodeId} state={state} />}
       {fileType !== 'markdown' && fileType !== 'notebook' && fileType !== 'python' &&
-       fileType !== 'yaml' && fileType !== 'image' && fileType !== 'html' && (
+       fileType !== 'yaml' && fileType !== 'image' && fileType !== 'html' && fileType !== 'video' && fileType !== 'audio' && (
         <div className="skena-unknown">No preview available</div>
       )}
       {/* - truncation notice: file was too large to send fully */}

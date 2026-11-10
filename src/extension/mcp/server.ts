@@ -23,6 +23,7 @@ import * as crypto   from 'crypto';
 
 import { CanvasData, CanvasNode, CanvasEdge, CanvasNodeBase, CellNode, CodeNode, KernelRecord, AgentRunPersist, AgentRunPersistResult } from '../../shared/types';
 import { FRAME_STATE_LIMIT, isFrameState } from '../../shared/frameState';
+import { AUDIO_TYPES, VIDEO_TYPES } from '../../shared/media';
 import { nextKernelColorIndex } from '../../shared/kernelPalette';
 import { assignLabel, ensureLabels } from '../../shared/nodeLabels';
 import { snapGrid } from '../../shared/grid';
@@ -450,7 +451,7 @@ function defaultDims(type: string, url?: string): { w: number; h: number } {
 
 // ─── file node content reader ─────────────────────────────────────────────────
 
-const BINARY_EXTS  = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.pdf', '.zip', '.7z']);
+const BINARY_EXTS  = new Set(['.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.pdf', '.zip', '.7z', ...Object.keys(VIDEO_TYPES), ...Object.keys(AUDIO_TYPES)]);
 const MAX_READ_BYTES = 64 * 1024; // - 64 KB cap so CC context stays manageable
 
 /**

@@ -175,6 +175,14 @@ async function writeBookmarksFile(wsRoot: vscode.Uri, data: BookmarksFile): Prom
   await vscode.workspace.fs.writeFile(bookmarksFilePath(wsRoot), content);
 }
 
+// - lets the webview load from `dir` too, when no folder it may load from holds it already
+function allowWebviewFolder(panel: vscode.WebviewPanel, dir: string): void {
+  const roots = panel.webview.options.localResourceRoots ?? [];
+  const inside = (root: string) => { const rel = path.relative(root, dir); return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel)); };
+  if (roots.some(r => r.scheme === 'file' && inside(r.fsPath))) return;
+  panel.webview.options = { ...panel.webview.options, localResourceRoots: [...roots, vscode.Uri.file(dir)] };
+}
+
 export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDocument> {
   static readonly viewType = 'skena.canvasEditor';
 
@@ -291,6 +299,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             : v.path;
           return [vscode.Uri.file(root), vscode.Uri.file(path.dirname(root))];
         }),
+        // - the workspace folders: a media file node plays its file by URL, and that file often sits
+        //   beside the canvas's folder rather than in it
+        ...(vscode.workspace.workspaceFolders ?? []).map(f => f.uri),
         vscode.Uri.joinPath(this.context.extensionUri, 'dist'),
       ],
     };
@@ -978,7 +989,13 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       let truncated: boolean | undefined;
       let totalSize: number | undefined;
 
-      if (resolved.fileType === 'image') {
+      if (resolved.fileType === 'video' || resolved.fileType === 'audio') {
+        // - a media file plays from a URL the webview loads (and seeks in) itself: never its bytes in a
+        //   message. A file outside the folders the webview may load from gets its own folder added.
+        allowWebviewFolder(panel, path.dirname(resolved.fsPath));
+        content = '';
+        resourceUri = panel.webview.asWebviewUri(vscode.Uri.file(resolved.fsPath)).toString();
+      } else if (resolved.fileType === 'image') {
         // - encode image as base64 data URI — works on Remote SSH, web extension,
         // - and avoids localResourceRoots/CSP issues with vscode-resource:// for
         // - inline images embedded inside markdown content
@@ -2616,6 +2633,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       `style-src ${webview.cspSource} 'unsafe-inline' https:`,
       `img-src ${webview.cspSource} data: blob: https:`,
       `font-src ${webview.cspSource} data: https:`,
+      // - a media file node's <video> / <audio>: the file by its webview URL
+      `media-src ${webview.cspSource} blob: data:`,
       // - an interactive html node's page (HtmlFrame keeps this policy): workers it makes from blob: URLs, and
       // - fetch / XHR to the script CDNs (three.js loaders read models and JSON with fetch)
       `worker-src blob:`,

@@ -3802,6 +3802,26 @@ function isFrameState(v) {
   return typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "string");
 }
 
+// src/shared/media.ts
+var VIDEO_TYPES = {
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".webm": "video/webm",
+  ".ogv": "video/ogg",
+  ".mov": "video/quicktime",
+  ".mkv": "video/x-matroska"
+};
+var AUDIO_TYPES = {
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".oga": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".flac": "audio/flac"
+};
+
 // src/shared/kernelPalette.ts
 var KERNEL_PALETTE = [
   "#4cc8a0",
@@ -7765,7 +7785,7 @@ function defaultDims(type, url) {
       return NODE_SIZE.text;
   }
 }
-var BINARY_EXTS = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf", ".zip", ".7z"]);
+var BINARY_EXTS = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf", ".zip", ".7z", ...Object.keys(VIDEO_TYPES), ...Object.keys(AUDIO_TYPES)]);
 var MAX_READ_BYTES = 64 * 1024;
 async function readFileNodeContent(uri, canvasPath) {
   let fsPath;
