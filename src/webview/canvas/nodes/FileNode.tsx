@@ -205,6 +205,8 @@ function FileNodeInner({ data, id, selected }: NodeProps): JSX.Element {
         content={content}
         accentColor={borderColor}
         onOpen={openInEditor}
+        // - an .html page runs in the node and is worked inside: a click on its title only selects it
+        openOnClick={fileType !== 'html'}
       />
 
       <ZoomGate

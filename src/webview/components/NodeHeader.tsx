@@ -16,9 +16,11 @@ interface NodeHeaderProps {
   content:     string;
   accentColor: string;
   onOpen:      () => void;
+  /** - false: a plain click on the title does not open the file (a page the user works inside); Ctrl/Cmd+click and Enter still do */
+  openOnClick?: boolean;
 }
 
-export function NodeHeader({ fileType, uri, content, accentColor, onOpen }: NodeHeaderProps): JSX.Element {
+export function NodeHeader({ fileType, uri, content, accentColor, onOpen, openOnClick = true }: NodeHeaderProps): JSX.Element {
   const fm = useMemo(() => (fileType === 'markdown' ? extractFrontmatter(content) : {}), [content, fileType]);
   const title = fm.title ?? filenameFromUri(uri);
   const icon = FILE_TYPE_ICONS[fileType] ?? 'file';
@@ -33,9 +35,10 @@ export function NodeHeader({ fileType, uri, content, accentColor, onOpen }: Node
       <span className={`codicon codicon-${icon}`} style={{ fontSize: 16, opacity: 0.7, flexShrink: 0 }} />
 
       <span
-        style={{ flex: 1, fontSize: 16, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}
-        onClick={onOpen}
-        title={uri}
+        style={{ flex: 1, fontSize: 16, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: openOnClick ? 'pointer' : 'default' }}
+        // - Ctrl/Cmd+click is the node's own (FileNode opens the file once)
+        onClick={e => { if (!e.ctrlKey && !e.metaKey && openOnClick) onOpen(); }}
+        title={openOnClick ? uri : `${uri} — Ctrl+click or Enter opens the file`}
       >
         {title}
       </span>
