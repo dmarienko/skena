@@ -62,13 +62,29 @@ interface ContentProps {
   state?:       Record<string, string>;
 }
 
-/** - a video or audio file, played from the URL the extension gives it; what the element reports if it cannot */
+/**
+ * - a video or audio file, played from the URL the extension gives it. A load that fails is tried once
+ *   more, 1 to 3 s later (a canvas with many players asks for all of them at once); a second failure shows
+ *   the element's own error text, which tells a refused or failed load from a codec it does not have.
+ */
 function MediaPlayer({ kind, src }: { kind: 'video' | 'audio'; src: string }): JSX.Element {
   const [error, setError] = React.useState<string | null>(null);
+  const retried = React.useRef(false);
+  React.useEffect(() => { retried.current = false; setError(null); }, [src]);
   const onError = (e: React.SyntheticEvent<HTMLMediaElement>) => {
-    const code = e.currentTarget.error?.code;
-    // - MediaError codes: 2 network, 3 decode, 4 format or codec not supported
-    setError(code === 4 ? 'this format or codec cannot be played here' : code === 3 ? 'the file could not be decoded' : code === 2 ? 'the file could not be loaded' : 'the file cannot be played');
+    const el = e.currentTarget;
+    if (!retried.current) {
+      retried.current = true;
+      setTimeout(() => el.load(), 1000 + Math.random() * 2000);
+      return;
+    }
+    // - MediaError codes: 2 network, 3 decode, 4 source not supported — which a failed load reports too, with the
+    //   same text ("Format error"), so 4 names both causes; the element's own text goes with it
+    const code = el.error?.code;
+    const detail = `error ${code ?? '?'}${el.error?.message ? `: ${el.error.message}` : ''}`;
+    setError(code === 3 ? `the file could not be decoded (${detail})`
+      : code === 2 ? `the file could not be loaded (${detail})`
+      : `the file could not be loaded, or its format or codec is not supported here (${detail})`);
   };
   const style: React.CSSProperties = { display: 'block', width: '100%', ...(kind === 'video' ? { maxHeight: '100%', background: '#000' } : {}) };
   return (

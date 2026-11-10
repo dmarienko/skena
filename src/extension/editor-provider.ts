@@ -175,6 +175,17 @@ async function writeBookmarksFile(wsRoot: vscode.Uri, data: BookmarksFile): Prom
   await vscode.workspace.fs.writeFile(bookmarksFilePath(wsRoot), content);
 }
 
+// - the folders of a canvas's video and audio file nodes, each once
+function mediaFolders(canvas: CanvasData, resolver: FileResolver, canvasDir: string): string[] {
+  const dirs = new Set<string>();
+  for (const n of canvas.nodes) {
+    if (n.type !== 'file') continue;
+    const r = resolver.resolve(n.file, canvasDir);
+    if (r && !r.isNotion && (r.fileType === 'video' || r.fileType === 'audio')) dirs.add(path.dirname(r.fsPath));
+  }
+  return [...dirs];
+}
+
 // - lets the webview load from `dir` too, when no folder it may load from holds it already
 function allowWebviewFolder(panel: vscode.WebviewPanel, dir: string): void {
   const roots = panel.webview.options.localResourceRoots ?? [];
@@ -302,6 +313,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         // - the workspace folders: a media file node plays its file by URL, and that file often sits
         //   beside the canvas's folder rather than in it
         ...(vscode.workspace.workspaceFolders ?? []).map(f => f.uri),
+        // - and the folders of the canvas's media files, before the page loads: a folder added while the
+        //   players are already loading is not there for all of them
+        ...mediaFolders(document.canvas, resolver, canvasDir).map(d => vscode.Uri.file(d)),
         vscode.Uri.joinPath(this.context.extensionUri, 'dist'),
       ],
     };
