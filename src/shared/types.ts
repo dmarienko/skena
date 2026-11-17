@@ -1094,6 +1094,7 @@ export interface MsgSubCanvasCreated {
 export interface MarkdownConfig {
   fontFamily?:          string;   // - markdown.preview.fontFamily
   fontSize?:            number;   // - markdown.preview.fontSize
+  lineHeight?:          number;   // - markdown.preview.lineHeight
   styles:               string[]; // - markdown.styles (external CSS URLs)
   /** - when false (default) notebook code cells show outputs only, source is hidden */
   notebookShowSource?:  boolean;  // - skena.notebook.showSourceCells

@@ -158,6 +158,7 @@ export function App(): JSX.Element {
           const preview: Record<string, string | undefined> = {
             '--skena-md-preview-font': msg.config.fontFamily?.replace(/[;{}<>]/g, '').trim() || undefined,
             '--skena-md-preview-size': msg.config.fontSize ? `${msg.config.fontSize}px` : undefined,
+            '--skena-md-preview-line-height': msg.config.lineHeight ? String(msg.config.lineHeight) : undefined,
           };
           for (const [v, value] of Object.entries(preview)) {
             if (value) document.documentElement.style.setProperty(v, value);

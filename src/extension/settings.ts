@@ -169,6 +169,7 @@ export function getMarkdownConfig(): MarkdownConfig {
   return {
     fontFamily:         preview.get<string>('fontFamily'),
     fontSize:           preview.get<number>('fontSize'),
+    lineHeight:         preview.get<number>('lineHeight'),
     styles:             vscode.workspace.getConfiguration('markdown').get<string[]>('styles') ?? [],
     notebookShowSource: skena.get<{ showSourceCells?: boolean }>('notebook')?.showSourceCells ?? false,
     theme:              skena.get<'vscode' | 'factors'>('markdownTheme') ?? 'vscode',

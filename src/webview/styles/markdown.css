@@ -5,9 +5,8 @@
      - its own fonts): an unset font-family var leaves the font inherited */
   font-family: var(--skena-md-preview-font);
   font-size: var(--skena-md-preview-size, 12px);
-  /* - matches the canvas GRID (set as --skena-grid by CanvasView) so a vertical resize step
-     - hides/shows a whole line. Falls back to 20px before the var is set. */
-  line-height: var(--skena-grid, 20px);
+  /* - VS Code's markdown.preview.lineHeight, set by App on the root */
+  line-height: var(--skena-md-preview-line-height, 1.6);
   color: var(--vscode-foreground);
 }
 

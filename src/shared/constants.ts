@@ -13,8 +13,8 @@ export const CANVAS_COLORS: Record<string, string> = {
 };
 
 /**
- * Canvas snap grid — the single step shared by the webview (drag/resize snap + markdown
- * line-height via --skena-grid) and the host MCP tools (agent-created / moved / resized nodes),
+ * Canvas snap grid — the single step shared by the webview (drag/resize snap) and the host MCP
+ * tools (agent-created / moved / resized nodes),
  * so every node lands on the same grid regardless of who moved it. Tweak GRID and it all follows.
  * (`snapGrid()` lives in ./grid.ts and reads this value.)
  */
@@ -165,8 +165,7 @@ export const CODE_CHROME_ESTIMATE = 39;
  * Estimating what a text note's markdown needs, in px, for a caller with nothing rendered to measure:
  * the chat's note (`estimateNoteNeedPx` in ./layoutEngine.ts). The note is NODE_SIZE.text.w wide.
  *   line    = the `factors` markdown theme: 13px text at line-height 1.65 = 21.5px. The default theme
- *             reads its line-height from --skena-grid (GRID px), so a note there shows fewer lines
- *             and scrolls.
+ *             (12px at VS Code's markdown preview line-height, 1.6 unless set) is a little tighter.
  *   chars   = characters per rendered line: 700 minus 20px of padding, at about 7.5px a character.
  *   math    = lines one display-math block takes, whatever its source spans.
  *   chrome  = the note's padding above and below the text, 6 + 6 (TextNode's ScrollableContent).

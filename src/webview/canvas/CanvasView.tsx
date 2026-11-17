@@ -365,10 +365,6 @@ function patchCanvasNode(original: CanvasNode, rfNode: Node, nodes: Node[]): Can
 
 // ─── alignment guide helpers ──────────────────────────────────────────────────
 
-// - publish the shared grid to CSS so .skena-markdown line-height matches it (one line == one cell)
-if (typeof document !== 'undefined') {
-  document.documentElement.style.setProperty('--skena-grid', `${GRID}px`);
-}
 
 type HelperLinesState = { horizontal?: number; vertical?: number };
 

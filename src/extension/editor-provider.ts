@@ -407,6 +407,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             send({ type: 'vimConfig', config: getVimConfig() });
             // - the code cells' colours, before the cells are drawn
             send({ type: 'codeConfig', config: getCodeConfig() });
+            // - the markdown theme and fonts, before the nodes are drawn: sent after the canvas, it waited
+            //   behind the canvas's first render and every node showed the default theme meanwhile
+            send({ type: 'markdownConfig', config: getMarkdownConfig() });
             sendLoaded(canvas, version);
             // - a section run outlives a close and reopen: the new webview shows its ■ too
             for (const sectionId of this.sectionRuns.runningIn(document.uri.fsPath)) send({ type: 'sectionRun', sectionId, running: true });
@@ -452,7 +455,6 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
               }
               send({ type: 'marksRestored', marks: savedMarks } satisfies MsgMarksRestored);
             }
-            send({ type: 'markdownConfig', config: getMarkdownConfig() });
             // - the messages for its nodes' pages that came while it was closed
             SkenaEditorProvider.channelReady.add(document.uri.fsPath);
             nodeChannel.flush(document.uri.fsPath, m => send({ type: 'nodeMessage', nodeId: m.nodeId, data: m.data }));
