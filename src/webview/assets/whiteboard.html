@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whiteboard</title>
+<style>
+  html, body, #app { height: 100%; margin: 0; }
+  /* - no page scrollbars (Excalidraw pans its own canvas); dark form controls and scrollbars */
+  html, body { overflow: hidden; background: #121212; }
+  :root { color-scheme: dark; }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="light"] body { background: #fff; }
+  body { font-family: system-ui, sans-serif; background-color: #000 !important;}
+  #err { padding: 12px; color: #b3261e; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="err"></div>
+<script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+<script>window.MathJax = { svg: { fontCache: 'none' }, startup: { typeset: false } };</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>window.EXCALIDRAW_ASSET_PATH = 'https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/';</script>
+<script src="https://unpkg.com/@excalidraw/excalidraw@0.17.6/dist/excalidraw.production.min.js"></script>
+<script>
+// - A shared whiteboard. Storage keys (skena keeps them on the node as `state`):
+//   scene   full Excalidraw elements, saved on every change
+//   summary short list of what is on the board, for the AI to read with canvas_read
+//   theme   'dark' (default) or 'light'
+//   inbox   element skeletons the AI wants drawn; applied once on load, then removed
+// - Live (skena 0.17.116+): the same skeletons arrive through skena.onMessage as
+//   { type: 'draw', elements: [...] } or { type: 'clear' }, sent with canvas_post_message.
+// - { type: 'snapshot' } is answered with skena.send({ type: 'snapshot', image }): a PNG of the whole
+//   board on white as a data URL, which canvas_events writes to a file the AI opens. It is how freehand
+//   strokes are read: the scene holds them only as point lists.
+// - Besides Excalidraw's own skeletons, { type: 'formula', x, y, latex, fontSize?, color? } draws a
+//   rendered formula.
+(function () {
+  'use strict';
+  function get(key, fallback) {
+    try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+  }
+  function put(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* over the 256 KB cap or storage blocked */ }
+  }
+  if (!window.ExcalidrawLib || !window.React) {
+    document.getElementById('err').textContent = 'Excalidraw did not load (it needs network access to unpkg.com).';
+    return;
+  }
+  var lib = window.ExcalidrawLib, api = null, timer = null;
+  function live(elements) { return elements.filter(function (e) { return !e.isDeleted; }); }
+  function save() {
+    if (!api) return;
+    var els = live(api.getSceneElements());
+    put('scene', els);
+    put('summary', els.map(function (e) {
+      var s = { id: e.id.slice(0, 6), type: e.type, x: Math.round(e.x), y: Math.round(e.y), w: Math.round(e.width), h: Math.round(e.height) };
+      if (e.text) s.text = e.text;
+      if (e.customData && e.customData.latex) { s.type = 'formula'; s.latex = e.customData.latex; }
+      return s;
+    }));
+  }
+  // - A formula is an image element whose picture is rendered from LaTeX by MathJax. Only the LaTeX
+  //   is saved (customData), so the node's state stays small; the picture is rendered again on load.
+  function formulaFile(latex, color) {
+    var svg = window.MathJax.tex2svg(latex, { display: true }).querySelector('svg');
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svg.style.color = color;
+    var ex = function (a) { return parseFloat(svg.getAttribute(a)) || 1; };
+    return { w: ex('width'), h: ex('height'),
+      dataURL: 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svg.outerHTML))) };
+  }
+  function fileId(latex, color) {
+    var s = latex + '|' + color, h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return 'f' + (h >>> 0).toString(36) + s.length;
+  }
+  function addFormulaFile(latex, color) {
+    var f = formulaFile(latex, color), id = fileId(latex, color);
+    api.addFiles([{ id: id, dataURL: f.dataURL, mimeType: 'image/svg+xml', created: Date.now() }]);
+    return { id: id, w: f.w, h: f.h };
+  }
+  function formulaSkeleton(s) {
+    // - colours are given as for a light board: the dark theme recolours the whole canvas, images too
+    var color = s.color || '#1e1e1e';
+    var f = addFormulaFile(s.latex, color), px = (s.fontSize || 20) * 0.45;   // - 1ex in px at this size
+    return { type: 'image', x: s.x || 0, y: s.y || 0, width: f.w * px, height: f.h * px, fileId: f.id,
+      status: 'saved', customData: { latex: s.latex, color: color } };
+  }
+  function restoreFormulas() {
+    if (!window.MathJax || !window.MathJax.tex2svg) return;
+    api.getSceneElements().forEach(function (e) {
+      if (e.type === 'image' && e.customData && e.customData.latex) {
+        try { addFormulaFile(e.customData.latex, e.customData.color); } catch (err) { /* leave the placeholder */ }
+      }
+    });
+  }
+  function draw(skeletons) {
+    if (!api || !skeletons || !skeletons.length) return;
+    skeletons = skeletons.map(function (s) {
+      if (s.type !== 'formula') return s;
+      try { return formulaSkeleton(s); } catch (err) { return { type: 'text', x: s.x || 0, y: s.y || 0, text: s.latex }; }
+    });
+    // - plain font and clean lines unless a skeleton says otherwise: the hand-drawn defaults read fuzzy
+    var added = lib.convertToExcalidrawElements(skeletons.map(function (s) {
+      var d = { roughness: 0 };
+      if (s.type === 'text' || s.label) d.fontFamily = 2;
+      var out = Object.assign(d, s);
+      if (s.label) out.label = Object.assign({ fontFamily: 2 }, s.label);
+      return out;
+    }));
+    api.updateScene({ elements: api.getSceneElements().concat(added) });
+    // - keep his zoom: only scroll so that the new elements are in view
+    api.scrollToContent(added, { fitToContent: false, animate: true });
+    save();
+  }
+  function ready(a) {
+    api = a;
+    setTimeout(restoreFormulas, 0);
+    var inbox = get('inbox', null);
+    if (inbox) {
+      try { localStorage.removeItem('inbox'); } catch (e) { /* ignore */ }
+      // - wait one frame: the scene from initialData must be in place before elements are added
+      setTimeout(function () { draw(inbox); }, 50);
+    }
+  }
+  // - an event carries at most 256 KB of JSON: the picture is made smaller until its data URL fits
+  var SNAPSHOT_SIDES = [1600, 1100, 800, 560], SNAPSHOT_CHARS = 250000;
+  function snapshot() {
+    if (!api || !window.skena || !window.skena.send) return;
+    var els = live(api.getSceneElements());
+    if (!els.length) { window.skena.send({ type: 'snapshot', image: null, elements: 0 }); return; }
+    function attempt(i) {
+      var side = SNAPSHOT_SIDES[i];
+      lib.exportToBlob({
+        elements: els, files: api.getFiles(), mimeType: 'image/png', exportPadding: 24,
+        appState: { exportBackground: true, viewBackgroundColor: '#ffffff', exportWithDarkMode: false },
+        // - a small drawing is drawn up to twice its size, so thin strokes stay legible
+        getDimensions: function (w, h) { var k = Math.min(2, side / Math.max(w, h)); return { width: Math.round(w * k), height: Math.round(h * k), scale: k }; }
+      }).then(function (blob) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          var url = String(reader.result);
+          if (url.length > SNAPSHOT_CHARS && i + 1 < SNAPSHOT_SIDES.length) { attempt(i + 1); return; }
+          window.skena.send(url.length > SNAPSHOT_CHARS
+            ? { type: 'snapshot', image: null, error: 'the picture is over 256 KB even at ' + side + ' px' }
+            : { type: 'snapshot', image: url, elements: els.length });
+        };
+        reader.readAsDataURL(blob);
+      }).catch(function (err) { window.skena.send({ type: 'snapshot', image: null, error: String(err) }); });
+    }
+    attempt(0);
+  }
+  function onCommand(d) {
+    d = d || {};
+    if (d.type === 'snapshot') snapshot();
+    if (d.type === 'draw') draw(d.elements);
+    if (d.type === 'clear' && api) { api.updateScene({ elements: [] }); save(); }
+  }
+  // - in skena the commands come through skena.onMessage; the plain listener serves a browser test
+  if (window.skena && window.skena.onMessage) window.skena.onMessage(onCommand);
+  else window.addEventListener('message', function (ev) { onCommand(ev.data); });
+  // - dark by default; the menu's theme switch changes it and the choice is kept
+  var theme = get('theme', 'dark');
+  document.documentElement.setAttribute('data-theme', theme);
+  var el = React.createElement(lib.Excalidraw, {
+    initialData: { elements: get('scene', []), appState: { theme: theme, currentItemFontFamily: 2, currentItemRoughness: 0 }, scrollToContent: true },
+    UIOptions: { canvasActions: { toggleTheme: true } },
+    excalidrawAPI: ready,
+    onChange: function (elements, appState) {
+      if (appState && appState.theme !== theme) { theme = appState.theme; put('theme', theme); document.documentElement.setAttribute('data-theme', theme); }
+      clearTimeout(timer); timer = setTimeout(save, 400);
+    }
+  });
+  ReactDOM.createRoot(document.getElementById('app')).render(el);
+  // - test hook: lets a headless check drive the board without the live channel
+  window.__board = { draw: draw, save: save, snapshot: snapshot, api: function () { return api; } };
+})();
+</script>
+</body>
+</html>

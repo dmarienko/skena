@@ -1018,6 +1018,8 @@ export interface MsgAddNodeRequest {
   toSide?:     NodeSide;
   /** - `position` is the slot right under `fromNodeId` (a downward add): see MsgAddNodeResult.inserted */
   inserted?:   boolean;
+  /** - 'url': no picker, the URL prompt alone (the URL block of the palette) */
+  create?:     'url';
 }
 
 /** Host → Webview: QuickPick resolved — add this node (and optional edge) to canvas. */

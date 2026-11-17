@@ -34,7 +34,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
-import { CanvasData, CanvasNode, CanvasEdge, CanvasViewport, KernelNode, KernelRecord, KnowledgeNode, MsgAddNodeResult, MsgKernelAdded, MsgKernelRemoved, MsgKnowledgeFetchResult, MsgKnowledgeRefresh, MsgKnowledgeRefreshed, MsgKnowledgeServersResult, MsgCanvasSaved, MsgRunOutput, MsgSectionRun, MsgSubCanvasCreated, MsgVerifyPathResult, NodeSide, CanvasMark, ViewportSnapshot } from '../../shared/types';
+import { CanvasData, CanvasNode, CanvasEdge, CanvasViewport, KernelNode, KernelRecord, KnowledgeNode, MsgAddNodeRequest, MsgAddNodeResult, MsgKernelAdded, MsgKernelRemoved, MsgKnowledgeFetchResult, MsgKnowledgeRefresh, MsgKnowledgeRefreshed, MsgKnowledgeServersResult, MsgCanvasSaved, MsgRunOutput, MsgSectionRun, MsgSubCanvasCreated, MsgVerifyPathResult, NodeSide, CanvasMark, ViewportSnapshot } from '../../shared/types';
 import type { KnowledgeHit, KnowledgeText } from '../../shared/knowledge/types';
 import type { RefreshOutcome, RefreshTarget } from '../../shared/knowledge/refresh';
 import { staleTargets } from '../../shared/knowledge/refresh';
@@ -86,6 +86,8 @@ import { focusAreaBottom } from './chat/consoleLayout';
 import { setCanvasWords } from './canvasWordCompletion';
 import { CanvasSearch } from './CanvasSearch';
 import { KnowledgeSearch } from './KnowledgeSearch';
+import { BlockPalette, BLOCK_MIME, type BlockKind } from './BlockPalette';
+import WHITEBOARD_HTML from '../assets/whiteboard.html';
 import { MarksPanel, type SectionEntry } from './MarksPanel';
 import { LanesContext } from './LanesContext';
 import { KernelsContext } from './KernelsContext';
@@ -225,6 +227,8 @@ window.addEventListener('keydown', e => { if (!MODIFIER_KEYS.has(e.key)) keydown
 // - default size + gap for a NEW node created by directional-add (Alt+X / Ctrl+Shift+hjkl), an edge
 //   dropped on empty canvas, or `o` below a node
 const NEW_NODE_W = NEW_NODE.w, NEW_NODE_H = NEW_NODE.h, NEW_NODE_GAP = NEW_NODE.gap;
+// - a whiteboard block's size: room to draw at a readable zoom
+const WHITEBOARD_SIZE = { w: 900, h: 600 };
 
 // - reconcile a freshly-loaded node array against the current one so an output-write reload doesn't
 // - re-render (flicker) the whole canvas. An UNCHANGED node returns its EXACT previous object — React
@@ -1879,6 +1883,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const onDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
 
+    // - a block from the palette: added at the drop point (the addBlock handler below)
+    const block = e.dataTransfer.getData(BLOCK_MIME) as BlockKind;
+    if (block) {
+      const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+      window.dispatchEvent(new CustomEvent('skena:addBlock', { detail: { kind: block, at: { x: p.x, y: storedY(p.y) } } }));
+      return;
+    }
+
     // - VS Code Explorer puts the full drop in application/vnd.code.uri-list (same \r\n-joined
     // - uri-list format); text/uri-list itself carries only the first entry, a Chromium
     // - workaround VS Code applies on every drag (src/vs/workbench/browser/dnd.ts). Fall back to
@@ -2538,15 +2550,21 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
   // - counts the knowledge nodes this canvas has added, so two within the same millisecond differ
   const knowledgeSeq = useRef(0);
+  // - the drop point of a knowledge block dragged from the palette: the hit picked in the dialog it
+  //   opens lands centred there. Every other opening of the dialog clears it.
+  const knowledgeAtRef = useRef<{ x: number; y: number } | null>(null);
 
   // - a knowledge hit lands where a paste would: the slot right of the focused node, or the pane
   //   centre with nothing focused. The height stays 300 — a knowledge node is not measured after
   //   render, only a code cell is.
   const placeKnowledgeNode = useCallback((hit: KnowledgeHit, text: KnowledgeText) => {
     const { w, h } = NODE_SIZE.knowledge;
-    const anchor = nodesRef.current.find(n => n.selected);
+    const at = knowledgeAtRef.current;
+    const anchor = at ? undefined : nodesRef.current.find(n => n.selected);
     let target: { x: number; y: number };
-    if (anchor) {
+    if (at) {
+      target = clampToOrigin(snapGrid(at.x - w / 2), snapGrid(at.y - h / 2));
+    } else if (anchor) {
       const anchorW = Number(anchor.style?.width ?? 200);
       const slot = directionSlot('L', { x: anchor.position.x, y: anchor.position.y, w: anchorW }, w, h);
       target = slot ?? findFreePosition(nodesRef.current, anchor.position.x + anchorW + GRID, anchor.position.y, w, h, 1, 0);
@@ -2596,6 +2614,70 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     window.addEventListener('skena:knowledgeFetchResult', onResult);
     vscodePostMessage({ type: 'knowledgeFetch', requestId, server: hit.server, uri: hit.uri });
   }, [placeKnowledgeNode]);
+
+  // - a block from the palette (BlockPalette.tsx). Clicked: one gap under the focused node in its
+  //   column, the slot `o` and Alt+X j take, joined to it by an arrow and laid out in its section; with
+  //   nothing focused, centred on the pane. Dropped: centred on the drop point. Text, code and the
+  //   whiteboard are made here; URL and from-search go through the host (its URL prompt, its picker);
+  //   knowledge opens the knowledge dialog, which places what is picked as Ctrl+F does.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { kind, at } = (e as CustomEvent<{ kind: BlockKind; at?: { x: number; y: number } }>).detail;
+      if (kind === 'knowledge') {
+        knowledgeAtRef.current = at ?? null;
+        setKnowledgeOpen(true);
+        return;
+      }
+      const size = kind === 'whiteboard' ? WHITEBOARD_SIZE
+        : kind === 'code' ? NODE_SIZE.code
+        : { w: NEW_NODE_W, h: NEW_NODE_H };
+      const anchor = at ? undefined : nodesRef.current.find(n => n.selected);
+      let x: number, y: number, inserted = false;
+      if (anchor) {
+        const ah = Number(anchor.style?.height ?? NODE_SIZE.text.h);
+        const section = engineNodesOf({ nodeId: anchor.id });
+        const slot = section && insertAfter(section, anchor.id);
+        const free = slot ?? findFreePosition(nodesRef.current, anchor.position.x, anchor.position.y + ah + NEW_NODE_GAP, size.w, size.h, 0, 1);
+        // - insertAfter's y is left as it is, as `o` on a code cell leaves it (the pack snaps it)
+        x = snapGrid(free.x); y = slot ? free.y : snapGrid(free.y); inserted = !!slot;
+      } else {
+        let centre = at;
+        if (!centre) {
+          if (!wrapperRef.current) return;   // - before the pane mounts there is nowhere to centre on
+          const rect = wrapperRef.current.getBoundingClientRect();
+          const { x: vx, y: vy, zoom } = rfRef.current.getViewport();
+          centre = { x: (rect.width / 2 - vx) / zoom, y: storedY((rect.height / 2 - vy) / zoom) };
+        }
+        ({ x, y } = clampToOrigin(snapGrid(centre.x - size.w / 2), snapGrid(centre.y - size.h / 2)));
+      }
+      // - a kernel takes an arrow to a code cell only (kernelCanConnect)
+      const linked = anchor && (anchor.type !== 'kernel' || kind === 'code') ? anchor : undefined;
+      if (kind === 'link' || kind === 'search') {
+        vscodePostMessage({
+          type: 'addNodeRequest', position: { x, y }, width: size.w, height: size.h,
+          ...(kind === 'link' ? { create: 'url' as const } : {}),
+          ...(linked ? { fromNodeId: linked.id, fromSide: 'bottom' as const, toSide: 'top' as const } : {}),
+          ...(linked && inserted ? { inserted: true } : {}),
+        } satisfies MsgAddNodeRequest);
+        return;
+      }
+      const id = `${kind === 'whiteboard' ? 'cell' : kind}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const node: CanvasNode = kind === 'text' ? { id, type: 'text', text: '', x, y, width: size.w, height: size.h }
+        : kind === 'code' ? { id, type: 'code', code: '', language: 'python', x, y, width: size.w, height: size.h }
+        : { id, type: 'cell', format: 'html', content: WHITEBOARD_HTML, interactive: true, x, y, width: size.w, height: size.h };
+      const edge: CanvasEdge | undefined = linked
+        ? { id: `${linked.id}-${id}-${Date.now()}`, fromNode: linked.id, fromSide: 'bottom', toNode: id, toSide: 'top', toEnd: 'arrow' }
+        : undefined;
+      window.dispatchEvent(new CustomEvent('skena:addNodeResult', {
+        detail: {
+          type: 'addNodeResult', node, edge, autoEdit: kind !== 'whiteboard',
+          ...(anchor ? { anchorId: anchor.id } : {}), ...(anchor && inserted ? { inserted: true } : {}),
+        } satisfies MsgAddNodeResult,
+      }));
+    };
+    window.addEventListener('skena:addBlock', handler);
+    return () => window.removeEventListener('skena:addBlock', handler);
+  }, [engineNodesOf, storedY]); // - reads refs otherwise
 
   // - the knowledge nodes of this canvas, as the refresh runner takes them
   const knowledgeTargets = useCallback((): RefreshTarget[] =>
@@ -3125,6 +3207,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - Ctrl+F: search the knowledge servers. NOT while editing — an editor needs its own find.
       if (!inField && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key === 'f') {
         e.preventDefault();
+        knowledgeAtRef.current = null;
         setKnowledgeOpen(true);
         return;
       }
@@ -4829,6 +4912,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           onClose={() => setSearchOpen(false)}
         />
       )}
+      <BlockPalette />
       {knowledgeOpen && (
         <KnowledgeSearch
           onPick={handleKnowledgePick}

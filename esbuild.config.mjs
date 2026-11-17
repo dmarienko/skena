@@ -72,6 +72,8 @@ const webviewConfig = {
     '.ttf':   'dataurl',
     '.woff2': 'dataurl',
     '.woff':  'dataurl',
+    // - the pages a block palette item adds (assets/whiteboard.html), as a string
+    '.html':  'text',
   },
   alias: {
     // - monaco-vim imports without the .js extension; alias to the real path

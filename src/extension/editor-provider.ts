@@ -106,6 +106,11 @@ import { failureReason } from '../shared/findReferences';
 // - a host step or message slower than this is logged to the Skena channel
 const SLOW_MS = 250;
 
+// - the create items of the add-node picker, as the canvasUri it resolves to
+const NEW_TEXT_NOTE = '__skena_new_text_note__';
+const NEW_CODE_NODE = '__skena_new_code_node__';
+const NEW_URL       = '__skena_new_url__';
+
 /**
  * A canvas as the editor opens it from disk: lifted to the origin, sections seeded, and an edge the
  * file stores with no `keepRow` marked where holding its target moves nothing (§3.5). Nothing is
@@ -1340,17 +1345,11 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     }
   }
 
-  async handleAddNodeRequest(
-    msg:       MsgAddNodeRequest,
-    canvasDir: string,
-    resolver:  FileResolver,
-    send:      (m: HostToWebview) => void,
-  ): Promise<void> {
-    // - sentinel values for special "create" items
-    const NEW_TEXT_NOTE = '__skena_new_text_note__';
-    const NEW_CODE_NODE = '__skena_new_code_node__';
-    const NEW_URL       = '__skena_new_url__';
-
+  /**
+   * The add-node picker: create a text note / code cell / URL, or a vault or workspace file. Resolves
+   * to the chosen item's canvasUri (a sentinel for the create items), undefined when dismissed.
+   */
+  private async pickNodeToAdd(canvasDir: string): Promise<string | undefined> {
     // - vault entries
     const vaultEntries = this.indexer.all();
 
@@ -1525,8 +1524,18 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
 
       qp.show();
     });
+    return picked?.canvasUri || undefined;
+  }
 
-    if (!picked || !picked.canvasUri) return; // - cancelled or separator clicked
+  async handleAddNodeRequest(
+    msg:       MsgAddNodeRequest,
+    canvasDir: string,
+    resolver:  FileResolver,
+    send:      (m: HostToWebview) => void,
+  ): Promise<void> {
+    // - the URL block of the palette asks for the URL alone; everything else opens the picker
+    const pickedUri = msg.create === 'url' ? NEW_URL : await this.pickNodeToAdd(canvasDir);
+    if (!pickedUri) return; // - cancelled or separator clicked
 
     const nodeId = `node-${Date.now()}`;
     const x      = Math.round(msg.position.x);
@@ -1538,11 +1547,11 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     let newNode: FileNode | TextNode | CodeNode | LinkNode | PortalNode;
     let autoEdit = false;
 
-    if (picked.canvasUri === NEW_TEXT_NOTE) {
+    if (pickedUri === NEW_TEXT_NOTE) {
       // - inline text node — opens Monaco immediately so the user can start typing
       newNode = { id: nodeId, type: 'text', text: '', x, y, width: w, height: h };
       autoEdit = true;
-    } else if (picked.canvasUri === NEW_CODE_NODE) {
+    } else if (pickedUri === NEW_CODE_NODE) {
       // - empty code cell at a text note's slot, but one row tall (the passed h is a text note's);
       //   placed above its source it keeps the bottom edge the slot gave. Kernel binding is resolved
       //   at run time (edge-bound node, else the section's kernel), as for any code cell
@@ -1550,7 +1559,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       const cy = msg.fromSide === 'top' ? y + h - ch : y;
       newNode = { id: nodeId, type: 'code', code: '', language: 'python', x, y: cy, width: w, height: ch };
       autoEdit = true;
-    } else if (picked.canvasUri === NEW_URL) {
+    } else if (pickedUri === NEW_URL) {
       // - prompt for URL, then create a link node
       const url = await vscode.window.showInputBox({
         prompt:            'Enter URL',
@@ -1563,13 +1572,13 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       if (!url) return; // - user cancelled the input box
       const size = youtubeId(url.trim()) ? YOUTUBE_NODE : NODE_SIZE.link;
       newNode = { id: nodeId, type: 'link', url: url.trim(), x, y, width: size.w, height: size.h };
-    } else if (picked.canvasUri.endsWith('.canvas')) {
+    } else if (pickedUri.endsWith('.canvas')) {
       // - .canvas file → portal node (circle shape, opens linked canvas on click)
-      newNode = { id: nodeId, type: 'portal', canvas: picked.canvasUri, x, y, width: NODE_SIZE.portal.w, height: NODE_SIZE.portal.h };
+      newNode = { id: nodeId, type: 'portal', canvas: pickedUri, x, y, width: NODE_SIZE.portal.w, height: NODE_SIZE.portal.h };
     } else {
       // - a vault file (md/py/…) → size it as a FILE node, not the big directional-add default:
       //   the passed w/h is NEW_NODE (meant for a fresh text node); files want NODE_SIZE.file.
-      newNode = { id: nodeId, type: 'file', file: picked.canvasUri, x, y, width: NODE_SIZE.file.w, height: NODE_SIZE.file.h };
+      newNode = { id: nodeId, type: 'file', file: pickedUri, x, y, width: NODE_SIZE.file.w, height: NODE_SIZE.file.h };
     }
 
     let edge: CanvasEdge | undefined;
