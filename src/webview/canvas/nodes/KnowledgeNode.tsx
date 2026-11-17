@@ -14,6 +14,7 @@ import { useHostMarkdownOf } from '../../hooks/useHostMarkdown';
 import { ScrollableContent, getScrollPosition } from '../../components/ScrollableContent';
 import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, focusRingStyle, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
+import { pictureProps, useNodePicture } from './nodePictures';
 import { nodeBorderColor } from '../palette';
 import { sanitizeHtmlAttrs } from './knowledgeHtml';
 import { useKnowledgeAssets } from '../knowledgeAssets';
@@ -110,6 +111,8 @@ export function KnowledgeNodeComponent({ data, id, selected }: NodeProps): JSX.E
   const shownText = useMemo(() => swapMarkdown(windowText), [windowText, swapMarkdown]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // - far out, a picture of the rendered text in place of drawing it (nodePictures.ts)
+  const picture = pictureProps(useNodePicture(id, scrollRef, safeHtml ?? shownText, node.width, node.height));
   // - a saved scroll offset past the first window: the window grows until it reaches that far, and
   //   only then is ScrollableContent told the content is loaded, so it restores the offset
   const [restoreTo] = useState(() => getScrollPosition(id) ?? 0);
@@ -205,8 +208,8 @@ export function KnowledgeNodeComponent({ data, id, selected }: NodeProps): JSX.E
       {/* - skena-knowledge-partial hides the footnote list while only the start is rendered */}
       <ScrollableContent
         ref={scrollRef} scrollKey={id} contentLoaded={reached || whole}
-        className={whole ? BAND_CLASS : `${BAND_CLASS} skena-knowledge-partial`}
-        style={{ ...bandVars, ...bandHeldScroller(6, 8, 6, 12) }}
+        className={(whole ? BAND_CLASS : `${BAND_CLASS} skena-knowledge-partial`) + picture.className}
+        style={{ ...bandVars, ...bandHeldScroller(6, 8, 6, 12), ...picture.style }}
       >
         {safeHtml !== null
           ? <div className="skena-markdown" dangerouslySetInnerHTML={{ __html: safeHtml }} />

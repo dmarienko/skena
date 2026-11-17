@@ -39,6 +39,7 @@ import { useHostMarkdown } from '../../hooks/useHostMarkdown';
 import { ScrollableContent } from '../../components/ScrollableContent';
 import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, focusRingStyle, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
+import { pictureProps, useNodePicture } from './nodePictures';
 import { nodeBorderColor } from '../palette';
 import { stripForHost, rememberWritten, classifyHostText } from '../vimClipboard';
 import { ensureCanvasWordCompletion } from '../canvasWordCompletion';
@@ -658,6 +659,8 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   const savedViewState  = useRef<MonacoEditor.ICodeEditorViewState | null>(null);
   // - ref to the markdown scroll container so we can restore the viewing position
   const scrollableRef   = useRef<HTMLDivElement | null>(null);
+  // - far out, a picture of the rendered text in place of drawing it (nodePictures.ts)
+  const picture = pictureProps(useNodePicture(id, scrollableRef, shownHtml ?? hostHtml ?? draft, node.width, node.height));
   // - cursor-line fraction (0–1): fallback when text-anchor search fails
   const pendingScrollFraction = useRef<number | null>(null);
   // - stripped text near cursor line: used to find the matching rendered element
@@ -1087,7 +1090,7 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
         </div>
       ) : (
         // - baseUri="." so relative image paths (./img.png) resolve against canvas dir
-        <ScrollableContent ref={scrollableRef} scrollKey={id} className={BAND_CLASS} style={{ ...bandVars, ...bandHeldScroller(6, 8, 6, 12) }}>
+        <ScrollableContent ref={scrollableRef} scrollKey={id} className={BAND_CLASS + picture.className} style={{ ...bandVars, ...bandHeldScroller(6, 8, 6, 12), ...picture.style }}>
           {hostHtml !== null
             ? <div className="skena-markdown" dangerouslySetInnerHTML={{ __html: shownHtml ?? hostHtml }} />
             : <MarkdownRenderer content={draft} baseUri="." />}

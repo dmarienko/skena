@@ -17,7 +17,7 @@ import * as os from 'os';
 import * as fs from 'fs/promises';
 import { randomUUID } from 'crypto';
 import { readCanvas, writeCanvasJson, createCanvasJson } from './canvas-io';
-import { existsSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { CanvasFile, type Committed } from './canvasFile';
 import { uniqueLabels, labelsOf } from '../shared/canvasMerge';
 import { withCanvasLock, CanvasLockTimeout } from './canvasLock';
@@ -2634,6 +2634,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
 
   // ─── webview HTML ────────────────────────────────────────────────────────────
 
+  // - webview.css without its fonts, read once (dist does not change while the extension runs)
+  private pictureCss: string | null = null;
+
   private getWebviewHtml(webview: vscode.Webview): string {
     const scriptUri = webview.asWebviewUri(
       vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.js')
@@ -2644,6 +2647,19 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     const plotlyUri = webview.asWebviewUri(
       vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'plotly.min.js')
     );
+    // - a copy of that CSS for the node pictures (nodePictures.ts), which put a node's markup and the
+    //   page's rules in an SVG: the <link>ed sheet comes from the resource origin, and the page cannot read
+    //   the rules of a sheet from another origin. Fonts left out (they are megabytes of data urls);
+    //   media="not all", so it is never applied
+    if (this.pictureCss === null) {
+      try {
+        this.pictureCss = readFileSync(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.css').fsPath, 'utf-8')
+          .replace(/@font-face\s*\{[^}]*\}/g, '')
+          .replace(/<\/style/gi, '<\\/style');
+      } catch {
+        this.pictureCss = '';
+      }
+    }
 
     // - Content Security Policy: allow scripts from extension dist + vscode-resource
     // - https: in style-src / font-src is required for user-configured markdown.styles
@@ -2674,6 +2690,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Skena Canvas</title>
   <link rel="stylesheet" href="${styleUri}" />
+  <style id="skena-picture-css" media="not all">${this.pictureCss}</style>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     /* - Monaco's CSS is written for content-box: a box given a width and a padding (a tree's twistie,
