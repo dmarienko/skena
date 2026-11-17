@@ -1,9 +1,9 @@
 /**
  * ZoomLevelContext — single source of truth for the canvas zoom level.
  *
- * A single useOnViewportChange listener lives here (inside CanvasViewInner,
- * which is inside ReactFlowProvider). All node components read from this
- * context instead of each registering their own viewport listener.
+ * One store subscription lives here (inside CanvasViewInner, which is inside
+ * ReactFlowProvider). All node components read from this context instead of
+ * each registering their own viewport listener.
  *
  * Without this, N file-nodes each called useOnViewportChange → N listeners
  * firing on every pan frame → N setState calls → N re-renders per frame even
@@ -11,8 +11,8 @@
  * changes during a pan.
  */
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import { useOnViewportChange, Viewport } from '@xyflow/react';
+import React, { createContext, useContext, useEffect } from 'react';
+import { useStore } from '@xyflow/react';
 import { ZoomLevel, zoomToLevel } from '../../shared/types';
 
 const ZoomLevelContext = createContext<ZoomLevel>('reading');
@@ -27,17 +27,14 @@ interface Props {
 
 /** - must be rendered inside a ReactFlowProvider */
 export function ZoomLevelProvider({ children }: Props): JSX.Element {
-  const [level, setLevel] = useState<ZoomLevel>('reading');
+  // - the selector runs on every viewport change, but the provider re-renders only when the level
+  //   changes; read from the store, the level is right from the first render, before any move
+  const level = useStore(s => zoomToLevel(s.transform[2]));
 
-  useOnViewportChange({
-    onChange: useCallback((vp: Viewport) => {
-      setLevel(prev => {
-        const next = zoomToLevel(vp.zoom);
-        // - avoid re-renders when the discrete level hasn't changed
-        return next === prev ? prev : next;
-      });
-    }, []),
-  });
+  // - on <html> as well, for the rules in canvas.css that depend on how far out the canvas is
+  useEffect(() => {
+    document.documentElement.setAttribute('data-skena-zoom-level', level);
+  }, [level]);
 
   return (
     <ZoomLevelContext.Provider value={level}>
