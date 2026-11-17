@@ -2,7 +2,7 @@
 // - canvas_post_message and canvas_events against a stand-in relay (the extension's /node-message and
 //   /node-events): what the MCP server sends, and how it words what comes back. Scratch canvases under /tmp.
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -90,4 +90,18 @@ test('canvas_events asks for the events after since, of one node when named, and
   answer['/node-events'] = { last: 7, events: [] };
   assert.equal(await call('canvas_events', { canvasPath: CANVAS, since: 7 }), '0 event(s) after 7; next since: 7');
   assert.deepEqual(seen.at(-1).body, { canvasPath: CANVAS, since: 7 });
+});
+
+test('canvas_events writes a picture an event carries to a file and prints its path in place of the base64', async () => {
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+  answer['/node-events'] = { last: 9, events: [
+    { seq: 9, at: '2026-11-17T10:00:00.000Z', nodeId: 'quiz', label: 'C1', data: { type: 'snapshot', image: `data:image/png;base64,${bytes.toString('base64')}`, elements: 4 } },
+  ] };
+  const [head, line] = (await call('canvas_events', { canvasPath: CANVAS, since: 8 })).split('\n');
+  assert.equal(head, '1 event(s) after 8; next since: 9');
+  const ev = JSON.parse(line);
+  const m = /^\(image file: (.+-9-1\.png)\)$/.exec(ev.data.image);
+  assert.ok(m, ev.data.image);
+  assert.deepEqual(readFileSync(m[1]), bytes);
+  assert.deepEqual({ ...ev.data, image: 'x' }, { type: 'snapshot', image: 'x', elements: 4 });
 });

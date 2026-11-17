@@ -45,6 +45,7 @@ import { renderOutput, hasVisibleOutput } from '../jupyter/output';
 import type { CollectedOutput } from '../jupyter/protocol';
 import { readEndpoint } from '../ipcEndpoint';
 import { postExport } from './exportRequest';
+import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
 
@@ -1810,9 +1811,23 @@ async function canvasEvents(args: Record<string, unknown>): Promise<string> {
     nodeId = n.id;
   }
   const r = await channelCall(p, '/node-events', { since, ...(nodeId ? { nodeId } : {}) }) as { events: { seq: number; at: string; nodeId: string; label?: string; data: unknown }[]; last: number };
-  const lines = r.events.map(e => JSON.stringify({ seq: e.seq, at: e.at, node: e.label ?? e.nodeId, data: e.data }));
+  // - a picture in an event goes to a file the agent opens with Read: as text it is only base64
+  const writes: Promise<void>[] = [];
+  const lines = r.events.map(e => {
+    let k = 0;
+    const data = replaceImages(e.data, (mimeType, base64) => {
+      const file = path.join(EVENT_IMAGE_DIR, `${path.basename(p, '.canvas')}-${e.seq}-${++k}.${mimeType.slice('image/'.length)}`);
+      writes.push(fs.mkdir(EVENT_IMAGE_DIR, { recursive: true }).then(() => fs.writeFile(file, Buffer.from(base64, 'base64'))));
+      return `(image file: ${file})`;
+    });
+    return JSON.stringify({ seq: e.seq, at: e.at, node: e.label ?? e.nodeId, data });
+  });
+  await Promise.all(writes);
   return [`${r.events.length} event(s) after ${since}; next since: ${r.last}`, ...lines].join('\n');
 }
+
+// - where canvas_events writes the pictures pages send; per user, as the relay's endpoint file is
+const EVENT_IMAGE_DIR = path.join(os.tmpdir(), `skena-images-${os.userInfo().username}`);
 
 async function canvasExportHtml(args: Record<string, unknown>): Promise<string> {
   const canvasPath = resolvePath(String(args.canvasPath ?? ''));
@@ -2243,7 +2258,7 @@ const TOOLS = [
   },
   {
     name: 'canvas_post_message',
-    description: 'Send a message to the running page of an interactive html cell or an .html file node, without reloading it. The page receives it with skena.onMessage(fn) as fn(data) (messages that came before it called onMessage are handed to its first handler), or as a window message event whose data is { skena: "message", data } from its parent. While the canvas is not open the message waits in the skena extension of the VS Code window that has this workspace open, and goes to the page when the canvas opens; a window reload drops what waits. Needs that window running; without it this tool says so. Read-only on the .canvas file.',
+    description: 'Send a message to the running page of an interactive html cell or an .html file node, without reloading it. The page receives it with skena.onMessage(fn) as fn(data) (messages that came before it called onMessage are handed to its first handler), or as a window message event whose data is { skena: "message", data } from its parent. While the canvas is not open the message waits in the skena extension of the VS Code window that has this workspace open, and goes to the page when the canvas opens; a window reload drops what waits. Needs that window running; without it this tool says so. Read-only on the .canvas file. The whiteboard of the block palette (an interactive html cell running Excalidraw) takes { type: "draw", elements: [Excalidraw element skeletons, or { type: "formula", x, y, latex }] }, { type: "clear" } and { type: "snapshot" }; it answers a snapshot with the event { type: "snapshot", image } (a PNG of everything on the board, white background), read with canvas_events a moment later, so freehand strokes can be seen. Its state key summary lists each element (type, position, size, text) for canvas_read.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -2256,7 +2271,7 @@ const TOOLS = [
   },
   {
     name: 'canvas_events',
-    description: 'Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. Read-only on the .canvas file.',
+    description: 'Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. A string in an event that is a base64 data: URL of an image (png, jpeg, gif, webp) is written to a file under the temp folder and shown as (image file: <path>): open that path with Read to see the picture. Read-only on the .canvas file.',
     inputSchema: {
       type: 'object',
       properties: {

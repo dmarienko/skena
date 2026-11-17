@@ -1,7 +1,7 @@
 // - run: npx esbuild src/extension/nodeChannel.ts --bundle --format=esm --platform=node --outfile=tests/.build/nodeChannel.mjs && node --test tests/node-channel.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { NodeChannel, channelData, EVENTS_KEPT, MESSAGES_WAITING, DATA_LIMIT } from './.build/nodeChannel.mjs';
+import { NodeChannel, channelData, replaceImages, EVENTS_KEPT, MESSAGES_WAITING, DATA_LIMIT } from './.build/nodeChannel.mjs';
 
 test('a message for an open canvas goes out at once; for a closed one it waits, per canvas, and goes out in order when it opens', () => {
   const ch = new NodeChannel();
@@ -55,4 +55,17 @@ test('channelData: plain JSON within the limit', () => {
   assert.equal(channelData(undefined), false);
   const cyclic = {}; cyclic.self = cyclic;
   assert.equal(channelData(cyclic), false);
+});
+
+test('an image data URL anywhere in an event is replaced by what save returns for it; other data URLs and strings stay', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const saved = [];
+  const out = replaceImages(
+    { type: 'snapshot', image: png, pages: [{ thumb: 'data:image/jpeg;base64,/9j/4A==' }], note: 'data:text/plain;base64,aGk=', n: 3, none: null },
+    (mimeType, base64) => { saved.push([mimeType, base64]); return `file ${saved.length}`; },
+  );
+  assert.deepEqual(out, { type: 'snapshot', image: 'file 1', pages: [{ thumb: 'file 2' }], note: 'data:text/plain;base64,aGk=', n: 3, none: null });
+  assert.deepEqual(saved, [['image/png', 'iVBORw0KGgo='], ['image/jpeg', '/9j/4A==']]);
+  assert.equal(replaceImages(png, () => 'f'), 'f');
+  assert.equal(replaceImages('see data:image/png;base64,iVBORw0KGgo=', () => 'f'), 'see data:image/png;base64,iVBORw0KGgo=');
 });

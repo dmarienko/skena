@@ -69,4 +69,24 @@ export function channelData(data: unknown): boolean {
   } catch { return false; }
 }
 
+// - a base64 data: URL of an image a model can be shown
+const IMAGE_URL = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+
+/**
+ * `data` with each string in it that is a base64 data: URL of an image (png, jpeg, gif, webp) replaced by
+ * what `save` returns for it, called in document order; everything else is kept as it is. An event can
+ * carry a picture (the whiteboard's snapshot) that canvas_events hands over as a file, not as text.
+ */
+export function replaceImages(data: unknown, save: (mimeType: string, base64: string) => string): unknown {
+  if (typeof data === 'string') {
+    const m = IMAGE_URL.exec(data);
+    return m ? save(m[1], m[2]) : data;
+  }
+  if (Array.isArray(data)) return data.map(v => replaceImages(v, save));
+  if (data !== null && typeof data === 'object') {
+    return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, replaceImages(v, save)]));
+  }
+  return data;
+}
+
 export const nodeChannel = new NodeChannel();
