@@ -358,6 +358,12 @@
           "markdownDescription": "Base text size in px of rendered markdown under `skena.markdownTheme` `factors`; headings, code and tables keep their proportions to it. 0: 13 px. Applies at once.",
           "scope": "window"
         },
+        "skena.nodePictures": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Far out (zoom below 0.3) draw text and knowledge nodes from pictures of themselves, made in the background, so a pan moves bitmaps. Off: they are drawn live at every zoom. Close and reopen a canvas after changing it.",
+          "scope": "window"
+        },
         "skena.debug.timingLog": {
           "type": "boolean",
           "default": false,

@@ -465,8 +465,8 @@ body.vscode-dark, body.vscode-high-contrast {
      at, so the scroll offset holds: the browser remembers that size only for an element that had
      contain-intrinsic-size: auto while it was drawn, hence the rule on every such area's content. Scroll
      anchoring is off while the markdown is hidden: the browser would move the offset to a new anchor */
-.react-flow__node-text .skena-scrollable > *,
-.react-flow__node-knowledge .skena-scrollable > * { contain-intrinsic-size: auto 1000px; }
+:root[data-skena-pictures] .react-flow__node-text .skena-scrollable > *,
+:root[data-skena-pictures] .react-flow__node-knowledge .skena-scrollable > * { contain-intrinsic-size: auto 1000px; }
 .skena-pictured { overflow-anchor: none; }
 .skena-pictured > * { content-visibility: hidden; }
 

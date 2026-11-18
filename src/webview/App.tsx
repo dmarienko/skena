@@ -26,6 +26,7 @@ import { setVimSettings } from './canvas/vimSettings';
 import { setCodeTheme } from './canvas/codeCellTheme';
 import { exportThemeVars } from './exportTheme';
 import { setTimingLog } from './timingLog';
+import { setNodePictures } from './canvas/nodes/nodePictures';
 import { hrefToOpenTarget } from '../shared/markdownHref';
 
 type VsCodeApi = { postMessage: (msg: unknown) => void };
@@ -193,6 +194,9 @@ export function App(): JSX.Element {
           break;
         case 'timingLogConfig':
           setTimingLog(msg.on, m => postMessage(m));
+          break;
+        case 'nodePicturesConfig':
+          setNodePictures(msg.on);
           break;
         case 'exportThemeRequest':
           postMessage({ type: 'exportThemeResult', requestId: msg.requestId, ...exportThemeVars() });

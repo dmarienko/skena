@@ -36,6 +36,27 @@ function drop(id: string): void {
 
 let pageCss: string | null = null;
 
+// - skena.nodePictures; until the host says, off
+let enabled = false;
+const enabledListeners = new Set<() => void>();
+
+export function setNodePictures(on: boolean): void {
+  if (on === enabled) return;
+  enabled = on;
+  document.documentElement.toggleAttribute('data-skena-pictures', on);
+  if (!on) {
+    queue.length = 0;
+    wanted.clear();
+    forgetAll();
+  }
+  enabledListeners.forEach(f => f());
+}
+
+function subscribeEnabled(cb: () => void): () => void {
+  enabledListeners.add(cb);
+  return () => { enabledListeners.delete(cb); };
+}
+
 // - another VS Code theme, markdown theme or markdown font repaints every node: no picture still
 //   matches, and the markdown settings can bring stylesheets of their own (markdown.styles)
 function forgetAll(): void {
@@ -232,7 +253,9 @@ function want(job: Wanted): () => void {
  * `w` and `h` the node's size; a scroll of the area drops the picture.
  */
 export function useNodePicture(id: string, area: RefObject<HTMLElement | null>, content: unknown, w: number, h: number): string | null {
-  const far = useZoomLevel() === 'minimal';
+  const level = useZoomLevel();
+  const on = useSyncExternalStore(subscribeEnabled, () => enabled);
+  const far = on && level === 'minimal';
   const subscribe = useCallback((cb: () => void) => {
     let set = listeners.get(id);
     if (!set) listeners.set(id, set = new Set());

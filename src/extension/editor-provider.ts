@@ -106,6 +106,11 @@ import { failureReason } from '../shared/findReferences';
 // - a host step or message slower than this is logged to the Skena channel
 const SLOW_MS = 250;
 
+// - skena.nodePictures: far-out text and knowledge nodes drawn from pictures (nodePictures.ts)
+function nodePicturesOn(): boolean {
+  return vscode.workspace.getConfiguration('skena').get<boolean>('nodePictures') ?? true;
+}
+
 // - the create items of the add-node picker, as the canvasUri it resolves to
 const NEW_TEXT_NOTE = '__skena_new_text_note__';
 const NEW_CODE_NODE = '__skena_new_code_node__';
@@ -407,6 +412,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             send({ type: 'vimConfig', config: getVimConfig() });
             // - the code cells' colours, before the cells are drawn
             send({ type: 'codeConfig', config: getCodeConfig() });
+            send({ type: 'nodePicturesConfig', on: nodePicturesOn() });
             send({ type: 'timingLogConfig', on: vscode.workspace.getConfiguration('skena').get<boolean>('debug.timingLog') ?? false });
             // - the markdown theme and fonts, before the nodes are drawn: sent after the canvas, it waited
             //   behind the canvas's first render and every node showed the default theme meanwhile
@@ -2658,7 +2664,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     //   page's rules in an SVG: the <link>ed sheet comes from the resource origin, and the page cannot read
     //   the rules of a sheet from another origin. Fonts left out (they are megabytes of data urls);
     //   media="not all", so it is never applied
-    if (this.pictureCss === null) {
+    if (this.pictureCss === null && nodePicturesOn()) {
       try {
         this.pictureCss = readFileSync(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.css').fsPath, 'utf-8')
           .replace(/@font-face\s*\{[^}]*\}/g, '')
@@ -2697,7 +2703,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Skena Canvas</title>
   <link rel="stylesheet" href="${styleUri}" />
-  <style id="skena-picture-css" media="not all">${this.pictureCss}</style>
+  ${nodePicturesOn() ? `<style id="skena-picture-css" media="not all">${this.pictureCss ?? ''}</style>` : ''}
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     /* - Monaco's CSS is written for content-box: a box given a width and a padding (a tree's twistie,

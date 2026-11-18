@@ -534,6 +534,7 @@ export interface MsgNodeEvent { type: 'nodeEvent'; nodeId: string; data: unknown
 export type HostToWebview =
   | MsgNodeMessage
   | MsgTimingLogConfig
+  | MsgNodePicturesConfig
   | MsgCanvasLoaded
   | MsgCanvasSaved
   | MsgExportThemeRequest
@@ -1138,6 +1139,12 @@ export interface MsgCodeConfig {
 /** - Host → Webview: skena.debug.timingLog, on or off (timingLog.ts) */
 export interface MsgTimingLogConfig {
   type: 'timingLogConfig';
+  on:   boolean;
+}
+
+/** - Host → Webview: skena.nodePictures, on or off (nodePictures.ts) */
+export interface MsgNodePicturesConfig {
+  type: 'nodePicturesConfig';
   on:   boolean;
 }
 
