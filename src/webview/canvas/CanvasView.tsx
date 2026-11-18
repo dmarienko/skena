@@ -209,7 +209,6 @@ function toFlowEdges(ces: CanvasEdge[], cns: CanvasNode[]): Edge[] {
 }
 
 // - quiet time after the last canvas change before the completion word list is rebuilt
-const WORDS_REBUILD_MS = 400;
 
 // - how long a jump waits for a node of a section it unfolds to be drawn (and go to definition for the
 //   cell's editor to take the cursor) before giving up
@@ -540,10 +539,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     for (const uri of newFileNodeUris(prevNodesRef.current, nodes)) invalidateFileCache(uri);
     prevNodesRef.current = nodes;
   }
-  // - the completion word list of the text-node editor and the chat input; rebuilt once the canvas stops changing
+  // - the completion word list of the text-node editor and the chat input, built from these nodes when asked for
   useEffect(() => {
-    const t = setTimeout(() => setCanvasWords(nodes.map(n => n.data as unknown as CanvasNode)), WORDS_REBUILD_MS);
-    return () => clearTimeout(t);
+    setCanvasWords(() => nodes.map(n => n.data as unknown as CanvasNode));
   }, [nodes]);
   const [showMinimap,  setShowMinimap]  = useState(false);
   const [helperLines,  setHelperLines]  = useState<HelperLinesState>({});
@@ -1068,10 +1066,20 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   //   every edge (spec §2). Folded members are left out: React Flow hides them and their edges, and a
   //   hidden node must not reserve a lane. An edge whose ends are in two different sections is not
   //   routed here at all — it stays out of the map and LabeledEdge falls back to the old router.
+  // - the last pass and what it was made from: a change the router does not read (a focus move makes a new
+  //   nodes array) keeps the routes, and the same map, so no edge re-renders for it
+  const routeCacheRef = useRef<{ key: string; routes: Map<string, RoutedEdge> } | null>(null);
   const edgeRoutes = useMemo(() => {
     // - a drag moves nodes every frame; the pass is ~7 ms for 22 edges, far too much to pay per frame.
     //   The drop is a position change of its own, so the routes catch up one frame after the gesture.
     if (draggingRef.current) return routesRef.current;
+    const key = [
+      nodes.map(n => { const r = toRouteNode(n); return `${r.id},${r.type},${r.x},${r.y},${r.w},${r.h},${r.outputNodeId ?? ''}`; }).join(';'),
+      edges.map(e => `${e.id},${e.source},${e.target},${e.sourceHandle ?? ''},${e.targetHandle ?? ''}`).join(';'),
+      derivedLanes.map(l => l.memberIds.join(',')).join(';'),
+      [...hiddenByFold].join(','),
+    ].join('|');
+    if (routeCacheRef.current?.key === key) return routeCacheRef.current.routes;
     const next = new Map<string, RoutedEdge>();
     for (const lane of derivedLanes) {
       const member = new Set(lane.memberIds);
@@ -1087,18 +1095,25 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (sectionEdges.length === 0) continue;
       for (const r of routeSection(routeNodes.map(toRouteNode), sectionEdges)) next.set(r.id, r);
     }
+    routeCacheRef.current = { key, routes: next };
     return next;
   }, [nodes, edges, derivedLanes, hiddenByFold]);
   useEffect(() => { routesRef.current = edgeRoutes; });
-  // - the routes as drawn: every point moved by its section's shift (a route never leaves its section)
+  // - the routes as drawn: every point moved by its section's shift (a route never leaves its section).
+  //   The same map while the routes and the shifts are the same, as for the routes above
+  const drawnCacheRef = useRef<{ routes: Map<string, RoutedEdge>; key: string; drawn: Map<string, RoutedEdge> } | null>(null);
   const drawnRoutes = useMemo(() => {
     if (laneDisp.every(d => d.shift === 0)) return edgeRoutes;
+    const key = laneDisp.map(d => d.shift).join(',') + '|' + [...laneIdxOf].map(([id, i]) => `${id}:${i}`).join(',');
+    const cached = drawnCacheRef.current;
+    if (cached && cached.routes === edgeRoutes && cached.key === key) return cached.drawn;
     const sourceOf = new Map(edges.map(e => [e.id, e.source]));
     const out = new Map<string, RoutedEdge>();
     for (const [id, r] of edgeRoutes) {
       const shift = laneDisp[laneIdxOf.get(sourceOf.get(id) ?? '') ?? 0]?.shift ?? 0;
       out.set(id, shift === 0 ? r : { ...r, points: r.points.map(([x, y]) => [x, y + shift] as [number, number]) });
     }
+    drawnCacheRef.current = { routes: edgeRoutes, key, drawn: out };
     return out;
   }, [edgeRoutes, laneDisp, laneIdxOf, edges]);
 

@@ -12,12 +12,25 @@ export const CANVAS_WORDS_LANGUAGE = 'markdown';
 
 let registered = false;
 let words: WordCount[] = [];
+// - where the words come from; read only when a completion is asked for, and only if it changed
+let source: (() => CanvasNode[]) | null = null;
+let built: (() => CanvasNode[]) | null = null;
 
 /**
- * Replace the word list with the words of `nodes`. CanvasView calls this debounced after the canvas changes.
+ * Where the word list comes from: CanvasView passes a new source whenever its nodes change. The list is
+ * built from it when a completion is next asked for, not here: building it takes ~170 ms on a large
+ * canvas, and the nodes change on every focus move.
  */
-export function setCanvasWords(nodes: CanvasNode[]): void {
-  words = buildWordList(nodes);
+export function setCanvasWords(nodes: () => CanvasNode[]): void {
+  source = nodes;
+}
+
+function currentWords(): WordCount[] {
+  if (source && source !== built) {
+    words = buildWordList(source());
+    built = source;
+  }
+  return words;
 }
 
 export function ensureCanvasWordCompletion(monaco: typeof Monaco): void {
@@ -34,7 +47,7 @@ export function ensureCanvasWordCompletion(monaco: typeof Monaco): void {
       return {
         // - asked again on every typed character, so the 50-word cap applies to the current prefix
         incomplete: true,
-        suggestions: matchWords(words, typed).map((w, i) => ({
+        suggestions: matchWords(currentWords(), typed).map((w, i) => ({
           label:      w,
           kind:       monaco.languages.CompletionItemKind.Text,
           insertText: w,
