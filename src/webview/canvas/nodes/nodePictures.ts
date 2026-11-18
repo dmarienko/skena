@@ -9,10 +9,10 @@ import { timingNote, timingPictureBusy } from '../../timingLog';
  * (.skena-pictured in canvas.css), so a pan moves bitmaps.
  *
  * A picture is the scroll area's own DOM as it is on screen, put in an SVG foreignObject with the page's
- * CSS and drawn on a canvas at the scale this level needs. Pictures are made one at a time when the page
- * is idle and not in a pan or zoom, for every text and knowledge node drawn at this level, and kept in
- * memory for the session; one that no longer matches its node (other text, other size, scrolled) is
- * made again.
+ * CSS and drawn on a canvas at the scale this level needs. Pictures are made one after another (each a
+ * task of a few tens of ms) while no key, pointer or wheel input came in the last 0.6 s and no pan or zoom
+ * is going on, for every text and knowledge node drawn at this level, and kept in memory for the session;
+ * one that no longer matches its node (other text, other size, scrolled) is made again.
  * Fonts are left out (the page's are megabytes of data urls), so text in a picture is drawn in a
  * fallback font; at this level it is a few pixels tall. Images load only from data: urls.
  */
@@ -203,17 +203,26 @@ const queue: Wanted[] = [];
 const wanted = new Map<string, Wanted>();
 let working = false;
 
-const idle = (f: () => void): void => {
-  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  if (ric) ric(f, { timeout: 2000 }); else setTimeout(f, 50);
-};
+// - not waiting for idle callbacks: in a VS Code webview they were seen to come once per 2 s timeout, and
+//   90 pictures took minutes. Pictures wait for a pause in the user's input instead.
+const QUIET_MS = 600;
+let lastInput = 0;
+for (const type of ['keydown', 'pointerdown', 'wheel']) {
+  window.addEventListener(type, () => { lastInput = performance.now(); }, { capture: true, passive: true });
+}
 
 function work(): void {
   if (working || queue.length === 0) return;
   working = true;
-  idle(async () => {
-    // - not while the camera moves: the picture would be made in the frames of the gesture
-    if (document.documentElement.hasAttribute('data-skena-interacting')) { working = false; setTimeout(work, 300); return; }
+  setTimeout(async () => {
+    // - not right after a key or a click, nor while the camera moves: the picture's task would delay the
+    //   step or the frames of the gesture
+    const quietFor = performance.now() - lastInput;
+    if (quietFor < QUIET_MS || document.documentElement.hasAttribute('data-skena-interacting')) {
+      working = false;
+      setTimeout(work, Math.max(50, QUIET_MS - quietFor));
+      return;
+    }
     const job = queue.shift()!;
     if (job.area.isConnected) {
       const top = job.area.scrollTop;
@@ -231,7 +240,7 @@ function work(): void {
     if (wanted.get(job.id) === job) wanted.delete(job.id);
     working = false;
     work();
-  });
+  }, 0);
 }
 
 function want(job: Wanted): () => void {
