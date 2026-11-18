@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { useZoomLevel } from '../../hooks/useZoomLevel';
+import { timingNote, timingPictureBusy } from '../../timingLog';
 
 /**
  * Pictures of text and knowledge nodes for the far-out zoom level (minimal, below 0.3). There the text
@@ -195,7 +196,11 @@ function work(): void {
     const job = queue.shift()!;
     if (job.area.isConnected) {
       const top = job.area.scrollTop;
+      const t0 = performance.now();
+      timingPictureBusy(true);
       const url = await draw(job.area, top);
+      timingPictureBusy(false);
+      timingNote(`picture ${job.id} ${Math.round(performance.now() - t0)}ms ${url ? `${Math.round(url.length / 1024)}KB` : 'failed'} queue=${queue.length}`);
       // - still wanted: the node did not change, leave the level or scroll while the picture was made
       if (url && wanted.get(job.id) === job && job.area.scrollTop === top) {
         pictures.set(job.id, { url, content: job.content, w: job.w, h: job.h, top });

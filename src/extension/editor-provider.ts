@@ -407,6 +407,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             send({ type: 'vimConfig', config: getVimConfig() });
             // - the code cells' colours, before the cells are drawn
             send({ type: 'codeConfig', config: getCodeConfig() });
+            send({ type: 'timingLogConfig', on: vscode.workspace.getConfiguration('skena').get<boolean>('debug.timingLog') ?? false });
             // - the markdown theme and fonts, before the nodes are drawn: sent after the canvas, it waited
             //   behind the canvas's first render and every node showed the default theme meanwhile
             send({ type: 'markdownConfig', config: getMarkdownConfig() });
@@ -737,6 +738,11 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           await vscode.commands.executeCommand(`workbench.action.${cmd}`);
           break;
         }
+        case 'timingLog': {
+          const file = path.join(os.tmpdir(), `skena-timing-${os.userInfo().username}.log`);
+          void fs.appendFile(file, msg.lines.map(l => `${path.basename(document.uri.fsPath)} ${l}\n`).join('')).catch(() => undefined);
+          break;
+        }
         case 'copyAbsolutePath': {
           const resolved = resolver.resolve(msg.uri, canvasDir);
           if (resolved?.fsPath) {
@@ -930,6 +936,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       if (e.affectsConfiguration('skena.vim')) send({ type: 'vimConfig', config: getVimConfig() });
       // - open code cells take the new colours
       if (e.affectsConfiguration('skena.code')) send({ type: 'codeConfig', config: getCodeConfig() });
+      if (e.affectsConfiguration('skena.debug.timingLog')) send({ type: 'timingLogConfig', on: vscode.workspace.getConfiguration('skena').get<boolean>('debug.timingLog') ?? false });
       // - rendered markdown takes a new theme, width or font at once
       if (['skena.markdownTheme', 'skena.markdownMaxWidth', 'skena.markdownFontFamily', 'skena.markdownCodeFontFamily', 'skena.markdownFontSize', 'skena.notebook', 'markdown.preview', 'markdown.styles']
         .some(k => e.affectsConfiguration(k))) send({ type: 'markdownConfig', config: getMarkdownConfig() });

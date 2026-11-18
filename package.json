@@ -358,6 +358,12 @@
           "markdownDescription": "Base text size in px of rendered markdown under `skena.markdownTheme` `factors`; headings, code and tables keep their proportions to it. 0: 13 px. Applies at once.",
           "scope": "window"
         },
+        "skena.debug.timingLog": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Log how long each spatial-navigation step (h/j/k/l) takes to draw, and the node pictures made, to `skena-timing-<user>.log` in the extension host's temp folder. For finding slowness; off by default.",
+          "scope": "window"
+        },
         "skena.markdownMaxWidth": {
           "type": "number",
           "default": 0,

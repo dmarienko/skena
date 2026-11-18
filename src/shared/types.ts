@@ -533,6 +533,7 @@ export interface MsgNodeEvent { type: 'nodeEvent'; nodeId: string; data: unknown
 
 export type HostToWebview =
   | MsgNodeMessage
+  | MsgTimingLogConfig
   | MsgCanvasLoaded
   | MsgCanvasSaved
   | MsgExportThemeRequest
@@ -893,6 +894,7 @@ export interface MsgKnowledgeOpen    { type: 'knowledgeOpen'; server: string; ur
 
 export type WebviewToHost =
   | MsgNodeEvent
+  | MsgTimingLog
   | MsgRequestFile
   | MsgExportThemeResult
   | MsgSaveCanvas
@@ -1131,6 +1133,18 @@ export interface CodeConfig {
 export interface MsgCodeConfig {
   type:   'codeConfig';
   config: CodeConfig;
+}
+
+/** - Host → Webview: skena.debug.timingLog, on or off (timingLog.ts) */
+export interface MsgTimingLogConfig {
+  type: 'timingLogConfig';
+  on:   boolean;
+}
+
+/** - Webview → Host: timing lines for the log file */
+export interface MsgTimingLog {
+  type:  'timingLog';
+  lines: string[];
 }
 
 // ─── LOD ─────────────────────────────────────────────────────────────────────
