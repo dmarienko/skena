@@ -3827,7 +3827,17 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         return;
       }
 
-      const targetId = findNearestNode(toNav(current), dir, {
+      // - the focused node is out of view (the view was moved away from it): the key first focuses the
+      //   node nearest the middle of the view, as with no focus, rather than jumping back to the old one
+      const from = toNav(current);
+      const view = flowView();
+      if (view && !(from.x < view.right && from.x + from.w > view.left && from.y < view.bottom && from.y + from.h > view.top)) {
+        e.preventDefault();
+        focusFromView();
+        return;
+      }
+
+      const targetId = findNearestNode(from, dir, {
         nodes: nodesRef.current.map(toNav),
         lanes: lanesRef.current,
       });
