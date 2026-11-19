@@ -81,6 +81,12 @@ test('9. leader leader h/j/k/l shows; the leader then anything else releases wha
   assert.deepEqual(leaderStep(2, key('L'), ';'), { do: 'release', held: 2 });
 });
 
+test('9a. leader leader a opens the looking glass on the canvas; in an editor it releases the leaders', () => {
+  assert.deepEqual(leaderStep(2, key('a'), ';'), { do: 'glass' });
+  assert.deepEqual(leaderStep(2, key('a'), ';', 'text'), { do: 'release', held: 2 });
+  assert.deepEqual(leaderStep(1, key('a'), ';'), { do: 'release', held: 1 });
+});
+
 test('10. no leader held: other keys and a chorded leader are not part of a sequence', () => {
   assert.deepEqual(leaderStep(0, key('l'), ';'), { do: 'none' });
   assert.deepEqual(leaderStep(0, key(';', { ctrl: true }), ';'), { do: 'none' });

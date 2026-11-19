@@ -70,6 +70,9 @@ import { newFileNodeUris } from './newFileNodes';
 import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
+import { LookingGlass, type GlassShown } from './LookingGlass';
+import { glassLayout, placeTags } from './glassLayout';
+import { watchNodes } from './nodeSnapshots';
 import { MODIFIER_KEYS, assignLabels, labelKey, leaderStep, nodesInDirection, type JumpDir, type LeaderState } from './jumpLabels';
 import { vimSettings } from './vimSettings';
 import { SectionRail, type RailKernel } from '../rail/SectionRail';
@@ -610,6 +613,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const leaderAtRef   = useRef(0);
   const jumpRef       = useRef<{ labels: string[]; ids: string[]; typed: string } | null>(null);
   const [jumpShown, setJumpShown] = useState<ShownTags | null>(null);
+  // - leader leader a: the looking glass, open while this is set (its tags go through jumpRef as well)
+  const [glassShown, setGlassShown] = useState<GlassShown | null>(null);
+  const glassOpenRef = useRef(false);
   // - drop the tags and a held leader. G_BADGES_ATTR is set while the tags are shown, so a code
   //   cell's own key listener leaves the keys to them.
   const closeJump = useCallback(() => {
@@ -617,6 +623,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     jumpRef.current = null;
     document.documentElement.removeAttribute(G_BADGES_ATTR);
     setJumpShown(null);
+    glassOpenRef.current = false;
+    setGlassShown(null);
   }, []);
   // - a click anywhere closes the tags; the click itself goes on as usual
   useEffect(() => {
@@ -624,6 +632,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     window.addEventListener('pointerdown', closeJump, { capture: true });
     return () => window.removeEventListener('pointerdown', closeJump, { capture: true });
   }, [jumpShown, closeJump]);
+  useEffect(() => {
+    if (glassShown === null) return;
+    window.addEventListener('pointerdown', closeJump, { capture: true });
+    return () => window.removeEventListener('pointerdown', closeJump, { capture: true });
+  }, [glassShown, closeJump]);
   // - a canvas switch drops the tags and a held leader
   useEffect(() => closeJump, [canvasPath, closeJump]);
   // - a click drops a held leader. The webview losing focus (another VS Code tab, an iframe in the
@@ -3065,6 +3078,45 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       setJumpShown({ tags: targets.map((n, i) => ({ id: n.id, label: labels[i], x: n.x, y: n.y + nodeShift(n.id) })), typed: '' });
     };
 
+    // - leader leader a: the looking glass (LookingGlass.tsx, glassLayout.ts). Every node not hidden by a
+    //   fold gets a tag: those in the middle first, nearest its centre first, then the markers, nearest the
+    //   view first, so the nearer ones get the shorter labels.
+    const showGlass = () => {
+      if (!wrapperRef.current) return;
+      // - the part of the pane above the chat console: markers under it could not be seen
+      const area = paneArea(wrapperRef.current);
+      const { x: tx, y: ty, zoom } = rfRef.current.getViewport();
+      const shownNodes = nodesRef.current.filter(n => !hiddenByFoldRef.current.has(n.id));
+      const layout = glassLayout(shownNodes.map(n => {
+        const b = toNav(n);
+        return { id: n.id, x: b.x, y: b.y + nodeShift(n.id), w: b.w, h: b.h };
+      }), { width: area.right, height: area.bottom, tx, ty, zoom });
+      const mid = { x: layout.middle.x + layout.middle.w / 2, y: layout.middle.y + layout.middle.h / 2 };
+      const order = [
+        ...[...layout.inView].sort((a, b) => Math.hypot(a.x + a.w / 2 - mid.x, a.y + a.h / 2 - mid.y) - Math.hypot(b.x + b.w / 2 - mid.x, b.y + b.h / 2 - mid.y)),
+        ...[...layout.markers].sort((a, b) => b.scale - a.scale),
+      ];
+      const { leader, jumpLabels } = vimSettings();
+      const labels = assignLabels(order.length, jumpLabels, leader);
+      if (labels.length === 0) return;
+      const targets = order.slice(0, labels.length);
+      jumpRef.current = { labels, ids: targets.map(t => t.id), typed: '' };
+      document.documentElement.setAttribute(G_BADGES_ATTR, '1');
+      glassOpenRef.current = true;
+      setGlassShown({
+        layout,
+        nodes: new Map(shownNodes.map(n => {
+          const b = toNav(n);
+          return [n.id, { w: b.w, h: b.h, type: n.type ?? '', color: (n.data as { accentColor?: string }).accentColor }];
+        })),
+        edges: edgesRef.current.map(e => [e.source, e.target] as [string, string]),
+        // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag)
+        tags: placeTags(targets.map((t, i) => ({ id: t.id, x: t.x, y: t.y, w: labels[i].length * 7.3 + 8, h: 16 })), area.right, area.bottom)
+          .map((t, i) => ({ id: t.id, label: labels[i], x: t.x, y: t.y })),
+        typed: '',
+      });
+    };
+
     // - a key while the tags are shown: a whole label focuses its node as h/j/k/l would, a first
     //   character keeps the tags that start with it, Esc or any other key closes them and does nothing else
     const readJumpKey = (e: KeyboardEvent) => {
@@ -3075,6 +3127,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (m.kind === 'narrow') {
         jumpRef.current = { ...shown, typed: m.prefix };
         setJumpShown(s => (s ? { ...s, typed: m.prefix } : s));
+        setGlassShown(s => (s ? { ...s, typed: m.prefix } : s));
         return;
       }
       closeJump();
@@ -3284,6 +3337,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const lead = leaderStep(held, { key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey }, vimSettings().leader);
       if (lead.do === 'hold') { e.preventDefault(); leaderHeldRef.current = lead.next; leaderAtRef.current = keydownCount; return; }
       if (lead.do === 'show') { e.preventDefault(); leaderHeldRef.current = 0; showJumpTags(lead.dir); return; }
+      if (lead.do === 'glass') { e.preventDefault(); leaderHeldRef.current = 0; showGlass(); return; }
       if (lead.do === 'release') leaderHeldRef.current = 0;
 
       // - g: arm the chord. Nothing happens on its own, so a stray g is harmless.
@@ -4067,7 +4121,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       document.documentElement.removeAttribute('data-skena-interacting');
     };
   }, [scheduleSave]);
-  const onMoveStart = useCallback(() => gestureRef.current?.moveStart(), []);
+  const onMoveStart = useCallback(() => {
+    gestureRef.current?.moveStart();
+    // - the looking glass was laid out for the view it opened on
+    if (glassOpenRef.current) closeJump();
+  }, [closeJump]);
   const onMoveEnd = useCallback(() => gestureRef.current?.moveEnd(), []);
 
   // ─── custom wheel zoom (smaller step, cursor-centred) ────────────────────────
@@ -4841,6 +4899,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     return () => window.removeEventListener('skena:focusSectionRequest', handler);
   }, []);
 
+  // - the looking glass's pictures of every drawn node, made in the background (nodeSnapshots.ts), from
+  //   when React Flow's node layer is there
+  const hasNodes = nodes.length > 0;
+  useEffect(() => {
+    const layer = wrapperRef.current?.querySelector<HTMLElement>('.react-flow__nodes');
+    return layer ? watchNodes(layer) : undefined;
+  }, [hasNodes]);
+
   return (
     <ZoomLevelProvider>
     <LanesContext.Provider value={lanes}>
@@ -4933,6 +4999,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           onClose={() => setSearchOpen(false)}
         />
       )}
+      <LookingGlass shown={glassShown} />
       <BlockPalette />
       {knowledgeOpen && (
         <KnowledgeSearch

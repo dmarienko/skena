@@ -274,6 +274,8 @@ export function installJumpLabels(editor: MonacoEditor.IStandaloneCodeEditor, vi
       try { Vim.handleKey(vim, step.keys); } catch { /* - vim logs and resets its state on an error */ }
       return;
     }
+    // - the looking glass is the canvas's own (leaderStep gives it there only)
+    if (step.do === 'glass') return;
     show(step.dir);
   };
 

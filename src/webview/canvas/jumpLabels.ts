@@ -17,6 +17,7 @@ export interface JumpKey { key: string; ctrl: boolean; meta: boolean; alt: boole
  * - `none`: not part of a leader sequence; the key goes on as usual and the state stays
  * - `hold`: a leader; stop the key and wait for the next one
  * - `show`: leader leader + h/j/k/l; stop the key and show the labels
+ * - `glass`: leader leader + a on the canvas; stop the key and open the looking glass (every node, tagged)
  * - `release`: any other key ends the sequence; the `held` leaders keep their own meaning, then the
  *   key goes on as usual
  * - `definition`: leader + g in a code cell; stop the key and look up where the name is defined
@@ -26,6 +27,7 @@ export type LeaderStep =
   | { do: 'none' }
   | { do: 'hold'; next: 1 | 2 }
   | { do: 'show'; dir: JumpDir }
+  | { do: 'glass' }
   | { do: 'release'; held: 1 | 2 }
   | { do: 'definition' }
   | { do: 'references' }
@@ -100,7 +102,8 @@ export function labelKey(labels: readonly string[], typed: string, k: JumpKey): 
 }
 
 /**
- * - one key of leader leader h/j/k/l, from `state` leaders held. Shift does not count as a modifier.
+ * - one key of leader leader h/j/k/l (or a, on the canvas), from `state` leaders held. Shift does not
+ *   count as a modifier.
  *   In an editor (`where` text or code) leader h is vim's ^ and leader l its $; in a code cell's editor
  *   leader g is go to definition and leader z find references.
  */
@@ -116,6 +119,7 @@ export function leaderStep(state: LeaderState, k: JumpKey, leader: string, where
     if (plain && where === 'code' && k.key === 'z') return { do: 'references' };
     return { do: 'release', held: 1 };
   }
+  if (plain && where === 'canvas' && k.key === 'a') return { do: 'glass' };
   return plain && DIRS.has(k.key) ? { do: 'show', dir: k.key as JumpDir } : { do: 'release', held: 2 };
 }
 

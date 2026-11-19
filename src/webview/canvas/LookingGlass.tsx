@@ -1,0 +1,118 @@
+import React, { useLayoutEffect, useRef } from 'react';
+import { labelRest } from './jumpLabels';
+import { snapshotOf } from './nodeSnapshots';
+import { nodeBorderColor } from './palette';
+import type { GlassLayout } from './glassLayout';
+
+/** - what leader leader a puts on screen (CanvasView builds it from glassLayout) */
+export interface GlassShown {
+  layout: GlassLayout;
+  /** - each node's size in canvas px (its picture is made at it), type and colour */
+  nodes: Map<string, { w: number; h: number; type: string; color?: string }>;
+  edges: [string, string][];
+  /** - a jump tag per node, at its marker or where it is drawn in the middle, in pane px */
+  tags: { id: string; label: string; x: number; y: number }[];
+  typed: string;
+}
+
+const BAND_FILL = 'rgba(18, 20, 24, 0.94)';
+const MIDDLE_LINE = 'rgba(76, 200, 160, 0.8)';
+const EDGE_STROKE = 'rgba(140, 160, 170, 0.55)';
+
+/**
+ * The looking glass: over the pane, a band around a middle rectangle in which every node outside the
+ * middle is a small picture of itself (nodeSnapshots.ts; a box in its colour until it has one), the edges
+ * to and between them as lines, and a jump tag on every node. Drawn once when it opens, on one canvas;
+ * the middle stays the live canvas. It closes on a jump, a key that is not a tag, a click or a pan.
+ */
+export function LookingGlass({ shown }: { shown: GlassShown | null }): JSX.Element | null {
+  return shown === null ? null : <GlassLayer shown={shown} />;
+}
+
+function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { layout, nodes, edges } = shown;
+
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    const box = canvas?.parentElement;
+    if (!canvas || !box) return;
+    const dpr = window.devicePixelRatio || 1;
+    const W = box.clientWidth, H = box.clientHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const m = layout.middle;
+
+    // - the band: covers the live canvas around the middle
+    ctx.fillStyle = BAND_FILL;
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.rect(m.x, m.y, m.w, m.h);
+    ctx.fill('evenodd');
+
+    // - edges, in the band only: the middle shows its own
+    const centre = new Map<string, [number, number]>();
+    for (const r of layout.inView) centre.set(r.id, [r.x + r.w / 2, r.y + r.h / 2]);
+    for (const r of layout.markers) centre.set(r.id, [r.x + r.w / 2, r.y + r.h / 2]);
+    const marked = new Set(layout.markers.map(r => r.id));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.rect(m.x, m.y, m.w, m.h);
+    ctx.clip('evenodd');
+    ctx.strokeStyle = EDGE_STROKE;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const [a, b] of edges) {
+      const p = centre.get(a), q = centre.get(b);
+      if (!p || !q || (!marked.has(a) && !marked.has(b))) continue;
+      ctx.moveTo(p[0], p[1]);
+      ctx.lineTo(q[0], q[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // - the markers, far ones first so the nearer (bigger) lie on top
+    for (const r of [...layout.markers].sort((a, b) => a.scale - b.scale)) {
+      const n = nodes.get(r.id);
+      if (!n) continue;
+      const frame = nodeBorderColor(n.type, n.color) ?? '#888';
+      const snap = snapshotOf(r.id, n.w, n.h);
+      if (snap) {
+        ctx.drawImage(snap.picture, r.x, r.y, r.w, r.h);
+      } else {
+        ctx.fillStyle = 'rgba(40, 46, 54, 0.95)';
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+      }
+      ctx.strokeStyle = frame;
+      ctx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1));
+    }
+
+    ctx.strokeStyle = MIDDLE_LINE;
+    ctx.strokeRect(m.x + 0.5, m.y + 0.5, m.w - 1, m.h - 1);
+  }, [layout, nodes, edges]);
+
+  return (
+    <div className="skena-looking-glass" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6, overflow: 'hidden' }}>
+      <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+      {shown.tags.flatMap(t => {
+        const rest = labelRest(t.label, shown.typed);
+        return rest === null ? [] : [
+          <div
+            key={t.id}
+            className="skena-jump-tag"
+            style={{
+              left: `clamp(0px, ${t.x}px, calc(100% - ${rest.length}ch - 8px))`,
+              top: `clamp(0px, ${t.y}px, calc(100% - 16px))`,
+            }}
+          >
+            {rest}
+          </div>,
+        ];
+      })}
+    </div>
+  );
+}

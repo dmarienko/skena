@@ -387,7 +387,7 @@
           "default": ";",
           "minLength": 1,
           "maxLength": 1,
-          "description": "Leader key for jump labels, one key. Leader leader h/j/k/l labels the word starts (h/l) or line starts (j/k) on that side of the cursor in an editor's vim normal mode, and the visible nodes on that side of the focused node on the canvas; typing a label moves there. The leader followed by any other key keeps its own meaning (in an editor, ; repeats the last f/t).",
+          "description": "Leader key for jump labels, one key. Leader leader h/j/k/l labels the word starts (h/l) or line starts (j/k) on that side of the cursor in an editor's vim normal mode, and the visible nodes on that side of the focused node on the canvas; typing a label moves there. On the canvas, leader leader a opens the looking glass: a band around the view with every other node in it, each labelled. The leader followed by any other key keeps its own meaning (in an editor, ; repeats the last f/t).",
           "scope": "window"
         },
         "skena.vim.jumpLabels": {
