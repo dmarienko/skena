@@ -19,7 +19,7 @@ export interface GlassShown {
 const BAND_FILL = 'rgba(2, 5, 9, 0.97)';
 const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
 const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
-const MIDDLE_LINE = 'rgba(0, 229, 255, 0.85)';
+const MIDDLE_LINE = 'rgba(255, 64, 64, 0.85)';
 const EDGE_STROKE = 'rgba(0, 200, 255, 0.5)';
 
 /**
