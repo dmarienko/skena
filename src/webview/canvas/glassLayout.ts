@@ -13,9 +13,11 @@
  *  - sized by the band's scale at the node's centre, so nearer nodes are bigger, and never smaller than
  *    `minPx` on its short side;
  *  - kept inside the pane, pushed out of the middle when it would reach into it, and moved off the markers
- *    already placed, nearest first, when there is room;
- *  - with the order along its band kept through all of that: above or below the middle (the corners too)
- *    the markers stay in the canvas's left-to-right order, beside it in its top-to-bottom order. Tags too.
+ *    already placed, farthest first, when there is room;
+ *  - with the canvas order kept through all of that, both ways: above or below the middle (the corners too)
+ *    the markers stay in the canvas's left-to-right order, beside it in its top-to-bottom order; and two
+ *    markers that share a stretch of their band keep the order they have across it (the farther one
+ *    nearer the pane's edge). Tags too.
  *
  * All in pane px (0,0 the pane's top-left) and display canvas coordinates (folded sections closed).
  */
@@ -25,8 +27,14 @@ export interface GlassRect { x: number; y: number; w: number; h: number }
 /** - the pane and React Flow's transform: screen = canvas * zoom + (tx, ty) */
 export interface GlassView { width: number; height: number; tx: number; ty: number; zoom: number }
 export interface GlassOptions { band: number; start: number; minPx: number }
-/** - a node outside the middle: where its marker goes; `scale`, screen px per canvas px at its centre */
-export interface GlassMarker extends GlassRect { id: string; scale: number }
+/**
+ * A node outside the middle: where its marker goes; `scale`, screen px per canvas px at its centre; `cx`, `cy`,
+ * where its centre maps before any move (the canvas order: the markers are moved, ties made, after it);
+ * `spanX`, `spanY`, where its edges map (the stretch of the band the node itself covers)
+ */
+export interface GlassMarker extends GlassRect {
+  id: string; scale: number; cx?: number; cy?: number; spanX?: [number, number]; spanY?: [number, number];
+}
 export interface GlassLayout {
   /** - the middle rectangle */
   middle: GlassRect;
@@ -136,102 +144,145 @@ export function glassLayout(nodes: GlassNode[], view: GlassView, o: GlassOptions
       else if (ux < middle.x) x = middle.x - w;
       else if (ux > middle.x + middle.w) x = middle.x + middle.w;
     }
-    markers.push({ id: n.id, x, y, w, h, scale });
+    markers.push({ id: n.id, x, y, w, h, scale, cx: mapX(cx), cy: mapY(cy), spanX: [mapX(n.x), mapX(n.x + n.w)], spanY: [mapY(n.y), mapY(n.y + n.h)] });
   }
   return { middle, holes, inView, markers: spread(markers, middle, W, H, holes) };
 }
 
 /**
- * Markers moved off each other where there is room: the nearest (largest scale) keep their place, each next
- * one takes the nearest free spot, in steps of its size across its band (up or down above and below the
- * middle, sideways beside it) and of half its size along it, never past half way to its neighbours along the
- * band (so the order along the band is kept), within the pane, outside the middle and the holes; one with no
- * free spot stays where it was.
+ * Markers moved off each other where there is room. In each band the farthest from the middle keeps its
+ * place and each next one, farther first, takes the nearest free spot: one step of its size across its band
+ * (toward the middle first) or steps of half its size along it, never past half way to its neighbours along the
+ * band, within the pane, outside the middle and the holes, and never past a marker already placed whose node
+ * overlaps its node along the band (across the band the canvas order holds too). One with no such spot is
+ * put level with the nearest of those it may not pass, overlapping it, or where it was.
  */
 export function spread(markers: GlassMarker[], middle: GlassRect, W: number, H: number, holes: GlassRect[] = []): GlassMarker[] {
-  const above = (m: GlassRect) => m.y + m.h / 2 < middle.y, below = (m: GlassRect) => m.y + m.h / 2 > middle.y + middle.h;
+  // - the bands: 0 above, 1 below (the corners in these two), 2 left, 3 right
+  const sideOf = (m: GlassRect): number => m.y + m.h / 2 < middle.y ? 0 : m.y + m.h / 2 > middle.y + middle.h ? 1 : m.x + m.w / 2 < middle.x ? 2 : 3;
+  const flat = (s: number) => s < 2;
+  const along = (s: number, r: GlassRect) => flat(s) ? r.x + r.w / 2 : r.y + r.h / 2;
+  // - across the band, growing toward the middle
+  const inward = [1, -1, 1, -1];
+  const depth = (s: number, r: GlassRect) => inward[s] * (flat(s) ? r.y + r.h / 2 : r.x + r.w / 2);
+  const canvasDepth = (s: number, m: GlassMarker) => inward[s] * (flat(s) ? m.cy ?? m.y + m.h / 2 : m.cx ?? m.x + m.w / 2);
+  // - two nodes share a stretch of the band where they overlap on the canvas along it (their markers are smaller)
+  const span = (s: number, m: GlassMarker): [number, number] => flat(s) ? m.spanX ?? [m.x, m.x + m.w] : m.spanY ?? [m.y, m.y + m.h];
+  const share = (s: number, a: GlassMarker, b: GlassMarker) => span(s, a)[0] < span(s, b)[1] && span(s, a)[1] > span(s, b)[0];
+  // - most toward the middle a marker's centre may go and stay out of it
+  const deepest = (s: number, m: GlassRect) => [middle.y - m.h / 2, -(middle.y + middle.h + m.h / 2), middle.x - m.w / 2, -(middle.x + middle.w + m.w / 2)][s];
+
+  const side = new Map(markers.map(m => [m.id, sideOf(m)]));
+  const depth0 = new Map(markers.map(m => [m.id, canvasDepth(side.get(m.id)!, m)]));
   // - along its band a marker may go at most half way to its neighbours there, by the canvas's order: two
-  //   markers then never pass each other. The bands: above and below (order by x), left and right (by y)
-  const along = new Map<string, { lo: number; hi: number }>();
-  const groups: [GlassMarker[], (m: GlassRect) => number][] = [
-    [markers.filter(above), m => m.x + m.w / 2], [markers.filter(below), m => m.x + m.w / 2],
-    [markers.filter(m => !above(m) && !below(m) && m.x + m.w / 2 < middle.x), m => m.y + m.h / 2],
-    [markers.filter(m => !above(m) && !below(m) && m.x + m.w / 2 >= middle.x), m => m.y + m.h / 2],
-  ];
-  for (const [g, c] of groups) {
-    const sorted = [...g].sort((a, b) => c(a) - c(b));
-    sorted.forEach((m, i) => along.set(m.id, {
-      lo: i > 0 ? (c(sorted[i - 1]) + c(m)) / 2 : -Infinity,
-      hi: i < sorted.length - 1 ? (c(m) + c(sorted[i + 1])) / 2 : Infinity,
+  //   markers then never pass each other
+  const bounds = new Map<string, { lo: number; hi: number }>();
+  for (let s = 0; s < 4; s++) {
+    const sorted = markers.filter(m => side.get(m.id) === s).sort((a, b) => along(s, a) - along(s, b));
+    sorted.forEach((m, i) => bounds.set(m.id, {
+      lo: i > 0 ? (along(s, sorted[i - 1]) + along(s, m)) / 2 : -Infinity,
+      hi: i < sorted.length - 1 ? (along(s, m) + along(s, sorted[i + 1])) / 2 : Infinity,
     }));
   }
   const placed: GlassMarker[] = [];
-  const fits = (r: GlassRect): boolean =>
+  // - the placed markers `m` may not pass: same band, farther out on the canvas, and sharing a stretch of the
+  //   band (a move sideways off that stretch does not free it)
+  const at = new Map(markers.map(m => [m.id, m]));
+  const behind = (m: GlassMarker) => {
+    const s = side.get(m.id)!;
+    return placed.filter(p => side.get(p.id) === s && share(s, m, at.get(p.id)!) && depth0.get(p.id)! < depth0.get(m.id)!);
+  };
+  const fits = (m: GlassMarker, r: GlassRect): boolean =>
     r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H && !overlaps(r, middle)
-      && !holes.some(h => overlaps(r, h)) && !placed.some(p => overlaps(r, p));
-  for (const m of [...markers].sort((a, b) => b.scale - a.scale)) {
-    if (fits(m)) { placed.push(m); continue; }
-    const vertical = above(m) || below(m);
-    const out = vertical ? (above(m) ? -1 : 1) : (m.x + m.w / 2 < middle.x ? -1 : 1);
-    const { lo, hi } = along.get(m.id)!;
-    const c0 = vertical ? m.x + m.w / 2 : m.y + m.h / 2;
+      && !holes.some(h => overlaps(r, h)) && !placed.some(p => overlaps(r, p))
+      && behind(m).every(p => depth(side.get(m.id)!, r) >= depth(side.get(m.id)!, p));
+  const order = [...markers].sort((a, b) => side.get(a.id)! - side.get(b.id)! || depth0.get(a.id)! - depth0.get(b.id)!);
+  for (const m of order) {
+    if (fits(m, m)) { placed.push(m); continue; }
+    const s = side.get(m.id)!;
+    const { lo, hi } = bounds.get(m.id)!;
+    const c0 = along(s, m);
     const tries: [number, number][] = [];
     for (let k = 1; k <= 12; k++) {
-      // - across the band, outward first
-      if (vertical) tries.push([0, out * k * m.h], [0, -out * k * m.h]);
-      else tries.push([out * k * m.w, 0], [-out * k * m.w, 0]);
+      // - across the band one step at most, toward the middle first: further, a crowded band would carry
+      //   far nodes up to the middle's edge, drawn as if near
+      if (k === 1) {
+        const a = inward[s] * (flat(s) ? m.h : m.w);
+        tries.push(flat(s) ? [0, a] : [a, 0], flat(s) ? [0, -a] : [-a, 0]);
+      }
       // - along it, in half steps, only within its share of the band
       for (const d of [k, -k]) {
-        const shift = d * (vertical ? m.w : m.h) / 2;
-        if (c0 + shift > lo && c0 + shift < hi) tries.push(vertical ? [shift, 0] : [0, shift]);
+        const shift = d * (flat(s) ? m.w : m.h) / 2;
+        if (c0 + shift > lo && c0 + shift < hi) tries.push(flat(s) ? [shift, 0] : [0, shift]);
       }
     }
     tries.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
-    const spot = tries.map(([dx, dy]) => ({ ...m, x: m.x + dx, y: m.y + dy })).find(fits);
-    placed.push(spot ?? m);
+    const spot = tries.map(([dx, dy]) => ({ ...m, x: m.x + dx, y: m.y + dy })).find(r => fits(m, r));
+    if (spot) { placed.push(spot); continue; }
+    // - no free spot: level with the deepest of those it may not pass (not into the middle), overlapping
+    const pass = Math.max(depth(s, m), ...behind(m).map(p => depth(s, p)));
+    const d = Math.min(pass, deepest(s, m)) - depth(s, m);
+    const moved = flat(s) ? { ...m, y: m.y + inward[s] * d } : { ...m, x: m.x + inward[s] * d };
+    placed.push({ ...moved, x: Math.min(Math.max(moved.x, 0), W - m.w), y: Math.min(Math.max(moved.y, 0), H - m.h) });
   }
   return placed;
 }
 
 /**
  * A jump tag's box: its node, where it would sit, and the one way it may be moved: `y` (up or down, for a
- * marker above or below the middle) or `x` (sideways, beside it), so the order along the band is kept
+ * marker above or below the middle) or `x` (sideways, beside it), so the order along the band is kept.
+ * `inward`, the sign of a move toward the middle along `axis`; `depth`, its marker's place across the band,
+ * growing toward the middle: two tags that share a stretch of the band keep that order.
  */
-export interface TagBox { id: string; x: number; y: number; w: number; h: number; axis: 'x' | 'y' }
+export interface TagBox { id: string; x: number; y: number; w: number; h: number; axis: 'x' | 'y'; inward?: 1 | -1; depth?: number }
 
 /**
  * Where a marker's tag sits: above or below the middle, centred over the marker's middle (its left edge would
  * put a bigger marker's tag left of a smaller one whose centre is further left); beside it, at the marker's
  * left edge, centred on its height.
  */
-export function tagAt(m: GlassRect, middle: GlassRect, w: number, h: number): Omit<TagBox, 'id'> {
-  const cy = m.y + m.h / 2;
-  return cy < middle.y || cy > middle.y + middle.h
-    ? { x: m.x + m.w / 2 - w / 2, y: m.y, w, h, axis: 'y' }
-    : { x: m.x, y: cy - h / 2, w, h, axis: 'x' };
+export function tagAt(m: GlassRect & { cx?: number; cy?: number }, middle: GlassRect, w: number, h: number): Omit<TagBox, 'id'> {
+  const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
+  if (cy < middle.y || cy > middle.y + middle.h) {
+    const inward = cy < middle.y ? 1 : -1;
+    return { x: cx - w / 2, y: m.y, w, h, axis: 'y', inward, depth: inward * (m.cy ?? cy) };
+  }
+  const inward = cx < middle.x ? 1 : -1;
+  return { x: m.x, y: cy - h / 2, w, h, axis: 'x', inward, depth: inward * (m.cx ?? cx) };
 }
 
 /**
- * Tags moved off each other: in the order given (the shorter labels, nearer the view, first), each takes the
- * first spot along its own axis, in steps of its size, nearest first, that no tag placed before covers,
- * inside the pane and out of `middle`; one with no free spot within `reach` steps stays where it was.
+ * Tags moved off each other: in each band the farthest out first (by `depth`; tags without one after them, in
+ * the order given), each takes the first spot along its own axis, in steps of its size, nearest first and
+ * toward the middle first, that no tag placed before covers, inside the pane and out of `middle`, and that
+ * keeps the order across the band with the placed tags of its band it shares a stretch with; one with no
+ * such spot within `reach` steps stays where it was. Returned in the order given.
  */
 export function placeTags(tags: TagBox[], W: number, H: number, middle?: GlassRect, reach = 16): TagBox[] {
   const placed: TagBox[] = [];
+  const across = (r: TagBox) => (r.inward ?? 1) * (r.axis === 'y' ? r.y : r.x);
+  const share = (a: TagBox, b: TagBox) => a.axis === 'y' ? a.x < b.x + b.w && a.x + a.w > b.x : a.y < b.y + b.h && a.y + a.h > b.y;
+  const inOrder = (r: TagBox, p: TagBox) => r.depth === undefined || p.depth === undefined || p.axis !== r.axis
+    || p.inward !== r.inward || !share(r, p) || (r.depth - p.depth) * (across(r) - across(p)) >= 0;
   const free = (r: TagBox): boolean => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H
-    && !(middle && overlaps(r, middle)) && !placed.some(p => overlaps(r, p));
-  for (const t of tags) {
+    && !(middle && overlaps(r, middle)) && !placed.some(p => overlaps(r, p) || !inOrder(r, p));
+  const out: TagBox[] = new Array(tags.length);
+  const band = (t: TagBox) => t.depth === undefined ? 4 : (t.axis === 'y' ? 0 : 2) + ((t.inward ?? 1) === 1 ? 0 : 1);
+  const order = tags.map((_, i) => i).sort((a, b) => band(tags[a]) - band(tags[b]) || (tags[a].depth ?? 0) - (tags[b].depth ?? 0) || a - b);
+  for (const i of order) {
+    const t = tags[i];
     const at = { ...t, x: Math.min(Math.max(t.x, 0), W - t.w), y: Math.min(Math.max(t.y, 0), H - t.h) };
     let spot: TagBox | undefined = free(at) ? at : undefined;
     for (let k = 1; !spot && k <= reach; k++) {
-      for (const d of [k, -k]) {
+      for (const d of [k * (t.inward ?? 1), -k * (t.inward ?? 1)]) {
         const r = t.axis === 'y' ? { ...at, y: at.y + d * t.h } : { ...at, x: at.x + d * t.w };
         if (free(r)) { spot = r; break; }
       }
     }
     placed.push(spot ?? at);
+    out[i] = spot ?? at;
   }
-  return placed;
+  return out;
 }
 
 export type GlassSide = 'top' | 'right' | 'bottom' | 'left';

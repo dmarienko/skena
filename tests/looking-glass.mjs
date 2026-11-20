@@ -68,14 +68,15 @@ test('markers stay in the pane and out of the middle, and are never smaller than
   }
 });
 
-test('two markers on the same spot are moved apart when there is room, the nearer one keeping its place', () => {
+test('two markers on the same spot are moved apart when there is room, the farther one keeping its place', () => {
   const middle = { x: 320, y: 200, w: 960, h: 600 };
   const a = { id: 'a', x: 1400, y: 400, w: 40, h: 20, scale: 0.1 };
   const b = { id: 'b', x: 1410, y: 405, w: 40, h: 20, scale: 0.05 };
-  const out = spread([b, a], middle, 1600, 1000);
+  const out = spread([a, b], middle, 1600, 1000);
   const pa = out.find(m => m.id === 'a'), pb = out.find(m => m.id === 'b');
-  assert.deepEqual([pa.x, pa.y], [1400, 400]);
+  assert.deepEqual([pb.x, pb.y], [1410, 405]);
   assert.ok(pb.x >= pa.x + pa.w || pb.x + pb.w <= pa.x || pb.y >= pa.y + pa.h || pb.y + pb.h <= pa.y, 'no overlap');
+  assert.ok(pa.x + pa.w / 2 <= pb.x + pb.w / 2, 'a, nearer the view on the canvas, stays nearer the middle');
 });
 
 test('tags piled on one spot are laid out so that none covers another, the first keeping its place', () => {
@@ -128,4 +129,22 @@ test('markers and their tags above the view keep the canvas left-to-right order,
   }
   const tags = placeTags(row.map(m => ({ id: m.id, ...tagAt(m, l.middle, 22, 16) })), 1600, 1000, l.middle);
   for (let i = 1; i < tags.length; i++) assert.ok(tags[i].x >= tags[i - 1].x - 1e-6, `tag ${tags[i].id} not left of ${tags[i - 1].id}`);
+});
+
+test('a column of nodes far above the view keeps its top-to-bottom order in the band, markers and tags', () => {
+  // - the reported case: one column at x 0, the topmost node far above the rest, all piled near the band's edge
+  const ys = [100, 5000, 6100, 13100, 13300, 15600];
+  const nodes = [node('mid', 1000, 29500), node('far', 20000, 40000)];
+  ys.forEach((y, i) => nodes.push(node(`c${i}`, 0, y, 700, i === 3 ? 100 : 1000)));
+  const view = { width: 1600, height: 1000, tx: 300, ty: 200 - 29500 * 0.63, zoom: 0.63 };
+  const l = glassLayout(nodes, view);
+  const col = ys.map((_, i) => l.markers.find(m => m.id === `c${i}`));
+  const cy = m => m.y + m.h / 2;
+  for (let i = 1; i < col.length; i++) assert.ok(cy(col[i]) >= cy(col[i - 1]) - 1e-6, `c${i} (y ${ys[i]}) not above c${i - 1} (y ${ys[i - 1]})`);
+  for (const m of col) assert.ok(m.y + m.h <= l.middle.y + 0.5, `${m.id} out of the middle`);
+  // - tags given shortest first, as the canvas does: c0 has the one-key tag
+  const order = [0, 5, 4, 3, 2, 1];
+  const tags = placeTags(order.map(i => ({ id: `c${i}`, ...tagAt(col[i], l.middle, 22, 16) })), 1600, 1000, l.middle);
+  const ty = id => tags.find(t => t.id === id).y;
+  for (let i = 1; i < col.length; i++) assert.ok(ty(`c${i}`) >= ty(`c${i - 1}`) - 1e-6, `tag c${i} not above tag c${i - 1}`);
 });
