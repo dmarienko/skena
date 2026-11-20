@@ -507,6 +507,8 @@ const lastFocusedNodeId = new Map<string, string>();
 
 /** - the jump history (Ctrl+O / Ctrl+I) of each canvas, kept across remounts (jumpHistory.ts) */
 const jumpHistories = new Map<string, JumpHistory>();
+// - set on the page while the looking glass is open
+const GLASS_ATTR = 'data-skena-glass';
 
 /** - the jump tag each node last had, per canvas, for a node an undo brings back without it (nodeJumpTags.ts) */
 const jumpTagMemory = new Map<string, Map<string, string>>();
@@ -637,6 +639,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     leaderHeldRef.current = 0;
     jumpRef.current = null;
     document.documentElement.removeAttribute(G_BADGES_ATTR);
+    document.documentElement.removeAttribute(GLASS_ATTR);
     setJumpShown(null);
     glassOpenRef.current = false;
     glassFullRef.current = null;
@@ -3126,6 +3129,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     //   hidden by a fold, not in the middle) gets a tag, the nearer the view the shorter its label.
     const showGlass = () => {
       if (!wrapperRef.current) return;
+      // - the chat's conversation panel is hidden while the glass is open (chat-console.css), its own
+      //   open or folded state untouched; before the area is measured, so the band gets its room
+      document.documentElement.setAttribute(GLASS_ATTR, '1');
       // - the part of the pane above the chat console: markers under it could not be seen
       const area = paneArea(wrapperRef.current);
       const { x: tx, y: ty, zoom } = rfRef.current.getViewport();
@@ -3196,7 +3202,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       }
       // - one-key tags first, so they take their spots before the two-key ones crowd them
       const targets = layout.markers.filter(m => tags.has(m.id)).sort((a, b) => tags.get(a.id)!.length - tags.get(b.id)!.length || b.scale - a.scale);
-      if (targets.length === 0) return;
+      if (targets.length === 0) { document.documentElement.removeAttribute(GLASS_ATTR); return; }
       const labels = targets.map(t => tags.get(t.id)!);
       jumpRef.current = { labels, ids: targets.map(t => t.id), typed: '' };
       document.documentElement.setAttribute(G_BADGES_ATTR, '1');

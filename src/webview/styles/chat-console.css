@@ -40,6 +40,9 @@
 .cc-edge-left  { left: -4px; }
 .cc-edge-right { right: -4px; }
 
+/* - hidden while the looking glass is open (CanvasView sets the attribute); its open or folded state is kept */
+:root[data-skena-glass] .cc-out { display: none; }
+
 .cc-out {
   margin: 0 18px;
   max-height: 60vh;
