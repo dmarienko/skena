@@ -1,7 +1,7 @@
 // - run: npx esbuild src/webview/canvas/glassLayout.ts --bundle --format=esm --platform=node --outfile=tests/.build/glassLayout.mjs && node --test tests/looking-glass.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { glassLayout, glassProjection, placeTags, routeInBand, squeeze, spread, GLASS_DEFAULTS } from './.build/glassLayout.mjs';
+import { glassLayout, glassProjection, placeTags, routeInBand, squeeze, spread, tagAt, GLASS_DEFAULTS } from './.build/glassLayout.mjs';
 
 // - a 1600 x 1000 pane at zoom 0.5 showing canvas x 0..3200, y 0..2000; the middle is 320..1280 x 200..800 px,
 //   canvas 640..2560 x 400..1600
@@ -79,7 +79,7 @@ test('two markers on the same spot are moved apart when there is room, the neare
 });
 
 test('tags piled on one spot are laid out so that none covers another, the first keeping its place', () => {
-  const tags = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, x: 5 + i, y: 5, w: 22, h: 16 }));
+  const tags = Array.from({ length: 12 }, (_, i) => ({ id: `t${i}`, x: 5 + i, y: 5, w: 22, h: 16, axis: 'y' }));
   const out = placeTags(tags, 1600, 1000);
   assert.deepEqual([out[0].x, out[0].y], [5, 5]);
   for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
@@ -113,4 +113,19 @@ test('the focused node, on screen but outside the middle, stays live where it is
   assert.deepEqual([hole.x, hole.y, hole.w, hole.h], [600, 110, 300, 50]);
   assert.ok(!l.markers.some(m => m.id === 'e60'));
   for (const m of l.markers) assert.ok(m.x >= hole.x + hole.w || m.x + m.w <= hole.x || m.y >= hole.y + hole.h || m.y + m.h <= hole.y, `${m.id} clear of the hole`);
+});
+
+test('markers and their tags above the view keep the canvas left-to-right order, however crowded', () => {
+  // - a row of nodes far above the view, the further right ones bigger: they pile up in the top band
+  const nodes = [node('mid', 1000, 800)];
+  for (let i = 0; i < 14; i++) nodes.push(node(`r${i}`, 600 + i * 260, -9000 - (i % 3) * 400, 200 + i * 40, 150));
+  nodes.push(node('far', 20000, 20000));
+  const l = glassLayout(nodes, { ...VIEW, ty: 100 });
+  const row = l.markers.filter(m => m.id.startsWith('r')).sort((a, b) => +a.id.slice(1) - +b.id.slice(1));
+  for (let i = 1; i < row.length; i++) {
+    const c = m => m.x + m.w / 2;
+    assert.ok(c(row[i]) >= c(row[i - 1]) - 1e-6, `${row[i].id} not left of ${row[i - 1].id}`);
+  }
+  const tags = placeTags(row.map(m => ({ id: m.id, ...tagAt(m, l.middle, 22, 16) })), 1600, 1000, l.middle);
+  for (let i = 1; i < tags.length; i++) assert.ok(tags[i].x >= tags[i - 1].x - 1e-6, `tag ${tags[i].id} not left of ${tags[i - 1].id}`);
 });

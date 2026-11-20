@@ -115,8 +115,9 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     // - the nodes kept live outside the middle: the band leaves them uncovered
     for (const h of layout.holes) ctx.clearRect(h.x, h.y, h.w, h.h);
 
-    // - the markers, far ones first so the nearer (bigger) lie on top
-    for (const r of [...layout.markers].sort((a, b) => a.scale - b.scale)) {
+    // - the markers, the big ones first: a small far one where a big near one lies is drawn on it, so every
+    //   marker shows next to its own tag
+    for (const r of [...layout.markers].sort((a, b) => b.w * b.h - a.w * a.h)) {
       const n = nodes.get(r.id);
       if (!n) continue;
       const frame = nodeBorderColor(n.type, n.color) ?? '#888';

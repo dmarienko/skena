@@ -71,7 +71,7 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { glassLayout, glassProjection, placeTags, routeInBand, type GlassNode, type GlassSide } from './glassLayout';
+import { glassLayout, glassProjection, placeTags, routeInBand, tagAt, type GlassNode, type GlassSide } from './glassLayout';
 import { glassSettings } from './glassSettings';
 import { watchNodes } from './nodeSnapshots';
 import { MODIFIER_KEYS, assignLabels, labelKey, leaderStep, nodesInDirection, type JumpDir, type LeaderState } from './jumpLabels';
@@ -3159,7 +3159,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         paths,
         focusedId,
         // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag)
-        tags: placeTags(targets.map((t, i) => ({ id: t.id, x: t.x, y: t.y, w: labels[i].length * 7.3 + 8, h: 16 })), area.right, area.bottom)
+        tags: placeTags(targets.map((t, i) => ({ id: t.id, ...tagAt(t, layout.middle, labels[i].length * 7.3 + 8, 16) })), area.right, area.bottom, layout.middle)
           .map((t, i) => ({ id: t.id, label: labels[i], x: t.x, y: t.y })),
         typed: '',
       });
