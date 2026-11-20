@@ -11,6 +11,8 @@ export interface GlassShown {
   nodes: Map<string, { w: number; h: number; type: string; color?: string }>;
   /** - the edges to and between markers, as polylines in pane px (their canvas routes, mapped) */
   paths: [number, number][][];
+  /** - the focused node: kept live when on screen (a hole in the band), its marker framed red when not */
+  focusedId: string | null;
   /** - a jump tag per node, at its marker or where it is drawn in the middle, in pane px */
   tags: { id: string; label: string; x: number; y: number }[];
   typed: string;
@@ -110,6 +112,8 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     }
     ctx.stroke();
     ctx.restore();
+    // - the nodes kept live outside the middle: the band leaves them uncovered
+    for (const h of layout.holes) ctx.clearRect(h.x, h.y, h.w, h.h);
 
     // - the markers, far ones first so the nearer (bigger) lie on top
     for (const r of [...layout.markers].sort((a, b) => a.scale - b.scale)) {
@@ -123,8 +127,11 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
         ctx.fillStyle = 'rgba(40, 46, 54, 0.95)';
         ctx.fillRect(r.x, r.y, r.w, r.h);
       }
-      ctx.strokeStyle = frame;
+      const focused = r.id === shown.focusedId;
+      ctx.strokeStyle = focused ? MIDDLE_LINE : frame;
+      ctx.lineWidth = focused ? 2 : 1;
       ctx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1));
+      ctx.lineWidth = 1;
     }
 
     // - the middle's frame: a glowing line and corner marks
@@ -144,7 +151,7 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     }
     ctx.stroke();
     ctx.restore();
-  }, [layout, nodes, paths, sharpened]);
+  }, [layout, nodes, paths, sharpened, shown.focusedId]);
 
   return (
     <div className="skena-looking-glass" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6, overflow: 'hidden' }}>

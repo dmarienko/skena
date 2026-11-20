@@ -3098,13 +3098,16 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       });
       const opts = glassSettings();
       const view = { width: area.right, height: area.bottom, tx, ty, zoom };
-      const layout = glassLayout(gnodes, view, opts);
+      // - the focused node stays live where it is: the band leaves a hole for it when it is on screen
+      const focusedId = nodesRef.current.find(n => n.selected)?.id ?? null;
+      const layout = glassLayout(gnodes, view, opts, new Set(focusedId ? [focusedId] : []));
       // - the edges with an end in the band, along the routes the canvas draws: the section pass's, or for
       //   an edge it leaves alone (one between two sections, a fallback) the per-edge router's, as
       //   LabeledEdge draws it
       const proj = glassProjection(gnodes, view, opts);
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
-      const markerOf = new Map(layout.markers.map(m => [m.id, m]));
+      // - an edge end on a marker, or on a node kept live in the band, is drawn onto that box
+      const markerOf = new Map<string, { x: number; y: number; w: number; h: number }>([...layout.markers.map(m => [m.id, m] as const), ...layout.holes.map(h => [h.id, h] as const)]);
       const placed = new Map<string, { x: number; y: number; w: number; h: number }>([...layout.inView.map(r => [r.id, r] as const), ...layout.markers.map(r => [r.id, r] as const)]);
       const paths: [number, number][][] = [];
       for (const e of edgesRef.current) {
@@ -3135,9 +3138,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - a node only partly in the middle carries its tag at the corner of the part that shows, not at its
       //   own corner, which is off screen or under the band
       const m = layout.middle;
+      const holeIds = new Set(layout.holes.map(h => h.id));
       const shownPart = (r: { id: string; x: number; y: number; w: number; h: number }) => {
-        const x = Math.max(r.x, m.x), y = Math.max(r.y, m.y);
-        return { ...r, x, y, w: Math.min(r.x + r.w, m.x + m.w) - x, h: Math.min(r.y + r.h, m.y + m.h) - y };
+        // - a node kept live in the band shows outside the middle: only the pane cuts it
+        const b = holeIds.has(r.id) ? { x: 0, y: 0, w: area.right, h: area.bottom } : m;
+        const x = Math.max(r.x, b.x), y = Math.max(r.y, b.y);
+        return { ...r, x, y, w: Math.min(r.x + r.w, b.x + b.w) - x, h: Math.min(r.y + r.h, b.y + b.h) - y };
       };
       const order = [
         ...layout.inView.map(shownPart).sort((a, b) => Math.hypot(a.x + a.w / 2 - mid.x, a.y + a.h / 2 - mid.y) - Math.hypot(b.x + b.w / 2 - mid.x, b.y + b.h / 2 - mid.y)),
@@ -3157,6 +3163,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           return [n.id, { w: b.w, h: b.h, type: n.type ?? '', color: (n.data as { accentColor?: string }).accentColor }];
         })),
         paths,
+        focusedId,
         // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag)
         tags: placeTags(targets.map((t, i) => ({ id: t.id, x: t.x, y: t.y, w: labels[i].length * 7.3 + 8, h: 16 })), area.right, area.bottom)
           .map((t, i) => ({ id: t.id, label: labels[i], x: t.x, y: t.y })),

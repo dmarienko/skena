@@ -104,3 +104,13 @@ test('a route mapped into the band keeps its square corners and ends on the mark
   assert.deepEqual(out.at(-1), [1500, 455]);
   assert.deepEqual(out[0], [p.mapX(1400), p.mapY(900)]);
 });
+
+test('the focused node, on screen but outside the middle, stays live where it is and the markers keep out of it', () => {
+  // - e60 sits in the top band; 'near' would get a marker on top of it
+  const nodes = [node('mid', 1000, 800), node('e60', 1200, 20, 600, 100), node('near', 1300, -400, 400, 200), node('far', 20000, 20000)];
+  const l = glassLayout(nodes, { ...VIEW, ty: 100 }, GLASS_DEFAULTS, new Set(['e60']));
+  const hole = l.holes.find(h => h.id === 'e60');
+  assert.deepEqual([hole.x, hole.y, hole.w, hole.h], [600, 110, 300, 50]);
+  assert.ok(!l.markers.some(m => m.id === 'e60'));
+  for (const m of l.markers) assert.ok(m.x >= hole.x + hole.w || m.x + m.w <= hole.x || m.y >= hole.y + hole.h || m.y + m.h <= hole.y, `${m.id} clear of the hole`);
+});

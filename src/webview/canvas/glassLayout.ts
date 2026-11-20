@@ -28,6 +28,9 @@ export interface GlassMarker extends GlassRect { id: string; scale: number }
 export interface GlassLayout {
   /** - the middle rectangle */
   middle: GlassRect;
+  /** - nodes kept live where they are though outside the middle (the focused one): the band leaves them
+   *  uncovered and the markers keep out of them */
+  holes: (GlassRect & { id: string })[];
   /** - the nodes that reach into the middle, where they are drawn */
   inView: (GlassRect & { id: string })[];
   markers: GlassMarker[];
@@ -93,16 +96,24 @@ export function glassProjection(nodes: GlassNode[], view: GlassView, o: GlassOpt
 const overlaps = (a: GlassRect, b: GlassRect): boolean =>
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-export function glassLayout(nodes: GlassNode[], view: GlassView, o: GlassOptions = GLASS_DEFAULTS): GlassLayout {
+export function glassLayout(nodes: GlassNode[], view: GlassView, o: GlassOptions = GLASS_DEFAULTS, keep: ReadonlySet<string> = new Set()): GlassLayout {
   const { width: W, height: H, tx, ty, zoom } = view;
   const { middle, mapX, mapY, inMiddle } = glassProjection(nodes, view, o);
 
   const inView: GlassLayout['inView'] = [];
+  const holes: GlassLayout['holes'] = [];
   const markers: GlassMarker[] = [];
   const step = 20;
   for (const n of nodes) {
+    const live = { id: n.id, x: n.x * zoom + tx, y: n.y * zoom + ty, w: n.w * zoom, h: n.h * zoom };
     if (inMiddle(n)) {
-      inView.push({ id: n.id, x: n.x * zoom + tx, y: n.y * zoom + ty, w: n.w * zoom, h: n.h * zoom });
+      inView.push(live);
+      continue;
+    }
+    // - kept live (the focused node) and on screen: it stays where it is, uncovered
+    if (keep.has(n.id) && overlaps(live, { x: 0, y: 0, w: W, h: H })) {
+      inView.push(live);
+      holes.push(live);
       continue;
     }
     const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
@@ -129,18 +140,19 @@ export function glassLayout(nodes: GlassNode[], view: GlassView, o: GlassOptions
     }
     markers.push({ id: n.id, x, y, w, h, scale });
   }
-  return { middle, inView, markers: spread(markers, middle, W, H) };
+  return { middle, holes, inView, markers: spread(markers, middle, W, H, holes) };
 }
 
 /**
  * Markers moved off each other where there is room: the nearest (largest scale) keep their place, each next
  * one takes the first free spot in steps of its own size away from the middle, then along its side of the
- * band, within the pane and outside the middle; one with no free spot stays where it was.
+ * band, within the pane, outside the middle and the holes; one with no free spot stays where it was.
  */
-export function spread(markers: GlassMarker[], middle: GlassRect, W: number, H: number): GlassMarker[] {
+export function spread(markers: GlassMarker[], middle: GlassRect, W: number, H: number, holes: GlassRect[] = []): GlassMarker[] {
   const placed: GlassMarker[] = [];
   const fits = (r: GlassRect): boolean =>
-    r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H && !overlaps(r, middle) && !placed.some(p => overlaps(r, p));
+    r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H && !overlaps(r, middle)
+      && !holes.some(h => overlaps(r, h)) && !placed.some(p => overlaps(r, p));
   for (const m of [...markers].sort((a, b) => b.scale - a.scale)) {
     if (fits(m)) { placed.push(m); continue; }
     const cx = m.x + m.w / 2, cy = m.y + m.h / 2;
