@@ -1,10 +1,11 @@
 /**
- * The canvas's jump history, as vim's jump list: Ctrl+O goes back through the nodes jumped from and to,
- * Ctrl+I forward again. A jump is any move to a node but a step of h/j/k/l: a mark, `` ` ` ``, search, a
- * jump tag, the looking glass, gg / G, a reference, a click. A jump made after going back drops the entries
+ * The canvas's focus history: Ctrl+O goes back one node at a time through every node the focus was on,
+ * Ctrl+I forward again. Every move of the focus is an entry: h/j/k/l, a mark, `` ` ``, search, a jump
+ * tag, the looking glass, gg / G, a reference, a click. A move made after going back drops the entries
  * ahead, as a browser does; at most HISTORY_MAX are kept, the oldest dropped first; a node met twice in a
- * row is one entry. When the focus has moved on by h/j/k/l since the last entry, going back first adds the
- * node it is on, so Ctrl+I returns to it. Nodes deleted since are passed over.
+ * row is one entry. When the focus is on a node the history does not end at (a selection made by a
+ * modifier click or a drag), going back first adds that node, so Ctrl+I returns to it. Nodes deleted
+ * since are passed over.
  */
 
 export interface JumpHistory {

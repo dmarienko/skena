@@ -1,9 +1,10 @@
 /**
- * MarksPanel — popup list of the canvas sections and of all stored vim-style bookmarks.
+ * MarksPanel — popup list of the canvas sections and of all stored vim-style bookmarks, every node of a
+ * key's list on its own row.
  *
  * Open with Ctrl+M from canvas navigation mode.
- * Keys: ↑/↓ navigate, Enter go (a section unfolds and focuses its first node), Escape close.
- * Stale entries (node removed) are shown dimmed and skipped by Enter.
+ * Keys: ↑/↓ navigate, Enter go (a section unfolds and focuses its first node), d or Delete takes a bookmark
+ * out of its list, Escape close. Bookmarks whose node is gone are not listed.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -38,8 +39,8 @@ interface MarkEntry {
   register: string;
   mark:     CanvasMark;
   title:    string;
-  /** - false when the node the mark points to no longer exists */
-  jumpable: boolean;
+  /** - its place in the key's list, as "2/3"; empty for a list of one */
+  place:    string;
 }
 
 /** One section of the canvas, in stack order; the caller resolves the title it shows. */
@@ -54,13 +55,17 @@ export interface SectionEntry {
 /** A selectable row of the panel: the sections first, then the marks. */
 type Row =
   | { kind: 'section'; key: string; badge: string; title: string; meta: string; id: string }
-  | { kind: 'mark';    key: string; badge: string; title: string; meta: string; register: string };
+  | { kind: 'mark';    key: string; badge: string; title: string; meta: string; register: string; nodeId: string | null };
 
 interface Props {
-  marks:         Record<string, CanvasMark>;
+  /** - the bookmark lists, a key each */
+  lists:         Record<string, CanvasMark[]>;
+  /** - `` ` ``, the node the focus came from */
+  previous?:     CanvasMark;
   nodes:         Node[];
   sections:      SectionEntry[];
-  onJump:        (register: string) => void;
+  onJump:        (register: string, nodeId?: string | null) => void;
+  onRemove:      (register: string, nodeId: string | null) => void;
   onPickSection: (id: string) => void;
   onClose:       () => void;
 }
@@ -80,31 +85,25 @@ const GroupLabel = ({ children }: { children: React.ReactNode }): JSX.Element =>
 
 // ─── component ────────────────────────────────────────────────────────────────
 
-export function MarksPanel({ marks, nodes, sections, onJump, onPickSection, onClose }: Props): JSX.Element {
-  // - build sorted entry list: named marks first (alphabetical), then `` ` ``
+export function MarksPanel({ lists, previous, nodes, sections, onJump, onRemove, onPickSection, onClose }: Props): JSX.Element {
+  // - the bookmarks by key (alphabetical), each list in its order, then `` ` ``
   const entries: MarkEntry[] = [];
-  const sorted = Object.entries(marks)
-    .filter(([reg]) => reg !== '`')
-    .sort(([a], [b]) => a.localeCompare(b));
-
-  for (const [register, mark] of sorted) {
-    const node     = mark.nodeId ? nodes.find(n => n.id === mark.nodeId) : undefined;
-    const jumpable = mark.nodeId === null || node != null;
-    // - hide marks whose target node was deleted
-    if (!jumpable) continue;
-    const title = node
-      ? nodeTitle(node.data as Record<string, unknown>, node.type ?? '')
-      : '(position only)';
-    entries.push({ register, mark, title, jumpable: true });
+  for (const [register, list] of Object.entries(lists).sort(([a], [b]) => a.localeCompare(b))) {
+    list.forEach((mark, i) => {
+      const node = mark.nodeId ? nodes.find(n => n.id === mark.nodeId) : undefined;
+      // - hide marks whose target node was deleted
+      if (mark.nodeId !== null && !node) return;
+      const title = node ? nodeTitle(node.data as Record<string, unknown>, node.type ?? '') : '(position only)';
+      entries.push({ register, mark, title, place: list.length > 1 ? `${i + 1}/${list.length}` : '' });
+    });
   }
 
   // - `` ` `` previous node at the bottom; hidden once that node is gone, since the jump goes to
   //   the node itself and no longer falls back to the stored viewport
-  const previous     = marks['`'];
   const previousNode = previous?.nodeId ? nodes.find(n => n.id === previous.nodeId) : undefined;
   if (previous && previousNode) {
     const title = `← ${nodeTitle(previousNode.data as Record<string, unknown>, previousNode.type ?? '')}`;
-    entries.push({ register: '`', mark: previous, title, jumpable: true });
+    entries.push({ register: '`', mark: previous, title, place: '' });
   }
 
   const sectionRows: Row[] = sections.map(s => ({
@@ -112,7 +111,8 @@ export function MarksPanel({ marks, nodes, sections, onJump, onPickSection, onCl
     meta: `${s.count} nodes${s.folded ? ' · folded' : ''}`,
   }));
   const markRows: Row[] = entries.map(e => ({
-    kind: 'mark', key: `mark:${e.register}`, register: e.register, badge: e.register, title: e.title, meta: '',
+    kind: 'mark', key: `mark:${e.register}:${e.mark.nodeId ?? ''}`, register: e.register, nodeId: e.mark.nodeId,
+    badge: e.register, title: e.title, meta: e.place,
   }));
   // - the section stack reads top to bottom, so it goes above the marks and the panel opens on it
   const rows: Row[] = [...sectionRows, ...markRows];
@@ -136,7 +136,7 @@ export function MarksPanel({ marks, nodes, sections, onJump, onPickSection, onCl
   // - a mark jumps to its node, a section unfolds and focuses its first; both close the panel
   const activate = useCallback((row: Row) => {
     if (row.kind === 'section') onPickSection(row.id);
-    else onJump(row.register);
+    else onJump(row.register, row.register === '`' ? undefined : row.nodeId);
   }, [onJump, onPickSection]);
 
   // - keyboard navigation (capture phase: beats Monaco + any canvas handler)
@@ -163,10 +163,17 @@ export function MarksPanel({ marks, nodes, sections, onJump, onPickSection, onCl
         if (rows[sel]) activate(rows[sel]);
         return;
       }
+      // - d / Delete: this bookmark out of its list (`` ` `` is not one to take out)
+      if ((e.key === 'd' || e.key === 'Delete') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const row = rows[sel];
+        e.preventDefault(); e.stopPropagation();
+        if (row?.kind === 'mark' && row.register !== '`') onRemove(row.register, row.nodeId);
+        return;
+      }
     };
     window.addEventListener('keydown', handler, { capture: true });
     return () => window.removeEventListener('keydown', handler, { capture: true });
-  }, [rows, sel, activate, onClose]);
+  }, [rows, sel, activate, onClose, onRemove]);
 
   return (
     // - click backdrop to close
@@ -221,7 +228,7 @@ export function MarksPanel({ marks, nodes, sections, onJump, onPickSection, onCl
             fontFamily: 'var(--vscode-font-family)',
             color:      'var(--vscode-descriptionForeground, #888)',
           }}>
-            No bookmarks yet — press <kbd style={{ fontFamily: 'monospace', fontSize: 11 }}>m</kbd> then a key to set one.
+            No bookmarks yet — press <kbd style={{ fontFamily: 'monospace', fontSize: 11 }}>m</kbd> then a key to add the focused node to that key's list.
           </div>
         ) : (
           <div style={{ overflow: 'auto' }}>
@@ -311,7 +318,7 @@ export function MarksPanel({ marks, nodes, sections, onJump, onPickSection, onCl
           color:        'var(--vscode-descriptionForeground, #666)',
           borderTop:    rows.length > 0 ? '1px solid var(--vscode-editorWidget-border, #454545)' : 'none',
         }}>
-          ↑↓ navigate  ·  Enter go  ·  Esc close
+          ↑↓ navigate  ·  Enter go  ·  d delete  ·  Esc close
         </div>
       </div>
     </div>

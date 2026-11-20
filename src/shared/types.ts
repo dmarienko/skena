@@ -872,16 +872,16 @@ export interface CanvasMark {
   viewport: { x: number; y: number; zoom: number };
 }
 
-/** - Webview → Host: persist current marks map to workspaceState */
+/** - Webview → Host: persist the bookmark lists (a list of marks per key) */
 export interface MsgSaveMarks {
   type: 'saveMarks';
-  marks: Record<string, CanvasMark>;
+  marks: Record<string, CanvasMark[]>;
 }
 
-/** - Host → Webview: restore marks map on canvas open */
+/** - Host → Webview: the saved bookmarks on canvas open; a file written before the lists holds one mark per key */
 export interface MsgMarksRestored {
   type: 'marksRestored';
-  marks: Record<string, CanvasMark>;
+  marks: Record<string, CanvasMark | CanvasMark[]>;
 }
 
 // - webview → host: the dialog and the knowledge nodes never see a tool name or a URL scheme; the

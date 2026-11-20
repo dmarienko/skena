@@ -25,9 +25,9 @@ test('a jump made after going back drops the entries ahead', () => {
   assert.equal(stepBack(h, 'D', all).to, 'B');
 });
 
-test('moved on by h/j/k/l since the last jump: Ctrl+O comes back to the jump target, Ctrl+I returns to where the focus was', () => {
+test('focus on a node the history does not end at: Ctrl+O comes back to the last entry, Ctrl+I returns to where the focus was', () => {
   let h = recordJump(emptyHistory(), 'A', 'B');
-  // - the focus walked from B to E with h/j/k/l: not jumps
+  // - E selected by a drag: no entry
   let r = stepBack(h, 'E', all);
   assert.equal(r.to, 'B'); h = r.h;
   r = stepForward(h, all);

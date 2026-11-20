@@ -157,7 +157,7 @@ function outputGeomFor(canvas: CanvasData, cell: CodeNode, existing?: { width: n
 interface BookmarksFile {
   version: 1;
   /** - key: path relative to workspace root (or full URI string if outside workspace) */
-  canvases: Record<string, Record<string, CanvasMark>>;
+  canvases: Record<string, Record<string, CanvasMark | CanvasMark[]>>;
 }
 
 function bookmarksFilePath(wsRoot: vscode.Uri): vscode.Uri {
@@ -451,7 +451,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             // - restore canvas marks (vim-style bookmarks) from .vscode/skena-bookmarks.json
             {
               const wsFolder  = vscode.workspace.getWorkspaceFolder(document.uri);
-              let savedMarks: Record<string, CanvasMark> = {};
+              let savedMarks: Record<string, CanvasMark | CanvasMark[]> = {};
               if (wsFolder) {
                 const bf  = await readBookmarksFile(wsFolder.uri);
                 const key = canvasBookmarkKey(document.uri, wsFolder.uri);
@@ -459,7 +459,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
               } else {
                 // - fallback: workspaceState for untitled / out-of-workspace canvases
                 const marksKey = `skena.marks.${document.uri.toString()}`;
-                savedMarks = this.context.workspaceState.get<Record<string, CanvasMark>>(marksKey) ?? {};
+                savedMarks = this.context.workspaceState.get<Record<string, CanvasMark | CanvasMark[]>>(marksKey) ?? {};
               }
               send({ type: 'marksRestored', marks: savedMarks } satisfies MsgMarksRestored);
             }

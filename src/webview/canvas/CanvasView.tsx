@@ -75,6 +75,7 @@ import { glassLayout, glassProjection, placeTags, routeInBand, tagAt, type Glass
 import { glassSettings } from './glassSettings';
 import { assignJumpTags } from './nodeJumpTags';
 import { emptyHistory, recordJump, stepBack, stepForward, type JumpHistory } from './jumpHistory';
+import { addMark, nextMark, readMarkLists, removeMark, type MarkLists } from './markLists';
 import { watchNodes } from './nodeSnapshots';
 import { DEFAULT_JUMP_LABELS, MODIFIER_KEYS, assignLabels, labelKey, leaderStep, nodesInDirection, usableChars, type JumpDir, type LeaderState } from './jumpLabels';
 import { vimSettings } from './vimSettings';
@@ -510,17 +511,6 @@ const jumpHistories = new Map<string, JumpHistory>();
 /** - the jump tag each node last had, per canvas, for a node an undo brings back without it (nodeJumpTags.ts) */
 const jumpTagMemory = new Map<string, Map<string, string>>();
 
-/**
- * The marks to persist: every named register, never `` ` ``. The previous-position register now
- * changes on every focus change, so saving it would write the bookmarks file on every h/j/k/l;
- * it is a within-session position, like vim's jump list.
- */
-function persistedMarks(marks: Record<string, CanvasMark>): Record<string, CanvasMark> {
-  const named: Record<string, CanvasMark> = {};
-  for (const [register, mark] of Object.entries(marks)) if (register !== '`') named[register] = mark;
-  return named;
-}
-
 // - module-level copy/paste clipboard (shared across canvas reloads)
 let clipboard: { nodes: CanvasNode[]; edges: CanvasEdge[] } | null = null;
 
@@ -576,8 +566,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const awaitingYYSnapshot = useRef(false);
 
   // ─── vim marks (m{x} to set, `{x} to jump, `` for previous position) ────────
+  // - `` ` ``, the node the focus came from: this session's only, never saved (it changes on every h/j/k/l)
   const marksRef       = useRef<Record<string, CanvasMark>>({});
-  const pendingMarkRef = useRef<'set' | 'jump' | null>(null);
+  // - the bookmarks, a list per key (markLists.ts), saved to .vscode/skena-bookmarks.json
+  const markListsRef   = useRef<MarkLists>({});
+  // - bumped when a bookmark is taken out from the Ctrl+M panel, which reads the lists from the ref
+  const [, setMarksVersion] = useState(0);
+  // - the key after m (set), ` (jump) or dm (take the focused node out of that list)
+  const pendingMarkRef = useRef<'set' | 'jump' | 'unset' | null>(null);
   const markTimerRef   = useRef<ReturnType<typeof setTimeout> | null>(null);
   // - node id a cross-canvas reference asked to focus; the reload effect honors it (force-center)
   // - so the just-opened canvas jumps to the target instead of restoring its last focus
@@ -683,9 +679,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - restore marks from workspaceState (sent by host on canvas open)
   useEffect(() => {
     const handler = (e: Event) => {
-      // - named marks only: `` ` `` is this session's previous node, and a file written before it
-      //   stopped being saved would otherwise hand back a node from another session
-      marksRef.current = persistedMarks((e as CustomEvent<Record<string, CanvasMark>>).detail ?? {});
+      // - the bookmark lists; `` ` `` is this session's previous node, and a file written before it stopped
+      //   being saved would otherwise hand back a node from another session
+      markListsRef.current = readMarkLists((e as CustomEvent<Record<string, unknown>>).detail);
     };
     window.addEventListener('skena:marksRestored', handler);
     return () => window.removeEventListener('skena:marksRestored', handler);
@@ -2088,18 +2084,26 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     marksRef.current = { ...marksRef.current, '`': { nodeId: previous, viewport: rfRef.current.getViewport() } };
   }, [canvasPath]);
 
+  // - a move of the focus to `to` from the node focused now, for Ctrl+O / Ctrl+I (jumpHistory.ts)
+  const noteJump = useCallback((to: string) => {
+    const from = lastFocusedNodeId.get(canvasPath) ?? null;
+    jumpHistories.set(canvasPath, recordJump(jumpHistories.get(canvasPath) ?? emptyHistory(), from, to));
+  }, [canvasPath]);
+
   /**
    * Select + DOM-focus a node by id, reveal it, and persist the id in lastFocusedNodeId for
-   * restoration.
+   * restoration. Every move of the focus is a Ctrl+O / Ctrl+I entry, except Ctrl+O / Ctrl+I walking the
+   * history (`noHistory`).
    */
-  const focusNodeById = useCallback((id: string, forceCenter = false) => {
+  const focusNodeById = useCallback((id: string, forceCenter = false, noHistory = false) => {
+    if (!noHistory) noteJump(id);
     recordPreviousPosition(id);
     lastFocusedNodeId.set(canvasPath, id);
     setSelectedBand(null);
     setNodes(nds => nds.map(n => ({ ...n, selected: n.id === id })));
     window.dispatchEvent(new CustomEvent('skena:focusNode', { detail: { id } }));
     revealNode(id, forceCenter);
-  }, [setNodes, canvasPath, revealNode, recordPreviousPosition, setSelectedBand]);
+  }, [setNodes, canvasPath, revealNode, recordPreviousPosition, setSelectedBand, noteJump]);
 
   /**
    * Unfold the section whose fold hides `id`, by the rail chevron's own action (its history entry, its
@@ -2123,21 +2127,13 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
    * JUMP_WAIT_MS, then focused anyway. Any other node is focused at once. An id that is gone does
    * nothing and is not stored. `then(drawn)` runs right after the focus.
    */
-  // - a jump to `to` from the node focused now, for Ctrl+O / Ctrl+I (jumpHistory.ts)
-  const noteJump = useCallback((to: string) => {
-    const from = lastFocusedNodeId.get(canvasPath) ?? null;
-    jumpHistories.set(canvasPath, recordJump(jumpHistories.get(canvasPath) ?? emptyHistory(), from, to));
-  }, [canvasPath]);
-
   const revealAndFocus = useCallback((id: string, opts: { forceCenter?: boolean; then?: (drawn: boolean) => void; noHistory?: boolean } = {}) => {
     revealWaitRef.current?.();
     // - the mirror holds a node added this tick before the RF array does
     const exists = () => nodesRef.current.some(n => n.id === id) || canvasRef.current.nodes.some(n => n.id === id);
     if (!exists()) return;
-    // - a jump, unless it is Ctrl+O / Ctrl+I walking the history itself
-    if (!opts.noHistory) noteJump(id);
     unfoldHiding(id);
-    const land = (drawn: boolean) => { focusNodeById(id, opts.forceCenter); opts.then?.(drawn); };
+    const land = (drawn: boolean) => { focusNodeById(id, opts.forceCenter, opts.noHistory); opts.then?.(drawn); };
     if (!hiddenByFoldRef.current.has(id)) { land(true); return; }
     const until = performance.now() + JUMP_WAIT_MS;
     const timer = window.setInterval(() => {
@@ -2150,7 +2146,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (revealWaitRef.current === stop) revealWaitRef.current = null;
     };
     revealWaitRef.current = stop;
-  }, [focusNodeById, unfoldHiding, noteJump]);
+  }, [focusNodeById, unfoldHiding]);
 
   // - the rail's jump to a section's running cell: focused the way every jump is (unfolds, selects, the ` register)
   const handleJumpToRunning = useCallback((laneId: string) => {
@@ -2164,7 +2160,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   //   delivers two clicks first, and the second would pan under the cursor.
   const onNodeClick = useCallback((e: React.MouseEvent, n: Node) => {
     if (e.shiftKey || e.ctrlKey || e.metaKey) return;
-    noteJump(n.id);                            // - a click is a jump: Ctrl+O comes back from it
+    noteJump(n.id);                            // - a click moves the focus without focusNodeById: Ctrl+O comes back from it
     recordPreviousPosition(n.id);              // - a click is a jump too, so `` ` ` `` comes back from it
     lastFocusedNodeId.set(canvasPath, n.id);   // - a reload restores the node last clicked, not last keyed
     if (n.selected) return;
@@ -2275,11 +2271,18 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   }, [nodes, lanes, hiddenByFold, canvasPath, settleFold]);
 
   // - jump to a named mark: restore its viewport, then focus its node (which records `` ` ``)
-  const jumpToMark = useCallback((register: string) => {
-    const target = marksRef.current[register];
+  /**
+   * `{x}: the next node of bookmark list x (after the focused one when it is in the list, else the first),
+   * or with `nodeId` that one (the Ctrl+M panel). The mark's camera first, then the node.
+   */
+  const jumpToMark = useCallback((register: string, nodeId?: string | null) => {
+    const list = markListsRef.current[register] ?? [];
+    const exists = (id: string) => nodesRef.current.some(n => n.id === id);
+    const focused = nodesRef.current.find(n => n.selected)?.id ?? null;
+    const target = nodeId !== undefined ? list.find(m => m.nodeId === nodeId) : nextMark(list, focused, exists);
     if (!target) return;
     // - abort if the marked node was deleted since
-    if (target.nodeId !== null && !nodesRef.current.some(n => n.id === target.nodeId)) return;
+    if (target.nodeId !== null && !exists(target.nodeId)) return;
     // - before the camera: the mark's camera was set with the node's section open
     if (target.nodeId) unfoldHiding(target.nodeId);
     const cMark = clampCam(target.viewport.x, target.viewport.y, target.viewport.zoom);
@@ -2303,11 +2306,18 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     setMarksOpen(false);
   }, [revealAndFocus]);
 
-  // - one entry point for `{x} and the marks panel: `` ` `` is the previous node, the rest are marks
-  const jumpToRegister = useCallback((register: string) => {
+  // - one entry point for `{x} and the marks panel: `` ` `` is the previous node, the rest are mark lists
+  const jumpToRegister = useCallback((register: string, nodeId?: string | null) => {
     if (register === '`') jumpToPreviousNode();
-    else jumpToMark(register);
+    else jumpToMark(register, nodeId);
   }, [jumpToPreviousNode, jumpToMark]);
+
+  // - the Ctrl+M panel's d: one bookmark out of its list
+  const removeBookmark = useCallback((register: string, nodeId: string | null) => {
+    markListsRef.current = removeMark(markListsRef.current, register, nodeId);
+    vscodePostMessage({ type: 'saveMarks', marks: markListsRef.current });
+    setMarksVersion(k => k + 1);
+  }, []);
 
   // - the section rows of the marks panel: stack order, the rail's title for an untitled one
   const marksSections = useMemo<SectionEntry[]>(() => derivedLanes.map(l => ({
@@ -3231,7 +3241,6 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (preview) {
         if (e.key === 'Enter') {
           closeJump();
-          noteJump(preview.id);
           focusNodeById(preview.id);
         } else if (e.key === 'Escape') {
           // - back to the looking glass as it was: the camera it was laid out for, every tag again
@@ -3278,8 +3287,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         .filter(n => ids.has(n.id) && !hiddenByFoldRef.current.has(n.id))
         .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
       const target = which === 'first' ? members[0] : members[members.length - 1];
-      // - gg / G are jumps: Ctrl+O comes back from them
-      if (target && target.id !== current?.id) { noteJump(target.id); focusNodeById(target.id); }
+      if (target && target.id !== current?.id) focusNodeById(target.id);
     };
 
     // - Ctrl+D / Ctrl+U: the next section down / up from the selected band, from the focused node's
@@ -3419,12 +3427,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
           if (e.key !== 'Escape') {
             const reg = e.key;
-            if (pendingMarkRef.current === 'set') {
-              // - m{x}: store current node + viewport under register x
+            if (pendingMarkRef.current === 'set' || pendingMarkRef.current === 'unset') {
+              // - m{x}: the focused node (and the view) added to list x; dm{x}: taken out of it
               const focused = nodesRef.current.find(n => n.selected);
               if (focused) {
-                marksRef.current = { ...marksRef.current, [reg]: { nodeId: focused.id, viewport: rfRef.current.getViewport() } };
-                vscodePostMessage({ type: 'saveMarks', marks: persistedMarks(marksRef.current) });
+                markListsRef.current = pendingMarkRef.current === 'set'
+                  ? addMark(markListsRef.current, reg, { nodeId: focused.id, viewport: rfRef.current.getViewport() })
+                  : removeMark(markListsRef.current, reg, focused.id);
+                vscodePostMessage({ type: 'saveMarks', marks: markListsRef.current });
               }
             } else {
               // - `{x}: a named mark animates the camera and focuses; `` ` ` `` goes to the previous node
@@ -3814,11 +3824,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         return;
       }
 
-      // - m: start set-mark sequence (requires a focused node)
+      // - m: start set-mark sequence (requires a focused node); d then m (within the dd window): take the
+      //   focused node out of the list of the next key
       if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.key === 'm') {
         if (nodesRef.current.some(n => n.selected)) {
           e.preventDefault();
-          pendingMarkRef.current = 'set';
+          const unset = Date.now() - lastDPressRef.current < 400;
+          if (unset) lastDPressRef.current = 0;
+          pendingMarkRef.current = unset ? 'unset' : 'set';
           if (markTimerRef.current) clearTimeout(markTimerRef.current);
           markTimerRef.current = setTimeout(() => { pendingMarkRef.current = null; }, 2000);
         }
@@ -4091,7 +4104,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       e.stopImmediatePropagation();
     };
 
-    // - Ctrl+O / Ctrl+I: back and forward through the jump history (jumpHistory.ts). At capture, with
+    // - Ctrl+O / Ctrl+I: back and forward through the focus history (jumpHistory.ts). At capture, with
     //   stopPropagation, as panCapture: VS Code would take them (Open File, inline chat) on the same press.
     const historyCapture = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || (e.key !== 'o' && e.key !== 'i')) return;
@@ -4123,7 +4136,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       window.removeEventListener('keydown', panCapture, { capture: true });
       window.removeEventListener('keydown', scrollCapture, { capture: true });
     };
-  }, [setNodes, setEdges, focusNodeById, revealAndFocus, noteJump, focusFromView, flowView, selectBand, setSelectedBand, addTextNodeInDirection, undo, redo, scheduleSave, setSearchOpen, setMarksOpen, closeKnowledge, pushHistory, handleCopy, pasteInternalClipboard, deleteSelectedNodes, performDelete, jumpToRegister, engineNodesOf, runEngineAfterMove, anchoredBy, runEngineForCells, withKeepRow, canvasPath, closeG, revealBox, closeJump, storedY, nodeShift, anchoredY]); // - nodesRef + spaceSelectedRef carry live state
+  }, [setNodes, setEdges, focusNodeById, revealAndFocus, focusFromView, flowView, selectBand, setSelectedBand, addTextNodeInDirection, undo, redo, scheduleSave, setSearchOpen, setMarksOpen, closeKnowledge, pushHistory, handleCopy, pasteInternalClipboard, deleteSelectedNodes, performDelete, jumpToRegister, engineNodesOf, runEngineAfterMove, anchoredBy, runEngineForCells, withKeepRow, canvasPath, closeG, revealBox, closeJump, storedY, nodeShift, anchoredY]); // - nodesRef + spaceSelectedRef carry live state
 
   // - expose a viewport snapshot for the AI companion (what the user actually sees:
   // - zoom, on-screen node labels, scroll position within the focused node)
@@ -5153,10 +5166,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       )}
       {marksOpen && (
         <MarksPanel
-          marks={marksRef.current}
+          lists={markListsRef.current}
+          previous={marksRef.current['`']}
           nodes={nodes}
           sections={marksSections}
           onJump={jumpToRegister}
+          onRemove={removeBookmark}
           onPickSection={handlePickSection}
           onClose={() => setMarksOpen(false)}
         />
