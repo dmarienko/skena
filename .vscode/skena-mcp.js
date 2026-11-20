@@ -1,60 +1,9760 @@
 #!/usr/bin/env node
-"use strict";var sa=Object.create;var rs=Object.defineProperty;var oa=Object.getOwnPropertyDescriptor;var ia=Object.getOwnPropertyNames;var aa=Object.getPrototypeOf,da=Object.prototype.hasOwnProperty;var pe=(e,t)=>()=>(t||e((t={exports:{}}).exports,t),t.exports);var ca=(e,t,r,n)=>{if(t&&typeof t=="object"||typeof t=="function")for(let s of ia(t))!da.call(e,s)&&s!==r&&rs(e,s,{get:()=>t[s],enumerable:!(n=oa(t,s))||n.enumerable});return e};var U=(e,t,r)=>(r=e!=null?sa(aa(e)):{},ca(t||!e||!e.__esModule?rs(r,"default",{value:e,enumerable:!0}):r,e));var Ie=pe((qu,uo)=>{"use strict";var co=["nodebuffer","arraybuffer","fragments"],lo=typeof Blob<"u";lo&&co.push("blob");uo.exports={BINARY_TYPES:co,CLOSE_TIMEOUT:3e4,EMPTY_BUFFER:Buffer.alloc(0),GUID:"258EAFA5-E914-47DA-95CA-C5AB0DC85B11",hasBlob:lo,kForOnEventAttribute:Symbol("kIsForOnEventAttribute"),kListener:Symbol("kListener"),kStatusCode:Symbol("status-code"),kWebSocket:Symbol("websocket"),NOOP:()=>{}}});var Dt=pe((Vu,mn)=>{"use strict";var{EMPTY_BUFFER:Za}=Ie(),fr=Buffer[Symbol.species];function Qa(e,t){if(e.length===0)return Za;if(e.length===1)return e[0];let r=Buffer.allocUnsafe(t),n=0;for(let s=0;s<e.length;s++){let o=e[s];r.set(o,n),n+=o.length}return n<t?new fr(r.buffer,r.byteOffset,n):r}function fo(e,t,r,n,s){for(let o=0;o<s;o++)r[n+o]=e[o]^t[o&3]}function po(e,t){for(let r=0;r<e.length;r++)e[r]^=t[r&3]}function ed(e){return e.length===e.buffer.byteLength?e.buffer:e.buffer.slice(e.byteOffset,e.byteOffset+e.length)}function pr(e){if(pr.readOnly=!0,Buffer.isBuffer(e))return e;let t;return e instanceof ArrayBuffer?t=new fr(e):ArrayBuffer.isView(e)?t=new fr(e.buffer,e.byteOffset,e.byteLength):(t=Buffer.from(e),pr.readOnly=!1),t}mn.exports={concat:Qa,mask:fo,toArrayBuffer:ed,toBuffer:pr,unmask:po};if(!process.env.WS_NO_BUFFER_UTIL)try{let e=require("bufferutil");mn.exports.mask=function(t,r,n,s,o){o<48?fo(t,r,n,s,o):e.mask(t,r,n,s,o)},mn.exports.unmask=function(t,r){t.length<32?po(t,r):e.unmask(t,r)}}catch{}});var mo=pe((Hu,go)=>{"use strict";var ho=Symbol("kDone"),hr=Symbol("kRun"),gr=class{constructor(t){this[ho]=()=>{this.pending--,this[hr]()},this.concurrency=t||1/0,this.jobs=[],this.pending=0}add(t){this.jobs.push(t),this[hr]()}[hr](){if(this.pending!==this.concurrency&&this.jobs.length){let t=this.jobs.shift();this.pending++,t(this[ho])}}};go.exports=gr});var mt=pe((Gu,vo)=>{"use strict";var Ut=require("zlib"),yo=Dt(),td=mo(),{kStatusCode:wo}=Ie(),nd=Buffer[Symbol.species],rd=Buffer.from([0,0,255,255]),wn=Symbol("permessage-deflate"),Re=Symbol("total-length"),ht=Symbol("callback"),Be=Symbol("buffers"),gt=Symbol("error"),yn,mr=class{constructor(t){if(this._options=t||{},this._threshold=this._options.threshold!==void 0?this._options.threshold:1024,this._maxPayload=this._options.maxPayload|0,this._isServer=!!this._options.isServer,this._deflate=null,this._inflate=null,this.params=null,!yn){let r=this._options.concurrencyLimit!==void 0?this._options.concurrencyLimit:10;yn=new td(r)}}static get extensionName(){return"permessage-deflate"}offer(){let t={};return this._options.serverNoContextTakeover&&(t.server_no_context_takeover=!0),this._options.clientNoContextTakeover&&(t.client_no_context_takeover=!0),this._options.serverMaxWindowBits&&(t.server_max_window_bits=this._options.serverMaxWindowBits),this._options.clientMaxWindowBits?t.client_max_window_bits=this._options.clientMaxWindowBits:this._options.clientMaxWindowBits==null&&(t.client_max_window_bits=!0),t}accept(t){return t=this.normalizeParams(t),this.params=this._isServer?this.acceptAsServer(t):this.acceptAsClient(t),this.params}cleanup(){if(this._inflate&&(this._inflate.close(),this._inflate=null),this._deflate){let t=this._deflate[ht];this._deflate.close(),this._deflate=null,t&&t(new Error("The deflate stream was closed while data was being processed"))}}acceptAsServer(t){let r=this._options,n=t.find(s=>!(r.serverNoContextTakeover===!1&&s.server_no_context_takeover||s.server_max_window_bits&&(r.serverMaxWindowBits===!1||typeof r.serverMaxWindowBits=="number"&&r.serverMaxWindowBits>s.server_max_window_bits)||typeof r.clientMaxWindowBits=="number"&&!s.client_max_window_bits));if(!n)throw new Error("None of the extension offers can be accepted");return r.serverNoContextTakeover&&(n.server_no_context_takeover=!0),r.clientNoContextTakeover&&(n.client_no_context_takeover=!0),typeof r.serverMaxWindowBits=="number"&&(n.server_max_window_bits=r.serverMaxWindowBits),typeof r.clientMaxWindowBits=="number"?n.client_max_window_bits=r.clientMaxWindowBits:(n.client_max_window_bits===!0||r.clientMaxWindowBits===!1)&&delete n.client_max_window_bits,n}acceptAsClient(t){let r=t[0];if(this._options.clientNoContextTakeover===!1&&r.client_no_context_takeover)throw new Error('Unexpected parameter "client_no_context_takeover"');if(!r.client_max_window_bits)typeof this._options.clientMaxWindowBits=="number"&&(r.client_max_window_bits=this._options.clientMaxWindowBits);else if(this._options.clientMaxWindowBits===!1||typeof this._options.clientMaxWindowBits=="number"&&r.client_max_window_bits>this._options.clientMaxWindowBits)throw new Error('Unexpected or invalid parameter "client_max_window_bits"');return r}normalizeParams(t){return t.forEach(r=>{Object.keys(r).forEach(n=>{let s=r[n];if(s.length>1)throw new Error(`Parameter "${n}" must have only a single value`);if(s=s[0],n==="client_max_window_bits"){if(s!==!0){let o=+s;if(!Number.isInteger(o)||o<8||o>15)throw new TypeError(`Invalid value for parameter "${n}": ${s}`);s=o}else if(!this._isServer)throw new TypeError(`Invalid value for parameter "${n}": ${s}`)}else if(n==="server_max_window_bits"){let o=+s;if(!Number.isInteger(o)||o<8||o>15)throw new TypeError(`Invalid value for parameter "${n}": ${s}`);s=o}else if(n==="client_no_context_takeover"||n==="server_no_context_takeover"){if(s!==!0)throw new TypeError(`Invalid value for parameter "${n}": ${s}`)}else throw new Error(`Unknown parameter "${n}"`);r[n]=s})}),t}decompress(t,r,n){yn.add(s=>{this._decompress(t,r,(o,i)=>{s(),n(o,i)})})}compress(t,r,n){yn.add(s=>{this._compress(t,r,(o,i)=>{s(),n(o,i)})})}_decompress(t,r,n){let s=this._isServer?"client":"server";if(!this._inflate){let o=`${s}_max_window_bits`,i=typeof this.params[o]!="number"?Ut.Z_DEFAULT_WINDOWBITS:this.params[o];this._inflate=Ut.createInflateRaw({...this._options.zlibInflateOptions,windowBits:i}),this._inflate[wn]=this,this._inflate[Re]=0,this._inflate[Be]=[],this._inflate.on("error",od),this._inflate.on("data",bo)}this._inflate[ht]=n,this._inflate.write(t),r&&this._inflate.write(rd),this._inflate.flush(()=>{let o=this._inflate[gt];if(o){this._inflate.close(),this._inflate=null,n(o);return}let i=yo.concat(this._inflate[Be],this._inflate[Re]);this._inflate._readableState.endEmitted?(this._inflate.close(),this._inflate=null):(this._inflate[Re]=0,this._inflate[Be]=[],r&&this.params[`${s}_no_context_takeover`]&&this._inflate.reset()),n(null,i)})}_compress(t,r,n){let s=this._isServer?"server":"client";if(!this._deflate){let o=`${s}_max_window_bits`,i=typeof this.params[o]!="number"?Ut.Z_DEFAULT_WINDOWBITS:this.params[o];this._deflate=Ut.createDeflateRaw({...this._options.zlibDeflateOptions,windowBits:i}),this._deflate[Re]=0,this._deflate[Be]=[],this._deflate.on("data",sd)}this._deflate[ht]=n,this._deflate.write(t),this._deflate.flush(Ut.Z_SYNC_FLUSH,()=>{if(!this._deflate)return;let o=yo.concat(this._deflate[Be],this._deflate[Re]);r&&(o=new nd(o.buffer,o.byteOffset,o.length-4)),this._deflate[ht]=null,this._deflate[Re]=0,this._deflate[Be]=[],r&&this.params[`${s}_no_context_takeover`]&&this._deflate.reset(),n(null,o)})}};vo.exports=mr;function sd(e){this[Be].push(e),this[Re]+=e.length}function bo(e){if(this[Re]+=e.length,this[wn]._maxPayload<1||this[Re]<=this[wn]._maxPayload){this[Be].push(e);return}this[gt]=new RangeError("Max payload size exceeded"),this[gt].code="WS_ERR_UNSUPPORTED_MESSAGE_LENGTH",this[gt][wo]=1009,this.removeListener("data",bo),this.reset()}function od(e){if(this[wn]._inflate=null,this[gt]){this[ht](this[gt]);return}e[wo]=1007,this[ht](e)}});var yt=pe((Ku,bn)=>{"use strict";var{isUtf8:ko}=require("buffer"),{hasBlob:id}=Ie(),ad=[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1,1,1,1,1,0,0,1,1,0,1,1,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,0,1,0];function dd(e){return e>=1e3&&e<=1014&&e!==1004&&e!==1005&&e!==1006||e>=3e3&&e<=4999}function yr(e){let t=e.length,r=0;for(;r<t;)if(!(e[r]&128))r++;else if((e[r]&224)===192){if(r+1===t||(e[r+1]&192)!==128||(e[r]&254)===192)return!1;r+=2}else if((e[r]&240)===224){if(r+2>=t||(e[r+1]&192)!==128||(e[r+2]&192)!==128||e[r]===224&&(e[r+1]&224)===128||e[r]===237&&(e[r+1]&224)===160)return!1;r+=3}else if((e[r]&248)===240){if(r+3>=t||(e[r+1]&192)!==128||(e[r+2]&192)!==128||(e[r+3]&192)!==128||e[r]===240&&(e[r+1]&240)===128||e[r]===244&&e[r+1]>143||e[r]>244)return!1;r+=4}else return!1;return!0}function cd(e){return id&&typeof e=="object"&&typeof e.arrayBuffer=="function"&&typeof e.type=="string"&&typeof e.stream=="function"&&(e[Symbol.toStringTag]==="Blob"||e[Symbol.toStringTag]==="File")}bn.exports={isBlob:cd,isValidStatusCode:dd,isValidUTF8:yr,tokenChars:ad};if(ko)bn.exports.isValidUTF8=function(e){return e.length<24?yr(e):ko(e)};else if(!process.env.WS_NO_UTF_8_VALIDATE)try{let e=require("utf-8-validate");bn.exports.isValidUTF8=function(t){return t.length<32?yr(t):e(t)}}catch{}});var xr=pe((Ju,Oo)=>{"use strict";var{Writable:ld}=require("stream"),xo=mt(),{BINARY_TYPES:ud,EMPTY_BUFFER:_o,kStatusCode:fd,kWebSocket:pd}=Ie(),{concat:wr,toArrayBuffer:hd,unmask:gd}=Dt(),{isValidStatusCode:md,isValidUTF8:So}=yt(),vn=Buffer[Symbol.species],be=0,Eo=1,No=2,To=3,br=4,vr=5,kn=6,kr=class extends ld{constructor(t={}){super(),this._allowSynchronousEvents=t.allowSynchronousEvents!==void 0?t.allowSynchronousEvents:!0,this._binaryType=t.binaryType||ud[0],this._extensions=t.extensions||{},this._isServer=!!t.isServer,this._maxBufferedChunks=t.maxBufferedChunks|0,this._maxFragments=t.maxFragments|0,this._maxPayload=t.maxPayload|0,this._skipUTF8Validation=!!t.skipUTF8Validation,this[pd]=void 0,this._bufferedBytes=0,this._buffers=[],this._compressed=!1,this._payloadLength=0,this._mask=void 0,this._fragmented=0,this._masked=!1,this._fin=!1,this._opcode=0,this._totalPayloadLength=0,this._messageLength=0,this._numFragments=0,this._fragments=[],this._errored=!1,this._loop=!1,this._state=be}_write(t,r,n){if(this._opcode===8&&this._state==be)return n();if(this._maxBufferedChunks>0&&this._buffers.length>=this._maxBufferedChunks){n(this.createError(RangeError,"Too many buffered chunks",!1,1008,"WS_ERR_TOO_MANY_BUFFERED_PARTS"));return}this._bufferedBytes+=t.length,this._buffers.push(t),this.startLoop(n)}consume(t){if(this._bufferedBytes-=t,t===this._buffers[0].length)return this._buffers.shift();if(t<this._buffers[0].length){let n=this._buffers[0];return this._buffers[0]=new vn(n.buffer,n.byteOffset+t,n.length-t),new vn(n.buffer,n.byteOffset,t)}let r=Buffer.allocUnsafe(t);do{let n=this._buffers[0],s=r.length-t;t>=n.length?r.set(this._buffers.shift(),s):(r.set(new Uint8Array(n.buffer,n.byteOffset,t),s),this._buffers[0]=new vn(n.buffer,n.byteOffset+t,n.length-t)),t-=n.length}while(t>0);return r}startLoop(t){this._loop=!0;do switch(this._state){case be:this.getInfo(t);break;case Eo:this.getPayloadLength16(t);break;case No:this.getPayloadLength64(t);break;case To:this.getMask();break;case br:this.getData(t);break;case vr:case kn:this._loop=!1;return}while(this._loop);this._errored||t()}getInfo(t){if(this._bufferedBytes<2){this._loop=!1;return}let r=this.consume(2);if(r[0]&48){let s=this.createError(RangeError,"RSV2 and RSV3 must be clear",!0,1002,"WS_ERR_UNEXPECTED_RSV_2_3");t(s);return}let n=(r[0]&64)===64;if(n&&!this._extensions[xo.extensionName]){let s=this.createError(RangeError,"RSV1 must be clear",!0,1002,"WS_ERR_UNEXPECTED_RSV_1");t(s);return}if(this._fin=(r[0]&128)===128,this._opcode=r[0]&15,this._payloadLength=r[1]&127,this._opcode===0){if(n){let s=this.createError(RangeError,"RSV1 must be clear",!0,1002,"WS_ERR_UNEXPECTED_RSV_1");t(s);return}if(!this._fragmented){let s=this.createError(RangeError,"invalid opcode 0",!0,1002,"WS_ERR_INVALID_OPCODE");t(s);return}this._opcode=this._fragmented}else if(this._opcode===1||this._opcode===2){if(this._fragmented){let s=this.createError(RangeError,`invalid opcode ${this._opcode}`,!0,1002,"WS_ERR_INVALID_OPCODE");t(s);return}this._compressed=n}else if(this._opcode>7&&this._opcode<11){if(!this._fin){let s=this.createError(RangeError,"FIN must be set",!0,1002,"WS_ERR_EXPECTED_FIN");t(s);return}if(n){let s=this.createError(RangeError,"RSV1 must be clear",!0,1002,"WS_ERR_UNEXPECTED_RSV_1");t(s);return}if(this._payloadLength>125||this._opcode===8&&this._payloadLength===1){let s=this.createError(RangeError,`invalid payload length ${this._payloadLength}`,!0,1002,"WS_ERR_INVALID_CONTROL_PAYLOAD_LENGTH");t(s);return}}else{let s=this.createError(RangeError,`invalid opcode ${this._opcode}`,!0,1002,"WS_ERR_INVALID_OPCODE");t(s);return}if(!this._fin&&!this._fragmented&&(this._fragmented=this._opcode),this._masked=(r[1]&128)===128,this._isServer){if(!this._masked){let s=this.createError(RangeError,"MASK must be set",!0,1002,"WS_ERR_EXPECTED_MASK");t(s);return}}else if(this._masked){let s=this.createError(RangeError,"MASK must be clear",!0,1002,"WS_ERR_UNEXPECTED_MASK");t(s);return}this._payloadLength===126?this._state=Eo:this._payloadLength===127?this._state=No:this.haveLength(t)}getPayloadLength16(t){if(this._bufferedBytes<2){this._loop=!1;return}this._payloadLength=this.consume(2).readUInt16BE(0),this.haveLength(t)}getPayloadLength64(t){if(this._bufferedBytes<8){this._loop=!1;return}let r=this.consume(8),n=r.readUInt32BE(0);if(n>Math.pow(2,21)-1){let s=this.createError(RangeError,"Unsupported WebSocket frame: payload length > 2^53 - 1",!1,1009,"WS_ERR_UNSUPPORTED_DATA_PAYLOAD_LENGTH");t(s);return}this._payloadLength=n*Math.pow(2,32)+r.readUInt32BE(4),this.haveLength(t)}haveLength(t){if(this._payloadLength&&this._opcode<8&&(this._totalPayloadLength+=this._payloadLength,this._totalPayloadLength>this._maxPayload&&this._maxPayload>0)){let r=this.createError(RangeError,"Max payload size exceeded",!1,1009,"WS_ERR_UNSUPPORTED_MESSAGE_LENGTH");t(r);return}this._masked?this._state=To:this._state=br}getMask(){if(this._bufferedBytes<4){this._loop=!1;return}this._mask=this.consume(4),this._state=br}getData(t){let r=_o;if(this._payloadLength){if(this._bufferedBytes<this._payloadLength){this._loop=!1;return}r=this.consume(this._payloadLength),this._masked&&this._mask[0]|this._mask[1]|this._mask[2]|this._mask[3]&&gd(r,this._mask)}if(this._opcode>7){this.controlMessage(r,t);return}if(this._maxFragments>0&&++this._numFragments>this._maxFragments){let n=this.createError(RangeError,"Too many message fragments",!1,1008,"WS_ERR_TOO_MANY_BUFFERED_PARTS");t(n);return}if(this._compressed){this._state=vr,this.decompress(r,t);return}r.length&&(this._messageLength=this._totalPayloadLength,this._fragments.push(r)),this.dataMessage(t)}decompress(t,r){this._extensions[xo.extensionName].decompress(t,this._fin,(s,o)=>{if(s)return r(s);if(o.length){if(this._messageLength+=o.length,this._messageLength>this._maxPayload&&this._maxPayload>0){let i=this.createError(RangeError,"Max payload size exceeded",!1,1009,"WS_ERR_UNSUPPORTED_MESSAGE_LENGTH");r(i);return}this._fragments.push(o)}this.dataMessage(r),this._state===be&&this.startLoop(r)})}dataMessage(t){if(!this._fin){this._state=be;return}let r=this._messageLength,n=this._fragments;if(this._totalPayloadLength=0,this._messageLength=0,this._fragmented=0,this._numFragments=0,this._fragments=[],this._opcode===2){let s;this._binaryType==="nodebuffer"?s=wr(n,r):this._binaryType==="arraybuffer"?s=hd(wr(n,r)):this._binaryType==="blob"?s=new Blob(n):s=n,this._allowSynchronousEvents?(this.emit("message",s,!0),this._state=be):(this._state=kn,setImmediate(()=>{this.emit("message",s,!0),this._state=be,this.startLoop(t)}))}else{let s=wr(n,r);if(!this._skipUTF8Validation&&!So(s)){let o=this.createError(Error,"invalid UTF-8 sequence",!0,1007,"WS_ERR_INVALID_UTF8");t(o);return}this._state===vr||this._allowSynchronousEvents?(this.emit("message",s,!1),this._state=be):(this._state=kn,setImmediate(()=>{this.emit("message",s,!1),this._state=be,this.startLoop(t)}))}}controlMessage(t,r){if(this._opcode===8){if(t.length===0)this._loop=!1,this.emit("conclude",1005,_o),this.end();else{let n=t.readUInt16BE(0);if(!md(n)){let o=this.createError(RangeError,`invalid status code ${n}`,!0,1002,"WS_ERR_INVALID_CLOSE_CODE");r(o);return}let s=new vn(t.buffer,t.byteOffset+2,t.length-2);if(!this._skipUTF8Validation&&!So(s)){let o=this.createError(Error,"invalid UTF-8 sequence",!0,1007,"WS_ERR_INVALID_UTF8");r(o);return}this._loop=!1,this.emit("conclude",n,s),this.end()}this._state=be;return}this._allowSynchronousEvents?(this.emit(this._opcode===9?"ping":"pong",t),this._state=be):(this._state=kn,setImmediate(()=>{this.emit(this._opcode===9?"ping":"pong",t),this._state=be,this.startLoop(r)}))}createError(t,r,n,s,o){this._loop=!1,this._errored=!0;let i=new t(n?`Invalid WebSocket frame: ${r}`:r);return Error.captureStackTrace(i,this.createError),i.code=o,i[fd]=s,i}};Oo.exports=kr});var Er=pe((Xu,Io)=>{"use strict";var{Duplex:zu}=require("stream"),{randomFillSync:yd}=require("crypto"),{types:{isUint8Array:wd}}=require("util"),$o=mt(),{EMPTY_BUFFER:bd,kWebSocket:vd,NOOP:kd}=Ie(),{isBlob:wt,isValidStatusCode:xd}=yt(),{mask:Lo,toBuffer:Ye}=Dt(),ve=Symbol("kByteLength"),_d=Buffer.alloc(4),xn=8*1024,Ze,bt=xn,ke=0,Sd=1,Ed=2,_r=class e{constructor(t,r,n){this._extensions=r||{},n&&(this._generateMask=n,this._maskBuffer=Buffer.alloc(4)),this._socket=t,this._firstFragment=!0,this._compress=!1,this._bufferedBytes=0,this._queue=[],this._state=ke,this.onerror=kd,this[vd]=void 0}static frame(t,r){let n,s=!1,o=2,i=!1;r.mask&&(n=r.maskBuffer||_d,r.generateMask?r.generateMask(n):(bt===xn&&(Ze===void 0&&(Ze=Buffer.alloc(xn)),yd(Ze,0,xn),bt=0),n[0]=Ze[bt++],n[1]=Ze[bt++],n[2]=Ze[bt++],n[3]=Ze[bt++]),i=(n[0]|n[1]|n[2]|n[3])===0,o=6);let a;typeof t=="string"?(!r.mask||i)&&r[ve]!==void 0?a=r[ve]:(t=Buffer.from(t),a=t.length):(a=t.length,s=r.mask&&r.readOnly&&!i);let d=a;a>=65536?(o+=8,d=127):a>125&&(o+=2,d=126);let l=Buffer.allocUnsafe(s?a+o:o);return l[0]=r.fin?r.opcode|128:r.opcode,r.rsv1&&(l[0]|=64),l[1]=d,d===126?l.writeUInt16BE(a,2):d===127&&(l[2]=l[3]=0,l.writeUIntBE(a,4,6)),r.mask?(l[1]|=128,l[o-4]=n[0],l[o-3]=n[1],l[o-2]=n[2],l[o-1]=n[3],i?[l,t]:s?(Lo(t,n,l,o,a),[l]):(Lo(t,n,t,0,a),[l,t])):[l,t]}close(t,r,n,s){let o;if(t===void 0)o=bd;else{if(typeof t!="number"||!xd(t))throw new TypeError("First argument must be a valid error code number");if(r===void 0||!r.length)o=Buffer.allocUnsafe(2),o.writeUInt16BE(t,0);else{let a=Buffer.byteLength(r);if(a>123)throw new RangeError("The message must not be greater than 123 bytes");if(o=Buffer.allocUnsafe(2+a),o.writeUInt16BE(t,0),typeof r=="string")o.write(r,2);else if(wd(r))o.set(r,2);else throw new TypeError("Second argument must be a string or a Uint8Array")}}let i={[ve]:o.length,fin:!0,generateMask:this._generateMask,mask:n,maskBuffer:this._maskBuffer,opcode:8,readOnly:!1,rsv1:!1};this._state!==ke?this.enqueue([this.dispatch,o,!1,i,s]):this.sendFrame(e.frame(o,i),s)}ping(t,r,n){let s,o;if(typeof t=="string"?(s=Buffer.byteLength(t),o=!1):wt(t)?(s=t.size,o=!1):(t=Ye(t),s=t.length,o=Ye.readOnly),s>125)throw new RangeError("The data size must not be greater than 125 bytes");let i={[ve]:s,fin:!0,generateMask:this._generateMask,mask:r,maskBuffer:this._maskBuffer,opcode:9,readOnly:o,rsv1:!1};wt(t)?this._state!==ke?this.enqueue([this.getBlobData,t,!1,i,n]):this.getBlobData(t,!1,i,n):this._state!==ke?this.enqueue([this.dispatch,t,!1,i,n]):this.sendFrame(e.frame(t,i),n)}pong(t,r,n){let s,o;if(typeof t=="string"?(s=Buffer.byteLength(t),o=!1):wt(t)?(s=t.size,o=!1):(t=Ye(t),s=t.length,o=Ye.readOnly),s>125)throw new RangeError("The data size must not be greater than 125 bytes");let i={[ve]:s,fin:!0,generateMask:this._generateMask,mask:r,maskBuffer:this._maskBuffer,opcode:10,readOnly:o,rsv1:!1};wt(t)?this._state!==ke?this.enqueue([this.getBlobData,t,!1,i,n]):this.getBlobData(t,!1,i,n):this._state!==ke?this.enqueue([this.dispatch,t,!1,i,n]):this.sendFrame(e.frame(t,i),n)}send(t,r,n){let s=this._extensions[$o.extensionName],o=r.binary?2:1,i=r.compress,a,d;typeof t=="string"?(a=Buffer.byteLength(t),d=!1):wt(t)?(a=t.size,d=!1):(t=Ye(t),a=t.length,d=Ye.readOnly),this._firstFragment?(this._firstFragment=!1,i&&s&&s.params[s._isServer?"server_no_context_takeover":"client_no_context_takeover"]&&(i=a>=s._threshold),this._compress=i):(i=!1,o=0),r.fin&&(this._firstFragment=!0);let l={[ve]:a,fin:r.fin,generateMask:this._generateMask,mask:r.mask,maskBuffer:this._maskBuffer,opcode:o,readOnly:d,rsv1:i};wt(t)?this._state!==ke?this.enqueue([this.getBlobData,t,this._compress,l,n]):this.getBlobData(t,this._compress,l,n):this._state!==ke?this.enqueue([this.dispatch,t,this._compress,l,n]):this.dispatch(t,this._compress,l,n)}getBlobData(t,r,n,s){this._bufferedBytes+=n[ve],this._state=Ed,t.arrayBuffer().then(o=>{if(this._socket.destroyed){let a=new Error("The socket was closed while the blob was being read");process.nextTick(Sr,this,a,s);return}this._bufferedBytes-=n[ve];let i=Ye(o);r?this.dispatch(i,r,n,s):(this._state=ke,this.sendFrame(e.frame(i,n),s),this.dequeue())}).catch(o=>{process.nextTick(Nd,this,o,s)})}dispatch(t,r,n,s){if(!r){this.sendFrame(e.frame(t,n),s);return}let o=this._extensions[$o.extensionName];this._bufferedBytes+=n[ve],this._state=Sd,o.compress(t,n.fin,(i,a)=>{if(this._socket.destroyed){let d=new Error("The socket was closed while data was being compressed");Sr(this,d,s);return}this._bufferedBytes-=n[ve],this._state=ke,n.readOnly=!1,this.sendFrame(e.frame(a,n),s),this.dequeue()})}dequeue(){for(;this._state===ke&&this._queue.length;){let t=this._queue.shift();this._bufferedBytes-=t[3][ve],Reflect.apply(t[0],this,t.slice(1))}}enqueue(t){this._bufferedBytes+=t[3][ve],this._queue.push(t)}sendFrame(t,r){t.length===2?(this._socket.cork(),this._socket.write(t[0]),this._socket.write(t[1],r),this._socket.uncork()):this._socket.write(t[0],r)}};Io.exports=_r;function Sr(e,t,r){typeof r=="function"&&r(t);for(let n=0;n<e._queue.length;n++){let s=e._queue[n],o=s[s.length-1];typeof o=="function"&&o(t)}}function Nd(e,t,r){Sr(e,t,r),e.onerror(t)}});var Bo=pe((Yu,Uo)=>{"use strict";var{kForOnEventAttribute:Bt,kListener:Nr}=Ie(),Ro=Symbol("kCode"),Po=Symbol("kData"),Ao=Symbol("kError"),Mo=Symbol("kMessage"),Co=Symbol("kReason"),vt=Symbol("kTarget"),jo=Symbol("kType"),Do=Symbol("kWasClean"),Pe=class{constructor(t){this[vt]=null,this[jo]=t}get target(){return this[vt]}get type(){return this[jo]}};Object.defineProperty(Pe.prototype,"target",{enumerable:!0});Object.defineProperty(Pe.prototype,"type",{enumerable:!0});var Qe=class extends Pe{constructor(t,r={}){super(t),this[Ro]=r.code===void 0?0:r.code,this[Co]=r.reason===void 0?"":r.reason,this[Do]=r.wasClean===void 0?!1:r.wasClean}get code(){return this[Ro]}get reason(){return this[Co]}get wasClean(){return this[Do]}};Object.defineProperty(Qe.prototype,"code",{enumerable:!0});Object.defineProperty(Qe.prototype,"reason",{enumerable:!0});Object.defineProperty(Qe.prototype,"wasClean",{enumerable:!0});var kt=class extends Pe{constructor(t,r={}){super(t),this[Ao]=r.error===void 0?null:r.error,this[Mo]=r.message===void 0?"":r.message}get error(){return this[Ao]}get message(){return this[Mo]}};Object.defineProperty(kt.prototype,"error",{enumerable:!0});Object.defineProperty(kt.prototype,"message",{enumerable:!0});var Ft=class extends Pe{constructor(t,r={}){super(t),this[Po]=r.data===void 0?null:r.data}get data(){return this[Po]}};Object.defineProperty(Ft.prototype,"data",{enumerable:!0});var Td={addEventListener(e,t,r={}){for(let s of this.listeners(e))if(!r[Bt]&&s[Nr]===t&&!s[Bt])return;let n;if(e==="message")n=function(o,i){let a=new Ft("message",{data:i?o:o.toString()});a[vt]=this,_n(t,this,a)};else if(e==="close")n=function(o,i){let a=new Qe("close",{code:o,reason:i.toString(),wasClean:this._closeFrameReceived&&this._closeFrameSent});a[vt]=this,_n(t,this,a)};else if(e==="error")n=function(o){let i=new kt("error",{error:o,message:o.message});i[vt]=this,_n(t,this,i)};else if(e==="open")n=function(){let o=new Pe("open");o[vt]=this,_n(t,this,o)};else return;n[Bt]=!!r[Bt],n[Nr]=t,r.once?this.once(e,n):this.on(e,n)},removeEventListener(e,t){for(let r of this.listeners(e))if(r[Nr]===t&&!r[Bt]){this.removeListener(e,r);break}}};Uo.exports={CloseEvent:Qe,ErrorEvent:kt,Event:Pe,EventTarget:Td,MessageEvent:Ft};function _n(e,t,r){typeof e=="object"&&e.handleEvent?e.handleEvent.call(e,r):e.call(t,r)}});var Sn=pe((Zu,Fo)=>{"use strict";var{tokenChars:Wt}=yt();function Oe(e,t,r){e[t]===void 0?e[t]=[r]:e[t].push(r)}function Od(e){let t=Object.create(null),r=Object.create(null),n=!1,s=!1,o=!1,i,a,d=-1,l=-1,c=-1,u=0;for(;u<e.length;u++)if(l=e.charCodeAt(u),i===void 0)if(c===-1&&Wt[l]===1)d===-1&&(d=u);else if(u!==0&&(l===32||l===9))c===-1&&d!==-1&&(c=u);else if(l===59||l===44){if(d===-1)throw new SyntaxError(`Unexpected character at index ${u}`);c===-1&&(c=u);let g=e.slice(d,c);l===44?(Oe(t,g,r),r=Object.create(null)):i=g,d=c=-1}else throw new SyntaxError(`Unexpected character at index ${u}`);else if(a===void 0)if(c===-1&&Wt[l]===1)d===-1&&(d=u);else if(l===32||l===9)c===-1&&d!==-1&&(c=u);else if(l===59||l===44){if(d===-1)throw new SyntaxError(`Unexpected character at index ${u}`);c===-1&&(c=u),Oe(r,e.slice(d,c),!0),l===44&&(Oe(t,i,r),r=Object.create(null),i=void 0),d=c=-1}else if(l===61&&d!==-1&&c===-1)a=e.slice(d,u),d=c=-1;else throw new SyntaxError(`Unexpected character at index ${u}`);else if(s){if(Wt[l]!==1)throw new SyntaxError(`Unexpected character at index ${u}`);d===-1?d=u:n||(n=!0),s=!1}else if(o)if(Wt[l]===1)d===-1&&(d=u);else if(l===34&&d!==-1)o=!1,c=u;else if(l===92)s=!0;else throw new SyntaxError(`Unexpected character at index ${u}`);else if(l===34&&e.charCodeAt(u-1)===61)o=!0;else if(c===-1&&Wt[l]===1)d===-1&&(d=u);else if(d!==-1&&(l===32||l===9))c===-1&&(c=u);else if(l===59||l===44){if(d===-1)throw new SyntaxError(`Unexpected character at index ${u}`);c===-1&&(c=u);let g=e.slice(d,c);n&&(g=g.replace(/\\/g,""),n=!1),Oe(r,a,g),l===44&&(Oe(t,i,r),r=Object.create(null),i=void 0),a=void 0,d=c=-1}else throw new SyntaxError(`Unexpected character at index ${u}`);if(d===-1||o||l===32||l===9)throw new SyntaxError("Unexpected end of input");c===-1&&(c=u);let f=e.slice(d,c);return i===void 0?Oe(t,f,r):(a===void 0?Oe(r,f,!0):n?Oe(r,a,f.replace(/\\/g,"")):Oe(r,a,f),Oe(t,i,r)),t}function $d(e){return Object.keys(e).map(t=>{let r=e[t];return Array.isArray(r)||(r=[r]),r.map(n=>[t].concat(Object.keys(n).map(s=>{let o=n[s];return Array.isArray(o)||(o=[o]),o.map(i=>i===!0?s:`${s}=${i}`).join("; ")})).join("; ")).join(", ")}).join(", ")}Fo.exports={format:$d,parse:Od}});var On=pe((tf,Qo)=>{"use strict";var Ld=require("events"),Id=require("https"),Rd=require("http"),Vo=require("net"),Pd=require("tls"),{randomBytes:Ad,createHash:Md}=require("crypto"),{Duplex:Qu,Readable:ef}=require("stream"),{URL:Tr}=require("url"),Fe=mt(),Cd=xr(),jd=Er(),{isBlob:Dd}=yt(),{BINARY_TYPES:Wo,CLOSE_TIMEOUT:Ud,EMPTY_BUFFER:En,GUID:Bd,kForOnEventAttribute:Or,kListener:Fd,kStatusCode:Wd,kWebSocket:ne,NOOP:Ho}=Ie(),{EventTarget:{addEventListener:qd,removeEventListener:Vd}}=Bo(),{format:Hd,parse:Gd}=Sn(),{toBuffer:Kd}=Dt(),Go=Symbol("kAborted"),$r=[8,13],Ae=["CONNECTING","OPEN","CLOSING","CLOSED"],Jd=/^[!#$%&'*+\-.0-9A-Z^_`|a-z~]+$/,V=class e extends Ld{constructor(t,r,n){super(),this._binaryType=Wo[0],this._closeCode=1006,this._closeFrameReceived=!1,this._closeFrameSent=!1,this._closeMessage=En,this._closeTimer=null,this._errorEmitted=!1,this._extensions={},this._paused=!1,this._protocol="",this._readyState=e.CONNECTING,this._receiver=null,this._sender=null,this._socket=null,t!==null?(this._bufferedAmount=0,this._isServer=!1,this._redirects=0,r===void 0?r=[]:Array.isArray(r)||(typeof r=="object"&&r!==null?(n=r,r=[]):r=[r]),Ko(this,t,r,n)):(this._autoPong=n.autoPong,this._closeTimeout=n.closeTimeout,this._isServer=!0)}get binaryType(){return this._binaryType}set binaryType(t){Wo.includes(t)&&(this._binaryType=t,this._receiver&&(this._receiver._binaryType=t))}get bufferedAmount(){return this._socket?this._socket._writableState.length+this._sender._bufferedBytes:this._bufferedAmount}get extensions(){return Object.keys(this._extensions).join()}get isPaused(){return this._paused}get onclose(){return null}get onerror(){return null}get onopen(){return null}get onmessage(){return null}get protocol(){return this._protocol}get readyState(){return this._readyState}get url(){return this._url}setSocket(t,r,n){let s=new Cd({allowSynchronousEvents:n.allowSynchronousEvents,binaryType:this.binaryType,extensions:this._extensions,isServer:this._isServer,maxBufferedChunks:n.maxBufferedChunks,maxFragments:n.maxFragments,maxPayload:n.maxPayload,skipUTF8Validation:n.skipUTF8Validation}),o=new jd(t,this._extensions,n.generateMask);this._receiver=s,this._sender=o,this._socket=t,s[ne]=this,o[ne]=this,t[ne]=this,s.on("conclude",Yd),s.on("drain",Zd),s.on("error",Qd),s.on("message",ec),s.on("ping",tc),s.on("pong",nc),o.onerror=rc,t.setTimeout&&t.setTimeout(0),t.setNoDelay&&t.setNoDelay(),r.length>0&&t.unshift(r),t.on("close",Xo),t.on("data",Tn),t.on("end",Yo),t.on("error",Zo),this._readyState=e.OPEN,this.emit("open")}emitClose(){if(!this._socket){this._readyState=e.CLOSED,this.emit("close",this._closeCode,this._closeMessage);return}this._extensions[Fe.extensionName]&&this._extensions[Fe.extensionName].cleanup(),this._receiver.removeAllListeners(),this._readyState=e.CLOSED,this.emit("close",this._closeCode,this._closeMessage)}close(t,r){if(this.readyState!==e.CLOSED){if(this.readyState===e.CONNECTING){me(this,this._req,"WebSocket was closed before the connection was established");return}if(this.readyState===e.CLOSING){this._closeFrameSent&&(this._closeFrameReceived||this._receiver._writableState.errorEmitted)&&this._socket.end();return}this._readyState=e.CLOSING,this._sender.close(t,r,!this._isServer,n=>{n||(this._closeFrameSent=!0,(this._closeFrameReceived||this._receiver._writableState.errorEmitted)&&this._socket.end())}),zo(this)}}pause(){this.readyState===e.CONNECTING||this.readyState===e.CLOSED||(this._paused=!0,this._socket.pause())}ping(t,r,n){if(this.readyState===e.CONNECTING)throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");if(typeof t=="function"?(n=t,t=r=void 0):typeof r=="function"&&(n=r,r=void 0),typeof t=="number"&&(t=t.toString()),this.readyState!==e.OPEN){Lr(this,t,n);return}r===void 0&&(r=!this._isServer),this._sender.ping(t||En,r,n)}pong(t,r,n){if(this.readyState===e.CONNECTING)throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");if(typeof t=="function"?(n=t,t=r=void 0):typeof r=="function"&&(n=r,r=void 0),typeof t=="number"&&(t=t.toString()),this.readyState!==e.OPEN){Lr(this,t,n);return}r===void 0&&(r=!this._isServer),this._sender.pong(t||En,r,n)}resume(){this.readyState===e.CONNECTING||this.readyState===e.CLOSED||(this._paused=!1,this._receiver._writableState.needDrain||this._socket.resume())}send(t,r,n){if(this.readyState===e.CONNECTING)throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");if(typeof r=="function"&&(n=r,r={}),typeof t=="number"&&(t=t.toString()),this.readyState!==e.OPEN){Lr(this,t,n);return}let s={binary:typeof t!="string",mask:!this._isServer,compress:!0,fin:!0,...r};this._extensions[Fe.extensionName]||(s.compress=!1),this._sender.send(t||En,s,n)}terminate(){if(this.readyState!==e.CLOSED){if(this.readyState===e.CONNECTING){me(this,this._req,"WebSocket was closed before the connection was established");return}this._socket&&(this._readyState=e.CLOSING,this._socket.destroy())}}};Object.defineProperty(V,"CONNECTING",{enumerable:!0,value:Ae.indexOf("CONNECTING")});Object.defineProperty(V.prototype,"CONNECTING",{enumerable:!0,value:Ae.indexOf("CONNECTING")});Object.defineProperty(V,"OPEN",{enumerable:!0,value:Ae.indexOf("OPEN")});Object.defineProperty(V.prototype,"OPEN",{enumerable:!0,value:Ae.indexOf("OPEN")});Object.defineProperty(V,"CLOSING",{enumerable:!0,value:Ae.indexOf("CLOSING")});Object.defineProperty(V.prototype,"CLOSING",{enumerable:!0,value:Ae.indexOf("CLOSING")});Object.defineProperty(V,"CLOSED",{enumerable:!0,value:Ae.indexOf("CLOSED")});Object.defineProperty(V.prototype,"CLOSED",{enumerable:!0,value:Ae.indexOf("CLOSED")});["binaryType","bufferedAmount","extensions","isPaused","protocol","readyState","url"].forEach(e=>{Object.defineProperty(V.prototype,e,{enumerable:!0})});["open","error","close","message"].forEach(e=>{Object.defineProperty(V.prototype,`on${e}`,{enumerable:!0,get(){for(let t of this.listeners(e))if(t[Or])return t[Fd];return null},set(t){for(let r of this.listeners(e))if(r[Or]){this.removeListener(e,r);break}typeof t=="function"&&this.addEventListener(e,t,{[Or]:!0})}})});V.prototype.addEventListener=qd;V.prototype.removeEventListener=Vd;Qo.exports=V;function Ko(e,t,r,n){let s={allowSynchronousEvents:!0,autoPong:!0,closeTimeout:Ud,protocolVersion:$r[1],maxBufferedChunks:262144,maxFragments:16384,maxPayload:104857600,skipUTF8Validation:!1,perMessageDeflate:!0,followRedirects:!1,maxRedirects:10,...n,socketPath:void 0,hostname:void 0,protocol:void 0,timeout:void 0,method:"GET",host:void 0,path:void 0,port:void 0};if(e._autoPong=s.autoPong,e._closeTimeout=s.closeTimeout,!$r.includes(s.protocolVersion))throw new RangeError(`Unsupported protocol version: ${s.protocolVersion} (supported versions: ${$r.join(", ")})`);let o;if(t instanceof Tr)o=t;else try{o=new Tr(t)}catch{throw new SyntaxError(`Invalid URL: ${t}`)}o.protocol==="http:"?o.protocol="ws:":o.protocol==="https:"&&(o.protocol="wss:"),e._url=o.href;let i=o.protocol==="wss:",a=o.protocol==="ws+unix:",d;if(o.protocol!=="ws:"&&!i&&!a?d=`The URL's protocol must be one of "ws:", "wss:", "http:", "https:", or "ws+unix:"`:a&&!o.pathname?d="The URL's pathname is empty":o.hash&&(d="The URL contains a fragment identifier"),d){let h=new SyntaxError(d);if(e._redirects===0)throw h;Nn(e,h);return}let l=i?443:80,c=Ad(16).toString("base64"),u=i?Id.request:Rd.request,f=new Set,g;if(s.createConnection=s.createConnection||(i?Xd:zd),s.defaultPort=s.defaultPort||l,s.port=o.port||l,s.host=o.hostname.startsWith("[")?o.hostname.slice(1,-1):o.hostname,s.headers={...s.headers,"Sec-WebSocket-Version":s.protocolVersion,"Sec-WebSocket-Key":c,Connection:"Upgrade",Upgrade:"websocket"},s.path=o.pathname+o.search,s.timeout=s.handshakeTimeout,s.perMessageDeflate&&(g=new Fe({...s.perMessageDeflate,isServer:!1,maxPayload:s.maxPayload}),s.headers["Sec-WebSocket-Extensions"]=Hd({[Fe.extensionName]:g.offer()})),r.length){for(let h of r){if(typeof h!="string"||!Jd.test(h)||f.has(h))throw new SyntaxError("An invalid or duplicated subprotocol was specified");f.add(h)}s.headers["Sec-WebSocket-Protocol"]=r.join(",")}if(s.origin&&(s.protocolVersion<13?s.headers["Sec-WebSocket-Origin"]=s.origin:s.headers.Origin=s.origin),(o.username||o.password)&&(s.auth=`${o.username}:${o.password}`),a){let h=s.path.split(":");s.socketPath=h[0],s.path=h[1]}let p;if(s.followRedirects){if(e._redirects===0){e._originalIpc=a,e._originalSecure=i,e._originalHostOrSocketPath=a?s.socketPath:o.host;let h=n&&n.headers;if(n={...n,headers:{}},h)for(let[m,b]of Object.entries(h))n.headers[m.toLowerCase()]=b}else if(e.listenerCount("redirect")===0){let h=a?e._originalIpc?s.socketPath===e._originalHostOrSocketPath:!1:e._originalIpc?!1:o.host===e._originalHostOrSocketPath;(!h||e._originalSecure&&!i)&&(delete s.headers.authorization,delete s.headers.cookie,h||delete s.headers.host,s.auth=void 0)}s.auth&&!n.headers.authorization&&(n.headers.authorization="Basic "+Buffer.from(s.auth).toString("base64")),p=e._req=u(s),e._redirects&&e.emit("redirect",e.url,p)}else p=e._req=u(s);s.timeout&&p.on("timeout",()=>{me(e,p,"Opening handshake has timed out")}),p.on("error",h=>{p===null||p[Go]||(p=e._req=null,Nn(e,h))}),p.on("response",h=>{let m=h.headers.location,b=h.statusCode;if(m&&s.followRedirects&&b>=300&&b<400){if(++e._redirects>s.maxRedirects){me(e,p,"Maximum redirects exceeded");return}p.abort();let R;try{R=new Tr(m,t)}catch{let N=new SyntaxError(`Invalid URL: ${m}`);Nn(e,N);return}Ko(e,R,r,n)}else e.emit("unexpected-response",p,h)||me(e,p,`Unexpected server response: ${h.statusCode}`)}),p.on("upgrade",(h,m,b)=>{if(e.emit("upgrade",h),e.readyState!==V.CONNECTING)return;p=e._req=null;let R=h.headers.upgrade;if(R===void 0||R.toLowerCase()!=="websocket"){me(e,m,"Invalid Upgrade header");return}let w=Md("sha1").update(c+Bd).digest("base64");if(h.headers["sec-websocket-accept"]!==w){me(e,m,"Invalid Sec-WebSocket-Accept header");return}let N=h.headers["sec-websocket-protocol"],$;if(N!==void 0?f.size?f.has(N)||($="Server sent an invalid subprotocol"):$="Server sent a subprotocol but none was requested":f.size&&($="Server sent no subprotocol"),$){me(e,m,$);return}N&&(e._protocol=N);let O=h.headers["sec-websocket-extensions"];if(O!==void 0){if(!g){me(e,m,"Server sent a Sec-WebSocket-Extensions header but no extension was requested");return}let E;try{E=Gd(O)}catch{me(e,m,"Invalid Sec-WebSocket-Extensions header");return}let X=Object.keys(E);if(X.length!==1||X[0]!==Fe.extensionName){me(e,m,"Server indicated an extension that was not requested");return}try{g.accept(E[Fe.extensionName])}catch{me(e,m,"Invalid Sec-WebSocket-Extensions header");return}e._extensions[Fe.extensionName]=g}e.setSocket(m,b,{allowSynchronousEvents:s.allowSynchronousEvents,generateMask:s.generateMask,maxBufferedChunks:s.maxBufferedChunks,maxFragments:s.maxFragments,maxPayload:s.maxPayload,skipUTF8Validation:s.skipUTF8Validation})}),s.finishRequest?s.finishRequest(p,e):p.end()}function Nn(e,t){e._readyState=V.CLOSING,e._errorEmitted=!0,e.emit("error",t),e.emitClose()}function zd(e){return e.path=e.socketPath,Vo.connect(e)}function Xd(e){return e.path=void 0,!e.servername&&e.servername!==""&&(e.servername=Vo.isIP(e.host)?"":e.host),Pd.connect(e)}function me(e,t,r){e._readyState=V.CLOSING;let n=new Error(r);Error.captureStackTrace(n,me),t.setHeader?(t[Go]=!0,t.abort(),t.socket&&!t.socket.destroyed&&t.socket.destroy(),process.nextTick(Nn,e,n)):(t.destroy(n),t.once("error",e.emit.bind(e,"error")),t.once("close",e.emitClose.bind(e)))}function Lr(e,t,r){if(t){let n=Dd(t)?t.size:Kd(t).length;e._socket?e._sender._bufferedBytes+=n:e._bufferedAmount+=n}if(r){let n=new Error(`WebSocket is not open: readyState ${e.readyState} (${Ae[e.readyState]})`);process.nextTick(r,n)}}function Yd(e,t){let r=this[ne];r._closeFrameReceived=!0,r._closeMessage=t,r._closeCode=e,r._socket[ne]!==void 0&&(r._socket.removeListener("data",Tn),process.nextTick(Jo,r._socket),e===1005?r.close():r.close(e,t))}function Zd(){let e=this[ne];e.isPaused||e._socket.resume()}function Qd(e){let t=this[ne];t._socket[ne]!==void 0&&(t._socket.removeListener("data",Tn),process.nextTick(Jo,t._socket),t.close(e[Wd])),t._errorEmitted||(t._errorEmitted=!0,t.emit("error",e))}function qo(){this[ne].emitClose()}function ec(e,t){this[ne].emit("message",e,t)}function tc(e){let t=this[ne];t._autoPong&&t.pong(e,!this._isServer,Ho),t.emit("ping",e)}function nc(e){this[ne].emit("pong",e)}function Jo(e){e.resume()}function rc(e){let t=this[ne];t.readyState!==V.CLOSED&&(t.readyState===V.OPEN&&(t._readyState=V.CLOSING,zo(t)),this._socket.end(),t._errorEmitted||(t._errorEmitted=!0,t.emit("error",e)))}function zo(e){e._closeTimer=setTimeout(e._socket.destroy.bind(e._socket),e._closeTimeout)}function Xo(){let e=this[ne];if(this.removeListener("close",Xo),this.removeListener("data",Tn),this.removeListener("end",Yo),e._readyState=V.CLOSING,!this._readableState.endEmitted&&!e._closeFrameReceived&&!e._receiver._writableState.errorEmitted&&this._readableState.length!==0){let t=this.read(this._readableState.length);e._receiver.write(t)}e._receiver.end(),this[ne]=void 0,clearTimeout(e._closeTimer),e._receiver._writableState.finished||e._receiver._writableState.errorEmitted?e.emitClose():(e._receiver.on("error",qo),e._receiver.on("finish",qo))}function Tn(e){this[ne]._receiver.write(e)||this.pause()}function Yo(){let e=this[ne];e._readyState=V.CLOSING,e._receiver.end(),this.end()}function Zo(){let e=this[ne];this.removeListener("error",Zo),this.on("error",Ho),e&&(e._readyState=V.CLOSING,this.destroy())}});var ri=pe((rf,ni)=>{"use strict";var nf=On(),{Duplex:sc}=require("stream");function ei(e){e.emit("close")}function oc(){!this.destroyed&&this._writableState.finished&&this.destroy()}function ti(e){this.removeListener("error",ti),this.destroy(),this.listenerCount("error")===0&&this.emit("error",e)}function ic(e,t){let r=!0,n=new sc({...t,autoDestroy:!1,emitClose:!1,objectMode:!1,writableObjectMode:!1});return e.on("message",function(o,i){let a=!i&&n._readableState.objectMode?o.toString():o;n.push(a)||e.pause()}),e.once("error",function(o){n.destroyed||(r=!1,n.destroy(o))}),e.once("close",function(){n.destroyed||n.push(null)}),n._destroy=function(s,o){if(e.readyState===e.CLOSED){o(s),process.nextTick(ei,n);return}let i=!1;e.once("error",function(d){i=!0,o(d)}),e.once("close",function(){i||o(s),process.nextTick(ei,n)}),r&&e.terminate()},n._final=function(s){if(e.readyState===e.CONNECTING){e.once("open",function(){n._final(s)});return}e._socket!==null&&(e._socket._writableState.finished?(s(),n._readableState.endEmitted&&n.destroy()):(e._socket.once("finish",function(){s()}),e.close()))},n._read=function(){e.isPaused&&e.resume()},n._write=function(s,o,i){if(e.readyState===e.CONNECTING){e.once("open",function(){n._write(s,o,i)});return}e.send(s,i)},n.on("end",oc),n.on("error",ti),n}ni.exports=ic});var Ir=pe((sf,si)=>{"use strict";var{tokenChars:ac}=yt();function dc(e){let t=new Set,r=-1,n=-1,s=0;for(s;s<e.length;s++){let i=e.charCodeAt(s);if(n===-1&&ac[i]===1)r===-1&&(r=s);else if(s!==0&&(i===32||i===9))n===-1&&r!==-1&&(n=s);else if(i===44){if(r===-1)throw new SyntaxError(`Unexpected character at index ${s}`);n===-1&&(n=s);let a=e.slice(r,n);if(t.has(a))throw new SyntaxError(`The "${a}" subprotocol is duplicated`);t.add(a),r=n=-1}else throw new SyntaxError(`Unexpected character at index ${s}`)}if(r===-1||n!==-1)throw new SyntaxError("Unexpected end of input");let o=e.slice(r,s);if(t.has(o))throw new SyntaxError(`The "${o}" subprotocol is duplicated`);return t.add(o),t}si.exports={parse:dc}});var ui=pe((af,li)=>{"use strict";var cc=require("events"),$n=require("http"),{Duplex:of}=require("stream"),{createHash:lc}=require("crypto"),oi=Sn(),et=mt(),uc=Ir(),fc=On(),{CLOSE_TIMEOUT:pc,GUID:hc,kWebSocket:gc}=Ie(),mc=/^[+/0-9A-Za-z]{22}==$/,ii=0,ai=1,ci=2,Rr=class extends cc{constructor(t,r){if(super(),t={allowSynchronousEvents:!0,autoPong:!0,maxBufferedChunks:256*1024,maxFragments:16*1024,maxPayload:100*1024*1024,skipUTF8Validation:!1,perMessageDeflate:!1,handleProtocols:null,clientTracking:!0,closeTimeout:pc,verifyClient:null,noServer:!1,backlog:null,server:null,host:null,path:null,port:null,WebSocket:fc,...t},t.port==null&&!t.server&&!t.noServer||t.port!=null&&(t.server||t.noServer)||t.server&&t.noServer)throw new TypeError('One and only one of the "port", "server", or "noServer" options must be specified');if(t.port!=null?(this._server=$n.createServer((n,s)=>{let o=$n.STATUS_CODES[426];s.writeHead(426,{"Content-Length":o.length,"Content-Type":"text/plain"}),s.end(o)}),this._server.listen(t.port,t.host,t.backlog,r)):t.server&&(this._server=t.server),this._server){let n=this.emit.bind(this,"connection");this._removeListeners=yc(this._server,{listening:this.emit.bind(this,"listening"),error:this.emit.bind(this,"error"),upgrade:(s,o,i)=>{this.handleUpgrade(s,o,i,n)}})}t.perMessageDeflate===!0&&(t.perMessageDeflate={}),t.clientTracking&&(this.clients=new Set,this._shouldEmitClose=!1),this.options=t,this._state=ii}address(){if(this.options.noServer)throw new Error('The server is operating in "noServer" mode');return this._server?this._server.address():null}close(t){if(this._state===ci){t&&this.once("close",()=>{t(new Error("The server is not running"))}),process.nextTick(qt,this);return}if(t&&this.once("close",t),this._state!==ai)if(this._state=ai,this.options.noServer||this.options.server)this._server&&(this._removeListeners(),this._removeListeners=this._server=null),this.clients?this.clients.size?this._shouldEmitClose=!0:process.nextTick(qt,this):process.nextTick(qt,this);else{let r=this._server;this._removeListeners(),this._removeListeners=this._server=null,r.close(()=>{qt(this)})}}shouldHandle(t){if(this.options.path){let r=t.url.indexOf("?");if((r!==-1?t.url.slice(0,r):t.url)!==this.options.path)return!1}return!0}handleUpgrade(t,r,n,s){r.on("error",di);let o=t.headers["sec-websocket-key"],i=t.headers.upgrade,a=+t.headers["sec-websocket-version"];if(t.method!=="GET"){tt(this,t,r,405,"Invalid HTTP method");return}if(i===void 0||i.toLowerCase()!=="websocket"){tt(this,t,r,400,"Invalid Upgrade header");return}if(o===void 0||!mc.test(o)){tt(this,t,r,400,"Missing or invalid Sec-WebSocket-Key header");return}if(a!==13&&a!==8){tt(this,t,r,400,"Missing or invalid Sec-WebSocket-Version header",{"Sec-WebSocket-Version":"13, 8"});return}if(!this.shouldHandle(t)){Vt(r,400);return}let d=t.headers["sec-websocket-protocol"],l=new Set;if(d!==void 0)try{l=uc.parse(d)}catch{tt(this,t,r,400,"Invalid Sec-WebSocket-Protocol header");return}let c=t.headers["sec-websocket-extensions"],u={};if(this.options.perMessageDeflate&&c!==void 0){let f=new et({...this.options.perMessageDeflate,isServer:!0,maxPayload:this.options.maxPayload});try{let g=oi.parse(c);g[et.extensionName]&&(f.accept(g[et.extensionName]),u[et.extensionName]=f)}catch{tt(this,t,r,400,"Invalid or unacceptable Sec-WebSocket-Extensions header");return}}if(this.options.verifyClient){let f={origin:t.headers[`${a===8?"sec-websocket-origin":"origin"}`],secure:!!(t.socket.authorized||t.socket.encrypted),req:t};if(this.options.verifyClient.length===2){this.options.verifyClient(f,(g,p,h,m)=>{if(!g)return Vt(r,p||401,h,m);this.completeUpgrade(u,o,l,t,r,n,s)});return}if(!this.options.verifyClient(f))return Vt(r,401)}this.completeUpgrade(u,o,l,t,r,n,s)}completeUpgrade(t,r,n,s,o,i,a){if(!o.readable||!o.writable)return o.destroy();if(o[gc])throw new Error("server.handleUpgrade() was called more than once with the same socket, possibly due to a misconfiguration");if(this._state>ii)return Vt(o,503);let l=["HTTP/1.1 101 Switching Protocols","Upgrade: websocket","Connection: Upgrade",`Sec-WebSocket-Accept: ${lc("sha1").update(r+hc).digest("base64")}`],c=new this.options.WebSocket(null,void 0,this.options);if(n.size){let u=this.options.handleProtocols?this.options.handleProtocols(n,s):n.values().next().value;u&&(l.push(`Sec-WebSocket-Protocol: ${u}`),c._protocol=u)}if(t[et.extensionName]){let u=t[et.extensionName].params,f=oi.format({[et.extensionName]:[u]});l.push(`Sec-WebSocket-Extensions: ${f}`),c._extensions=t}this.emit("headers",l,s),o.write(l.concat(`\r
-`).join(`\r
-`)),o.removeListener("error",di),c.setSocket(o,i,{allowSynchronousEvents:this.options.allowSynchronousEvents,maxBufferedChunks:this.options.maxBufferedChunks,maxFragments:this.options.maxFragments,maxPayload:this.options.maxPayload,skipUTF8Validation:this.options.skipUTF8Validation}),this.clients&&(this.clients.add(c),c.on("close",()=>{this.clients.delete(c),this._shouldEmitClose&&!this.clients.size&&process.nextTick(qt,this)})),a(c,s)}};li.exports=Rr;function yc(e,t){for(let r of Object.keys(t))e.on(r,t[r]);return function(){for(let n of Object.keys(t))e.removeListener(n,t[n])}}function qt(e){e._state=ci,e.emit("close")}function di(){this.destroy()}function Vt(e,t,r,n){r=r||$n.STATUS_CODES[t],n={Connection:"close","Content-Type":"text/html","Content-Length":Buffer.byteLength(r),...n},e.once("finish",e.destroy),e.end(`HTTP/1.1 ${t} ${$n.STATUS_CODES[t]}\r
-`+Object.keys(n).map(s=>`${s}: ${n[s]}`).join(`\r
-`)+`\r
-\r
-`+r)}function tt(e,t,r,n,s,o){if(e.listenerCount("wsClientError")){let i=new Error(s);Error.captureStackTrace(i,tt),e.emit("wsClientError",i,r,t)}else Vt(r,n,s,o)}});var de=U(require("fs/promises")),P=U(require("path")),qe=U(require("os")),Gi=U(require("readline")),Kt=U(require("crypto"));function ss(e){return typeof e=="object"&&e!==null&&!Array.isArray(e)&&Object.values(e).every(t=>typeof t=="string")}var os={".mp4":"video/mp4",".m4v":"video/mp4",".webm":"video/webm",".ogv":"video/ogg",".mov":"video/quicktime",".mkv":"video/x-matroska"},is={".mp3":"audio/mpeg",".wav":"audio/wav",".ogg":"audio/ogg",".oga":"audio/ogg",".opus":"audio/ogg",".m4a":"audio/mp4",".aac":"audio/aac",".flac":"audio/flac"};var la=["#4cc8a0","#d9a23f","#7aa2f7","#e5707a","#bb9af7","#9ece6a"];function as(e){return e%la.length}function Yt(e){switch(e.type){case"text":return"N";case"link":return"L";case"cell":return"C";case"kernel":return"K";case"code":return"E";case"chat":return"A";case"portal":return"R";case"noderef":return"D";case"knowledge":return"W";case"file":{let t=e.file.toLowerCase();return t.endsWith(".ipynb")?"J":t.endsWith(".md")?"M":t.endsWith(".py")?"P":t.endsWith(".yaml")||t.endsWith(".yml")?"Y":/\.(png|jpg|jpeg|gif|svg|webp)$/.test(t)?"I":"F"}default:return"X"}}function ds(e){let t=new Set;for(let r of e)r.nodeLabel&&t.add(r.nodeLabel);return t}function Zt(e,t){let r=1;for(;t.has(`${e}${r}`);)r++;return`${e}${r}`}function cs(e){if(!e.some(n=>!n.nodeLabel&&n.type!=="group"))return e;let r=ds(e);return e.map(n=>{if(n.nodeLabel||n.type==="group")return n;let s=Zt(Yt(n),r);return r.add(s),{...n,nodeLabel:s}})}function St(e,t){if(e.nodeLabel)return e;let r=ds(t),n=Zt(Yt(e),r);return{...e,nodeLabel:n}}var L=100;var W={text:{w:700,h:300},code:{w:700,h:100},link:{w:300,h:100},portal:{w:200,h:200},kernel:{w:140,h:160},file:{w:700,h:700},knowledge:{w:700,h:300}};var ls=2*W.text.h+2*L,us=L,ql=W.text.w,Vl=W.text.h,Hl=2*1024*1024,Gl=200*1024,Kl=10*1024*1024;var Qt=W.code.h,en=900,Et=50,tn=600,Nt=1400,ot=900,fs=300,ps=18,hs=39;function _(e){return Math.round(e/L)*L}function Tt(e,t){return{x:Math.max(0,e),y:Math.max(0,t)}}var ua=L;function Je(e){return e.type==="group"}function _e(e){return[...e].sort((t,r)=>t.y-r.y)}function fa(e,t){let r=0;for(let n=0;n<e.length;n++)e[n].y<=t&&(r=n);return r}function Ot(e){let t=new Map;return e.forEach((r,n)=>{for(let s of r.folded??[])t.set(s,n)}),t}function $t(e,t,r){return r.get(t.id)??fa(e,t.y)}function se(e,t){if(t.length===0)return[];let r=_e(t),n=Ot(r),s=r.map(()=>[]),o=r.map(()=>[]),i=r.map(()=>-1/0);for(let a of e){if(Je(a))continue;let d=$t(r,a,n);s[d].push(a.id),!n.has(a.id)&&(o[d].push(a),a.y+a.height>i[d]&&(i[d]=a.y+a.height))}return r.map((a,d)=>{let l=r[d+1],c=i[d]>-1/0,u=l?l.y:a.folded?a.y+nn(a,o[d]):(c?i[d]:a.y)+ua;return{...a,label:`S${d+1}`,index:d,memberIds:s[d],top:a.y,bottom:u}})}function pa(e,t){let r=e.y;for(let n of t)n.y+n.height>r&&(r=n.y+n.height);return r}function nn(e,t){let r=pa(e,t)+L-e.y,n=Math.max(e.folded?us:ls,r);return Math.ceil(n/L)*L}function gs(e,t,r){let n=t.filter(p=>!Je(p)),s={laneShifts:{},nodeShifts:{}},o=_e(e);if(o.length===0)return s;let i=o[0].y!==0?-o[0].y:0;if(o.length<2)return i?{laneShifts:{[o[0].id]:i},nodeShifts:{}}:s;let a=Ot(o),d=new Map([...a,...r??[]]),l=o.map(()=>[]),c=new Map;for(let p of n){let h=$t(o,p,d);c.set(p.id,h),a.has(p.id)||l[h].push(p)}let u={},f=0;for(let p=0;p<o.length-1;p++){let h=p===0?{...o[0],y:0}:o[p],m=o[p+1].y-h.y;f+=nn(h,l[p])-m,f!==0&&(u[o[p+1].id]=f)}if(i===0&&Object.keys(u).length===0)return s;let g={};for(let p of n){let h=u[o[c.get(p.id)].id];h&&(g[p.id]=h)}return{laneShifts:i?{[o[0].id]:i,...u}:u,nodeShifts:g}}function ms(e,t,r){let n=_e(e),s=n.findIndex(d=>d.id===r);if(s<0||!n[s].folded)return{laneShifts:{},nodeShifts:{},lanes:e};let o=new Map(n[s].folded.map(d=>[d,s])),i=n.map((d,l)=>{if(l!==s)return d;let{folded:c,...u}=d;return u}),a=gs(i,t,o);return{...a,lanes:i.map(d=>a.laneShifts[d.id]?{...d,y:d.y+a.laneShifts[d.id]}:d)}}function oe(e,t,r){let n=e.metadata?.sections??[];if(n.length===0)return e.nodes.every(Je)?e:{...e,metadata:{...e.metadata,sections:[{id:`sec-${t.toString(36)}`,y:0,createdAt:t}]}};let s=gs(n,e.nodes,r);return Object.keys(s.laneShifts).length===0?e:{...e,nodes:e.nodes.map(o=>s.nodeShifts[o.id]?{...o,y:o.y+s.nodeShifts[o.id]}:o),metadata:{...e.metadata,sections:_e(n).map(o=>s.laneShifts[o.id]?{...o,y:o.y+s.laneShifts[o.id]}:o)}}}function Wn(e,t){let r=!1,n=e.map(s=>{if(!s.folded)return s;let o=s.folded.filter(i=>!t.has(i));return o.length===s.folded.length?s:(r=!0,{...s,folded:o})});return r?n:e}function it(e,t){let r=t.trim(),n=_e(e),s=n.find(i=>i.id===r);if(s)return s;let o=/^s(\d+)$/i.exec(r);return o?n[Number(o[1])-1]??null:null}function qn(e,t,r,n=`sec-${r.toString(36)}`){let s=_(t);if(t<0||e.some(i=>i.y===s))return e;let o=n;for(let i=2;e.some(a=>a.id===o);i++)o=`${n}-${i}`;return _e([...e,{id:o,y:s,createdAt:r}])}function ys(e,t,r){let n=se(t,e).find(s=>s.id===r);return!n||n.folded?e:e.map(s=>s.id===r?{...s,folded:n.memberIds}:s)}function Lt(e,t,r){let n=e.findIndex(s=>s.folded?.includes(t));return n<0||e[n].folded?.includes(r)?e:e.map((s,o)=>o===n?{...s,folded:[...s.folded??[],r]}:s)}function ha(e,t){if(e.length===0)return-1/0;let r=_e(e),n=Ot(r);return r[$t(r,t,n)].y}function Vn(e,t,r=140){let o=Math.max(ha(e,t),Math.round(t.y+(t.height-320)/2));return{x:Math.round(t.x+t.width+r),y:o,width:480,height:320}}function ws(e){let t=_e(e);return t.length===0||t[0].y===0?e:t.map((r,n)=>n===0?{...r,y:0}:r)}function bs(e,t,r){let n=se(e,t).find(o=>o.id===r);if(!n)return[];let s=new Set(n.memberIds);return e.filter(o=>o.type==="code"&&s.has(o.id)).sort((o,i)=>o.y-i.y||o.x-i.x).map(o=>o.id)}function Hn(e,t,r){let n=new Set([e]),s=[e];for(;s.length;){let o=s.shift();for(let i of t){let a=i.fromNode===o?i.toNode:i.toNode===o?i.fromNode:null;if(!(a===null||n.has(a))){if(r(a))return a;n.add(a),s.push(a)}}}return null}function ga(e,t,r,n){let s=Hn(e,t,r);if(s===null)return[];let o=new Map([[s,0]]),i=[s];for(;i.length;){let c=i.shift(),u=o.get(c)??0;for(let f of t){let g=f.fromNode===c?f.toNode:f.toNode===c?f.fromNode:null;g===null||o.has(g)||(o.set(g,u+1),i.push(g))}}let a=new Set,d=[e],l=new Set([e]);for(;d.length;){let c=d.shift(),u=o.get(c);if(u!==void 0)for(let f of t){let g=f.fromNode===c?f.toNode:f.toNode===c?f.fromNode:null;if(g===null||l.has(g))continue;let p=o.get(g);p===void 0||p>=u||(l.add(g),n(g)&&(a.add(g),d.push(g)))}}return[...a].sort((c,u)=>(o.get(c)??0)-(o.get(u)??0))}function rn(e){return{nodes:e.nodes,edges:e.edges,sections:e.metadata?.sections,kernels:e.metadata?.kernels}}function vs(e){let t=new Set((e.kernels??[]).map(o=>o.id)),r=new Set(e.nodes.filter(o=>o.type==="kernel").map(o=>o.id)),n=_e(e.sections??[]),s=Ot(n);return o=>{if(n.length===0)return null;let i=n[$t(n,o,s)];return i.kernelId&&(t.has(i.kernelId)||r.has(i.kernelId))?i.kernelId:null}}function Gn(e){let t=new Map(e.nodes.map(o=>[o.id,o])),r=new Map,n=o=>t.get(o)?.type==="kernel",s=vs(e);return o=>{let i=r.get(o);if(i!==void 0)return i;let a=Hn(o,e.edges,n),d=t.get(o),l=a??(d?s(d):null);return r.set(o,l),l}}function ks(e,t){return Gn(t)(e)}function xs(e,t){let r=Gn(t);return t.nodes.filter(n=>n.type==="code"&&r(n.id)===e).map(n=>n.id)}function at(e,t){let r=e.metadata?.kernels?.find(s=>s.id===t);if(r)return r;let n=e.nodes.find(s=>s.id===t&&s.type==="kernel");return n||null}function _s(e,t){let r=new Map(t.nodes.map(f=>[f.id,f])),n=f=>r.get(f)?.type==="kernel",s=f=>r.get(f)?.type==="code";if(Hn(e,t.edges,n))return ga(e,t.edges,n,s);let i=Gn(t)(e);if(!i)return[];let a=f=>{let g=r.get(f);return{y:g?.y??0,x:g?.x??0}},d=(f,g)=>{let p=a(f),h=a(g);return p.y<h.y||p.y===h.y&&p.x<h.x},l=new Set([e]),c=[e];for(;c.length;){let f=c.shift();for(let g of t.edges){let p=g.fromNode===f?g.toNode:g.toNode===f?g.fromNode:null;p===null||l.has(p)||!s(p)||!d(p,f)||(l.add(p),c.push(p))}}let u=vs(t);return[...l].filter(f=>f!==e).filter(f=>u(r.get(f))===i).sort((f,g)=>{let p=a(f),h=a(g);return p.y-h.y||p.x-h.x})}var Ne=e=>new Map(e.map(t=>[t.id,t])),It=e=>Math.ceil(e/L)*L;function Kn(e){let t=Math.ceil(Math.max(0,e)/Et)*Et;return Math.min(en,Math.max(Qt,t))}function Jn(e){return e.split(`
-`).length*ps+hs}function lt(e){let t=new Map,r=new Set(e.map(n=>n.id));for(let n of e)n.type==="code"&&n.outputNodeId&&r.has(n.outputNodeId)&&t.set(n.outputNodeId,n.id);return t}var we=(e,t)=>!t.has(e.id)&&e.type!=="kernel";function Ee(e,t){let r=Ne(e),n=lt(e),s=new Map;for(let o of t){if(o.keepRow!==!0||(o.fromSide??"right")!=="right"||(o.toSide??"left")!=="left")continue;let i=r.get(o.fromNode),a=r.get(o.toNode);if(!i||!a||!we(a,n)||i.type==="kernel")continue;let d=r.get(n.get(i.id)??"")??i;if(_(i.x)>=_(a.x)||_(d.x)>=_(a.x))continue;let l=s.get(a.id);(!l||_(d.x)<_(l.x)||_(d.x)===_(l.x)&&d.id<l.id)&&s.set(a.id,d)}return new Map([...s].map(([o,i])=>[o,i.id]))}function sn(e,t,r){let n=r?e.map(l=>{let c=r.get(l.id);return c?{...l,x:c.x,y:c.y}:l}):e,s=Ne(n),o=Ne(e),i=lt(n),a=Ee(e,t),d=new Map;for(let l of t){if(l.fromSide!=="bottom"||l.toSide!=="top")continue;let c=s.get(l.fromNode),u=s.get(l.toNode);if(!c||!u||!we(u,i)||c.type==="kernel"||_(c.x)===_(u.x)||u.y<c.y+c.h||c.x>=u.x+u.w||u.x>=c.x+c.w)continue;let f=o.get(u.id);if(e.filter(h=>we(h,i)&&_(h.x)===_(f.x)&&h.y>=f.y).some(h=>Xn(h.id,c.id,a)))continue;let p=d.get(c.id)??[];p.includes(u.id)||p.push(u.id),d.set(c.id,p)}return d}function Ts(e,t,r){let n=t.map(p=>r.has(p.id)?{...p,keepRow:!0}:p),s=Ee(e,n),o=sn(e,n),i=t.map(p=>r.has(p.id)?{...p,keepRow:!1}:p),a=Ee(e,i),d=sn(e,i),l=Ne(e),c=(p,h)=>p[h.id]?.y??h.y,u=new Map,f=new Map,g=new Set;for(let p of n){if(!r.has(p.id))continue;let h=Ee(e,[p]).get(p.toNode);if(h===void 0||s.get(p.toNode)!==h)continue;let m=f.get(p.toNode);if(m===void 0){let b=l.get(p.toNode),R=on(e,{columnX:b.x,riders:s,hanging:o});m=c(R,b)===b.y;let w=_(b.x),N=[...a.keys()].map($=>l.get($)).filter($=>$.id!==b.id&&_($.x)===w);if(m&&N.length>0){let $=u.get(w)??on(e,{columnX:w,riders:a,hanging:d});u.set(w,$),m=N.every(O=>c(R,O)===c($,O))}f.set(p.toNode,m)}m&&g.add(p.id)}return g}function an(e,t,r){return Ts(e,[...t.filter(n=>n.id!==r.id),r],new Set([r.id])).has(r.id)}function Os(e,t,r){let n=new Set(r.filter(i=>i.keepRow===void 0).map(i=>i.id));if(n.size===0)return r;let s=t.length?se(e,t).map(i=>new Set(i.memberIds)):[new Set(e.map(i=>i.id))],o=new Set;for(let i of s)for(let a of Ts(Te(e.filter(d=>i.has(d.id))),r,n))o.add(a);return o.size?r.map(i=>o.has(i.id)?{...i,keepRow:!0}:i):r}function dt(e,t=new Set){let r=lt(e),n=new Map;for(let o of e){if(!we(o,r))continue;let i=_(o.x),a=n.get(i);a?a.push(o):n.set(i,[o])}let s=[...n.entries()].sort((o,i)=>o[0]-i[0]).map(([o,i])=>(i.sort((a,d)=>a.y-d.y||Number(t.has(d.id))-Number(t.has(a.id))||a.id.localeCompare(d.id)),{x:o,cells:i}));return s.map((o,i)=>{let a=s[i+1]?.x,d=a===void 0?o.cells:o.cells.filter(c=>o.x+c.w+L<=a),l=(d.length>0?d:o.cells).map(c=>c.w);return{x:o.x,width:Math.max(...l),cellIds:o.cells.map(c=>c.id)}})}function ct(e,t){let r=Ne(e);return t.map(n=>{let s=tn,o=0,i=!1,a=!1,d=0;for(let u of n.cellIds){let f=r.get(u);f?.type==="code"&&(i=!0,d=Math.max(d,f.w));let g=r.get(f?.outputNodeId??"");g&&(a=!0,s=Math.max(s,g.w),o=Math.max(o,g.x+g.w))}let l=n.x+Math.max(n.width,d)+L,c=i?Math.max(l+s,o):n.x+n.width;return{column:n,outputX:l,outputW:s,right:c,hasOutput:a}})}function zn(e,t){let r=e.x+e.w+L<=t.x||t.x+t.w+L<=e.x,n=e.y+e.h+L<=t.y||t.y+t.h+L<=e.y;return!(r||n)}function ma(e,t,r){let n=new Set(e.column.cellIds);return t.filter(s=>!n.has(s.id)&&s.type!=="kernel"&&!n.has(r.get(s.id)??""))}function Se(e,t,r,n,s){let o=e;for(let i of n){let a=s?.has(i.id)??!1;i.x+i.w+(i.x<t||a?L:0)<=t||t+r.w+(a?L:0)<=i.x||i.y+i.h+L<=o||o+r.h+L<=i.y||(o=i.y+i.h+L)}return o}function $s(e,t,r){let n=_(e.x),s=Math.min(...t.filter(o=>we(o,r)&&_(o.x)>n).map(o=>_(o.x)));return n+e.w+L>s}function Ls(e,t,r){let n=r.get(t.get(e.id)??"");return n!==void 0&&_(n.x)!==_(e.x)}function Ss(e,t,r,n){let s=n.get(r.get(e.id)??"");if(s===void 0||_(s.x)===_(e.x)||Xn(t,e.id,r))return!1;let o=n.get(t);if(!o)return!0;let i=new Set;for(let a=r.get(e.id);a!==void 0&&!i.has(a);a=r.get(a)){i.add(a);let d=n.get(a);if(d&&_(d.x)===_(o.x)&&d.y>o.y)return!1}return!0}function Is(e,t,r,n,s,o,i=()=>!0,a={held:new Set,noBump:new Set,placed:new Set}){let{held:d,noBump:l,placed:c}=a,u=o,f=e.column.x,g=(v,S,K)=>i(v.id,S,K)?e.outputX:Math.max(S.x,e.outputX),p=(v,S,K=S)=>{let J=v.y;(f!==v.x||S!==v.y)&&(o&&(o[v.id]={x:f,y:S}),v.x=f,v.y=S);let Z=r.get(v.outputNodeId??""),ce=Z?g(v,Z,J):0;Z&&(Z.x!==ce||Z.y!==K)&&(o&&(o[Z.id]={x:ce,y:K}),Z.x=ce,Z.y=K)},h=e.column.cellIds.map(v=>r.get(v)),m=new Set(e.column.cellIds),b=new Set(a.reflow?[]:a.stays??[]),R=e.column.cellIds.findIndex(v=>b.has(v));for(let v of e.column.cellIds.slice(0,Math.max(R,0)))b.add(v);let w=v=>{let S=n.get(v.id);return S!==void 0&&!m.has(S)&&!b.has(v.id)?r.get(S)?.y:void 0},N=(v,S)=>v.y-S.y||v.x-S.x||v.id.localeCompare(S.id),$=ma(e,t,s),O=$.filter(v=>s.has(v.id)||d.has(v.id)).sort(N),E=a.movedOutputs??new Set,X=v=>S=>!(E.has(S.id)&&Ss(v,s.get(S.id)??"",n,r)),D=(v,S,K)=>{let J=r.get(v.outputNodeId??"");if(!J||!E.has(J.id))return S;let Z=i(v.id,J,v.y)?e.outputX:Math.max(J.x,e.outputX),ce=$.filter(re=>d.has(re.id)&&Ss(re,v.id,n,r)).sort(N),C=S;for(let re=0;re<16;re++){let ue=S>C?$.filter(Le=>!l.has(Le.id)&&Le.y<S):[],Jt=new Set([...l,...ce.map(Le=>Le.id),...ue.map(Le=>Le.id)]),Ve=Se(S,Z,J,[...ce,...ue].sort(N),Jt),zt=Se(Ve,f,v,[...K,...ue].sort(N),Jt);if(zt===S)break;S=zt}if(S>C)for(let re of ce)re.y<S&&re.x<Z+J.w+L&&Z<re.x+re.w+L&&a.wentUnder?.add(re.id);return S},M=v=>a.startY?.get(v.id)??v.y,Y=(v,S)=>M(v)<M(S)||M(v)===M(S)&&a.dropped?.has(v.id)===!0,k=new Map,I=v=>{let S=h.map((y,B)=>({cell:y,order:B,at:v.has(y.id)?void 0:w(y)})).filter(y=>y.at!==void 0).sort((y,B)=>y.at-B.at||y.order-B.order),K=new Set(S.map(y=>y.cell.id)),J=(y,B)=>{let fe=r.get(y.outputNodeId??"");if(!fe||a.reflow)return B;let xe=h.filter(z=>!K.has(z.id)&&Y(z,y)&&z.y<B).map(z=>r.get(z.outputNodeId??"")).filter(z=>z!==void 0).sort(N);return Se(B,g(y,fe,y.y),fe,xe,l)},Z=h.filter(y=>b.has(y.id)).flatMap(y=>[y,r.get(y.outputNodeId??"")]).filter(y=>y!==void 0),ce=(y,B,fe,xe)=>{let z=r.get(y.outputNodeId??"");if(!z||xe.length===0)return B;let Ge=g(y,z,y.y);for(let De=0;De<16;De++){let _t=Se(B,Ge,z,xe,l),ye=Se(_t,f,y,fe,l);if(ye===B)break;B=ye}return B},C=y=>r.get(y.outputNodeId??""),re=null,ue=[];for(let y of S){let B=r.get(n.get(y.cell.id)),fe=[...[...new Set([...O,B,...Z])].filter(X(y.cell)),...ue].sort(N),xe=re===null?y.at:Math.max(y.at,re+L),z=Se(xe,f,y.cell,fe,l);if(!a.reflow&&z>y.at){let _t=fe.map(ye=>{let Ke=C(ye);return Ke&&m.has(ye.id)&&Ke.y<=ye.y?{...ye,h:Math.max(ye.h,Ke.y+Ke.h-ye.y)}:ye}).sort(N);z=Math.max(z,Math.min(M(y.cell),Se(xe,f,y.cell,_t,l)))}let Ge=D(y.cell,ce(y.cell,z,fe,ue),fe);p(y.cell,Ge,J(y.cell,Ge)),c.add(y.cell.id),re=y.cell.y+y.cell.h;let De=C(y.cell);De&&ue.push(De)}let Jt=new Set(S.map(y=>y.cell.id)),Ve=S.flatMap(y=>[y.cell,C(y.cell)].filter(B=>B!==void 0)),zt=[...$,...Ve,...Z].sort(N),Le=$.filter(y=>n.has(y.id)&&d.has(y.id)),Xt=new Set(Le.map(y=>y.id)),jl=[...Ve,...Le.filter(y=>c.has(y.id))].sort(N),ra=[...Ve,...Z,...$.filter(y=>l.has(y.id)&&(!Xt.has(y.id)||c.has(y.id)))].sort(N),He=null,xt=[],Dn=0,Un=y=>{He=y.y+y.h;let B=C(y);B&&xt.push(B),Dn=Math.max(He,B&&B.y<=y.y?B.y+B.h:0)};for(let y of h){if(Jt.has(y.id))continue;if(v.has(y.id)){let j=r.get(n.get(y.id)),ie=[...new Set([...O,j,...Ve,...Z])].sort(N).filter(X(y)),st=He===null?w(y):Math.max(w(y),He+L,a.reflow?-1/0:Math.min(M(y),Dn+L)),Fn=[...ie,...xt].sort(N);p(y,D(y,ce(y,Se(st,f,y,Fn,l),Fn,xt),Fn)),c.add(y.id),Un(y);continue}if(b.has(y.id)){let j=r.get(y.outputNodeId??"");if(j&&!b.has(j.id)){let ie=g(y,j,y.y);j.x!==ie&&(u&&(u[j.id]={x:ie,y:j.y}),j.x=ie)}k.set(y.id,y.y),Un(y);continue}let B=d.has(y.id),fe=new Set;for(let j of a.hanging?.get(y.id)??[]){let ie=r.get(j);if(ie&&!Xt.has(j))for(let st of ze(ie,t,s,r,!0))Xt.has(st.id)||fe.add(st.id)}let xe=j=>n.get(j.id)!==y.id&&!fe.has(j.id)&&!(B&&Xt.has(j.id)),z=[...(He===null&&!a.reflow?ra:zt).filter(xe),...xt].sort(N),Ge=a.reflow?-1/0:Math.max(...S.filter(j=>!Y(y,j.cell)).map(j=>j.cell.y+j.cell.h+L)),De=He===null?Math.max(_(a.headY?.get(y.id)??y.y),Ge):Math.max(He+L,Ge,a.reflow?-1/0:Math.min(M(y),Dn+L)),_t=new Set(S.filter(j=>Y(y,j.cell)).map(j=>j.cell.outputNodeId??"")),ye=[...a.reflow?z:Ve.filter(xe).filter(j=>!_t.has(j.id)),...xt].sort(N),Ke=j=>D(y,ce(y,Se(De,f,y,j,l),j,ye),j),Bn=Ke(z);if(!a.reflow&&Bn>M(y)&&!a.movers?.has(y.id)){let j=ie=>we(ie,s)&&_(ie.x)<f&&!l.has(ie.id);if(z.some(j)){let ie=Ke(z.filter(st=>!j(st)));ie>=M(y)&&(Bn=ie)}}k.set(y.id,Se(De,f,y,z,l)),p(y,Bn),Un(y)}},x=v=>{let S=n.get(v.id);return a.movers?.has(S)===!0||r.get(S).y!==a.startY?.get(S)},T=new Set,A=[...h,...h.map(v=>r.get(v.outputNodeId??"")).filter(v=>v!==void 0)];for(let v=0;;v++){let S=A.map(C=>({n:C,x:C.x,y:C.y,p:o?.[C.id]})),K=new Set(c),J=new Set(a.wentUnder??[]);if(I(T),a.reflow||v>=h.length)return;let Z=C=>_(C.y)===_(w(C)??Number.NaN),ce=h.filter((C,re)=>!T.has(C.id)&&w(C)!==void 0&&h.slice(0,re).some(ue=>w(ue)===void 0&&ue.y>C.y&&Y(ue,C)&&((k.get(ue.id)??ue.y)<C.y||!((a.movers?.has(C.id)||x(C))&&Z(C)))));if(ce.length===0)return;for(let C of ce)T.add(C.id);for(let C of S)C.n.x=C.x,C.n.y=C.y,o&&(C.p?o[C.n.id]=C.p:delete o[C.n.id]);c.clear();for(let C of K)c.add(C);if(a.wentUnder){a.wentUnder.clear();for(let C of J)a.wentUnder.add(C)}}}function ze(e,t,r,n,s){let o=n.get(r.get(e.id)??"")??e;if(o.type==="kernel")return[o];let i=_(o.x),a=t.filter(c=>we(c,r)&&_(c.x)===i),d=s?a.filter(c=>c.y>=o.y):a,l=[...d];for(let c of d){let u=n.get(c.outputNodeId??"");u&&l.push(u)}return l}function Xn(e,t,r){let n=new Set;for(let s=r.get(t);s!==void 0&&!n.has(s);s=r.get(s)){if(s===e)return!0;n.add(s)}return!1}function Es(e,t,r,n,s,o,i,a){let d=[...e],l=new Set(d.map(c=>c.id));for(let c=0;c<d.length;c++){for(let[u,f]of n){if(f!==d[c].id||l.has(u))continue;let g=o.get(u);if(!g||u===a.id||!i.has(u)&&Xn(u,a.id,n))continue;l.add(u),d.push(g);let p=o.get(g.outputNodeId??"");p&&!l.has(p.id)&&(l.add(p.id),d.push(p))}for(let u of s.get(d[c].id)??[]){let f=o.get(u);if(!(!f||l.has(u)||i.has(u)||u===a.id))for(let g of ze(f,t,r,o,!0))l.has(g.id)||i.has(g.id)||g.id===a.id||(l.add(g.id),d.push(g))}}return d}function Ns(e,t,r,n){let s=e.filter(i=>n.has(i.id)).sort((i,a)=>i.id.localeCompare(a.id)),o=[...e].sort((i,a)=>i.y-a.y||i.x-a.x||i.id.localeCompare(a.id));for(let i of s)for(let a of o)if(!(a.id===i.id||t.get(a.id)===i.id||t.get(i.id)===a.id)&&zn(i,a)){if(!r.has(a.id))return{mover:i,other:a};if(!r.has(i.id))return{mover:a,other:i}}return null}function ya(e,t,r,n,s,o,i,a,d,l,c={}){let u=Ne(e),f=e.map(g=>({node:g,x:g.x,y:g.y}));for(let g=c.maxSteps??e.length*4+32;g>0;g--){let p=Ns(e,t,n,i);if(!p)return;let{mover:h,other:m}=p,b=ze(m,e,t,u,!1),R=a.has(h.id)&&we(m,t)&&!Ls(m,r,u)&&_(m.x)>=_(h.x)&&!$s(m,e,t),w=m.x<h.x&&!R||t.has(m.id)||b.some(D=>n.has(D.id)||D.id===h.id)?0:It(h.x+h.w+L-m.x),N=h.y+h.h+L-m.y,$=m.y+m.h+L-h.y,O=m.y<h.y&&(s.has(h.id)||n.has(h.id)&&!o.has(h.id))&&!ze(h,e,t,u,!0).some(D=>l.has(D.id)),E=w!==0&&(R||(O?w<=$:m.y<h.y||w<=N)),X=new Set([h.id,t.get(h.id)??h.outputNodeId??""]);if(E)for(let D of b)D.x+=w,i.add(D.id);else if(O)for(let D of Es(ze(h,e,t,u,!0),e,t,r,new Map,u,n,m))D.y+=$,i.add(D.id);else{let D=ze(m,e,t,u,!0).filter(M=>!n.has(M.id)&&!X.has(M.id));for(let M of Es(D,e,t,r,d,u,n,h).filter(Y=>!X.has(Y.id)&&!l.has(Y.id)))M.y+=N,i.add(M.id)}}if(Ns(e,t,n,i)){for(let g of f)g.node.x=g.x,g.node.y=g.y;c.report&&(c.report.capped=!0)}}function Rs(e){return e.map(t=>({...t}))}function Ps(e,t){let r=Ne(e),n={};for(let s of t){let o=r.get(s.id);(o.x!==s.x||o.y!==s.y)&&(n[s.id]={x:s.x,y:s.y})}return n}function on(e,t={}){return As(e,t,!0)}function As(e,t,r){let n=Rs(e),s=Ne(n),o=new Set(t.moverIds??[]),i=new Set(t.resized??[]),a=lt(n),d=t.riders??new Map,l=t.hanging??new Map,c=ct(n,dt(n,o)),u=new Set,f=new Set(o);for(let k of o){let I=s.get(k);if(!I)continue;let x=a.get(k)??k;u.add(_(s.get(x).x)),f.add(x),I.outputNodeId&&f.add(I.outputNodeId)}t.columnX!==void 0&&u.add(_(t.columnX));let g=new Set;for(let k of i)s.has(k)&&(g.add(k),g.add(a.get(k)??k));let p=new Set([...f].filter(k=>!g.has(k)&&!g.has(a.get(k)??"")));for(let k=!0;k;){k=!1;for(let[I,x]of d){let T=s.get(I),A=s.get(x);!T||!A||u.has(_(T.x))||!u.has(_(A.x))||(u.add(_(T.x)),k=!0)}}for(let k of d.keys()){let I=s.get(k);I&&u.has(_(I.x))&&f.add(k)}let h=new Set(f),m=new Set(h);for(let k of c)if(u.has(k.column.x))for(let I of k.column.cellIds){m.add(I);let x=s.get(I).outputNodeId;x&&m.add(x)}let b=new Set,R=new Set(t.insertedIds??[]),w={held:h,noBump:m,placed:new Set,movedOutputs:new Set([...o].filter(k=>a.has(k)&&!i.has(k))),wentUnder:b,hanging:l,movers:o,dropped:new Set([...o].filter(k=>t.draggedFrom?.has(k)||R.has(k))),startY:new Map(e.map(k=>[k.id,k.y])),stays:g},N=new Set(c.filter(k=>u.has(k.column.x))),$=(k,I)=>{let x=k.column.cellIds.map(T=>s.get(T));if(!x.some(T=>p.has(T.id)||b.has(T.id)||g.has(T.id)))for(let T of w.movedOutputs){let A=s.get(T);if(_(A.x)>k.column.x||!x.some(S=>!Ls(S,d,s)&&!$s(S,n,a)&&zn(A,S)))continue;let v=It(A.x+A.w+L-k.column.x);for(let S of x)for(let K of[S,s.get(S.outputNodeId??"")])K&&(K.x+=v,I[K.id]={x:K.x,y:K.y});k.column.x+=v,k.outputX+=v,k.right+=v}},O=()=>{let k={},I=new Map(n.map(x=>[x.id,x.y]));for(let x=0;x<16;x++){w.headY=x<8?I:void 0;let T={};c.sort((A,v)=>A.column.x-v.column.x);for(let A of c)if(N.has(A)){$(A,T),Is(A,n,s,d,a,T,(v,S,K)=>o.has(v)&&S.y!==K,w);for(let v of A.column.cellIds){f.add(v);let S=s.get(v).outputNodeId;S&&f.add(S)}}if(Object.keys(T).length===0)break;Object.assign(k,T)}return k},E=()=>n.map(k=>`${k.x},${k.y}`).join(";"),X=()=>{let k=ct(n,dt(n,o)),I=!1;for(let x of N){let T=k.find(A=>A.column.x===x.column.x);!T||T.outputX===x.outputX||T.column.cellIds.length!==x.column.cellIds.length||T.column.cellIds.some(A=>!x.column.cellIds.includes(A))||(x.column.width=T.column.width,x.outputX=T.outputX,x.outputW=T.outputW,x.right=T.right,I=!0)}return I},D=null,M=!1,Y=(k,I)=>{let x=[...l.keys()].map(A=>s.get(A)).filter(A=>A!==void 0&&A.y>(k.get(A.id)??A.y)).map(A=>({n:A,d:A.y-k.get(A.id)})).sort((A,v)=>v.d-A.d),T=new Set;for(;x.length>0;){let{n:A,d:v}=x.shift();for(let S of l.get(A.id)??[]){let K=s.get(S);if(!(!K||f.has(S)||T.has(S)))for(let J of ze(K,n,a,s,!0))f.has(J.id)||T.has(J.id)||(T.add(J.id),J.y+=v,I[J.id]={x:J.x,y:J.y},l.has(J.id)&&x.push({n:J,d:v}))}}};for(let k=0;k<4&&!M;k++){let I=new Map(n.map(S=>[S.id,(k===0?t.draggedFrom?.get(S.id)?.y:void 0)??S.y])),x=O(),T=E();if(Y(I,x),k>0&&Object.keys(x).length===0){M=!0;break}let A={};if(ya(n,a,d,f,p,h,new Set([...o,...Object.keys(x)]),w.movedOutputs,l,g,{report:A,maxSteps:t.maxSteps}),A.capped){t.report&&(t.report.capped=!0),k===0&&(M=!0);break}k===0&&(D=n.map(S=>({node:S,x:S.x,y:S.y})));let v=X();E()===T&&!v&&(M=!0)}if(!M&&D){let k=r?As(n.map(I=>({...I})),{...t,draggedFrom:void 0,report:void 0},!1):{unsettled:{x:0,y:0}};if(Object.keys(k).length>0){for(let I of D)I.node.x=I.x,I.node.y=I.y;t.report&&(t.report.capped=!0)}}return Ps(e,n)}function Ms(e,t={}){let r=Rs(e),n=Ne(r),s=lt(r),o=(p,h)=>_(p.x)-_(h.x)||p.y-h.y||p.id.localeCompare(h.id),i=[],a=(p,h)=>{if(h<p)return p-h<=L;let m=r.filter(b=>we(b,s)&&_(b.x)===p);return m.length>0&&m.every(b=>p+b.w+L>h)},d=p=>{let h=_(p.x),m=i.filter(b=>a(b,h)).sort((b,R)=>Math.abs(b-h)-Math.abs(R-h))[0];m===void 0&&i.push(h),p.x=m??h};for(let p of r.filter(h=>h.type==="code").sort(o))d(p);for(let p of r.filter(h=>we(h,s)&&h.type!=="code").sort(o))d(p);let l=t.riders??new Map,c=new Set(r.map(p=>p.id)),u=new Map(r.map(p=>[p.id,p.y])),f=()=>{let h={held:new Set([...l].filter(([m,b])=>n.has(m)&&n.has(b)&&_(n.get(m).x)!==_(n.get(b).x)).map(([m])=>m)),noBump:c,placed:new Set,reflow:!0};for(let m=0;m<16;m++){h.headY=m<8?u:void 0;let b={};for(let R of ct(r,dt(r)))Is(R,r,n,l,s,b,()=>!0,h);if(Object.keys(b).length===0)break}};f();let g=p=>p.hasOutput?p.right:p.column.x+p.column.width;for(let p=0;p<8;p++){let h=ct(r,dt(r)),m=!1;for(let b=1;b<h.length;b++){let w=It(g(h[b-1])+L)-h[b].column.x;if(w!==0){for(let N of h[b].column.cellIds){let $=n.get(N);$.x+=w;let O=n.get($.outputNodeId??"");O&&(O.x+=w)}h[b].column.x+=w,h[b].outputX+=w,h[b].right+=w,m=!0}}if(!m)break}return f(),Ps(e,r)}function Yn(e,t){let r=e.find(i=>i.id===t);if(!r)return null;let n=lt(e),s=_(r.x),o=we(r,n)?e.filter(i=>we(i,n)&&_(i.x)===s&&i.y<=r.y):[];return{x:s,y:Math.max(r.y+r.h,...o.map(i=>i.y+i.h))+L}}function Cs(e,t,r,n=W.code.w){let s=e.find(d=>d.id===t);if(!s||s.type!=="code")return null;let o=ct(e,dt(e)),i=o.find(d=>d.column.cellIds.includes(t));if(!i)return null;if(r==="right"){let d=Ne(e),l=o.find(f=>f.column.x>=i.outputX&&f.column.cellIds.some(g=>d.get(g)?.type==="code"));if(!l)return{x:It(i.right+L),y:_(s.y)};let c=d.get(s.outputNodeId??""),u={x:l.column.x,y:_(s.y),w:n,h:W.code.h};return c&&zn(u,c)?{x:u.x,y:It(c.y+c.h+L)}:{x:u.x,y:u.y}}let a=Math.floor((i.column.x-L-(n+L+tn))/L)*L;return a<0?null:{x:a,y:_(s.y)}}function Zn(e,t,r){let n=e.find(i=>i.id===t);if(!n||n.type!=="code")return null;let o=ct(e,dt(e)).find(i=>i.column.cellIds.includes(t));return o?{x:o.outputX,y:n.y,width:r?.w??tn,height:r?.h??fs}:null}function Qn(e,t){return Object.keys(t).length===0?e:e.map(r=>{let n=t[r.id];return n?{...r,x:n.x,y:n.y,...n.w!==void 0?{width:n.w}:{},...n.h!==void 0?{height:n.h}:{}}:r})}function js(e,t,r){let n=typeof r=="string"?r:r.nodeId,s=se(e,t);return typeof r!="string"&&r.sectionId!==void 0?s.find(o=>o.id===r.sectionId):s.find(o=>n!==void 0&&o.memberIds.includes(n))}function Ue(e,t,r,n){let s=js(e,t,r);if(!s)return null;let o=new Set([...s.memberIds,...n??[]]);return Te(e.filter(i=>o.has(i.id)))}function Ds(e,t,r,n){let s=js(e,t,r);return new Map(s?[...s.memberIds,...n??[]].map(o=>[o,s.index]):[])}function Us(e,t,r){if(t.length===0)return[];let n=se(e,t),s=new Set,o=[];for(let i of e){if(!r.has(i.id))continue;let a=e.find(c=>c.type==="code"&&c.outputNodeId===i.id)??i,d=n.find(c=>c.memberIds.includes(a.id));if(!d)continue;let l=`${d.id}|${_(a.x)}`;s.has(l)||(s.add(l),o.push({sectionId:d.id,columnX:_(a.x)}))}return o}function Te(e){return e.filter(t=>!Je(t)).map(t=>({id:t.id,type:t.type,x:t.x,y:t.y,w:t.width,h:t.height,...t.outputNodeId?{outputNodeId:t.outputNodeId}:{}}))}function wa(e){let t=e.JUPYTER_SERVER_URL,r=e.JUPYTER_API_TOKEN;return t&&r?[{name:"default",hubUrl:t,token:r}]:[]}function Bs(e,t,r){let n=[];if(e===void 0||e==="")n.push("SKENA_JUPYTER_KERNELS (not set)");else if(e!==null){let i;try{i=JSON.parse(e)}catch{i=void 0}if(Array.isArray(i)&&i.length)return{servers:i,from:"SKENA_JUPYTER_KERNELS",looked:n};n.push(Array.isArray(i)?"SKENA_JUPYTER_KERNELS (empty list)":"SKENA_JUPYTER_KERNELS (not a JSON list)")}for(let i of t){if(i.problem){n.push(`${i.file} (${i.problem})`);continue}let a=i.json?.["skena.jupyter.kernels"];if(Array.isArray(a)&&a.length)return{servers:a,from:i.file,looked:n};n.push(`${i.file} (no skena.jupyter.kernels)`)}let s=wa(r);if(s.length)return{servers:s,from:"JUPYTER_SERVER_URL + JUPYTER_API_TOKEN",looked:n};let o=["JUPYTER_SERVER_URL","JUPYTER_API_TOKEN"].filter(i=>!r[i]);return n.push(`${o.join(" and ")} (not set)`),{servers:[],from:null,looked:n}}function er(e,t){return t.servers.length?`error: unknown server ${e} \u2014 known: ${t.servers.map(r=>r.name).join(", ")} (from ${t.from})`:`error: unknown server ${e} \u2014 no Jupyter servers configured; looked in: ${t.looked.join("; ")}`}var ln=U(require("fs")),pt=U(require("path"));function dn(e,t=!1){let r=e.length,n=0,s="",o=0,i=16,a=0,d=0,l=0,c=0,u=0;function f(w,N){let $=0,O=0;for(;$<w||!N;){let E=e.charCodeAt(n);if(E>=48&&E<=57)O=O*16+E-48;else if(E>=65&&E<=70)O=O*16+E-65+10;else if(E>=97&&E<=102)O=O*16+E-97+10;else break;n++,$++}return $<w&&(O=-1),O}function g(w){n=w,s="",o=0,i=16,u=0}function p(){let w=n;if(e.charCodeAt(n)===48)n++;else for(n++;n<e.length&&ut(e.charCodeAt(n));)n++;if(n<e.length&&e.charCodeAt(n)===46)if(n++,n<e.length&&ut(e.charCodeAt(n)))for(n++;n<e.length&&ut(e.charCodeAt(n));)n++;else return u=3,e.substring(w,n);let N=n;if(n<e.length&&(e.charCodeAt(n)===69||e.charCodeAt(n)===101))if(n++,(n<e.length&&e.charCodeAt(n)===43||e.charCodeAt(n)===45)&&n++,n<e.length&&ut(e.charCodeAt(n))){for(n++;n<e.length&&ut(e.charCodeAt(n));)n++;N=n}else u=3;return e.substring(w,N)}function h(){let w="",N=n;for(;;){if(n>=r){w+=e.substring(N,n),u=2;break}let $=e.charCodeAt(n);if($===34){w+=e.substring(N,n),n++;break}if($===92){if(w+=e.substring(N,n),n++,n>=r){u=2;break}switch(e.charCodeAt(n++)){case 34:w+='"';break;case 92:w+="\\";break;case 47:w+="/";break;case 98:w+="\b";break;case 102:w+="\f";break;case 110:w+=`
-`;break;case 114:w+="\r";break;case 116:w+="	";break;case 117:let E=f(4,!0);E>=0?w+=String.fromCharCode(E):u=4;break;default:u=5}N=n;continue}if($>=0&&$<=31)if(Rt($)){w+=e.substring(N,n),u=2;break}else u=6;n++}return w}function m(){if(s="",u=0,o=n,d=a,c=l,n>=r)return o=r,i=17;let w=e.charCodeAt(n);if(tr(w)){do n++,s+=String.fromCharCode(w),w=e.charCodeAt(n);while(tr(w));return i=15}if(Rt(w))return n++,s+=String.fromCharCode(w),w===13&&e.charCodeAt(n)===10&&(n++,s+=`
-`),a++,l=n,i=14;switch(w){case 123:return n++,i=1;case 125:return n++,i=2;case 91:return n++,i=3;case 93:return n++,i=4;case 58:return n++,i=6;case 44:return n++,i=5;case 34:return n++,s=h(),i=10;case 47:let N=n-1;if(e.charCodeAt(n+1)===47){for(n+=2;n<r&&!Rt(e.charCodeAt(n));)n++;return s=e.substring(N,n),i=12}if(e.charCodeAt(n+1)===42){n+=2;let $=r-1,O=!1;for(;n<$;){let E=e.charCodeAt(n);if(E===42&&e.charCodeAt(n+1)===47){n+=2,O=!0;break}n++,Rt(E)&&(E===13&&e.charCodeAt(n)===10&&n++,a++,l=n)}return O||(n++,u=1),s=e.substring(N,n),i=13}return s+=String.fromCharCode(w),n++,i=16;case 45:if(s+=String.fromCharCode(w),n++,n===r||!ut(e.charCodeAt(n)))return i=16;case 48:case 49:case 50:case 51:case 52:case 53:case 54:case 55:case 56:case 57:return s+=p(),i=11;default:for(;n<r&&b(w);)n++,w=e.charCodeAt(n);if(o!==n){switch(s=e.substring(o,n),s){case"true":return i=8;case"false":return i=9;case"null":return i=7}return i=16}return s+=String.fromCharCode(w),n++,i=16}}function b(w){if(tr(w)||Rt(w))return!1;switch(w){case 125:case 93:case 123:case 91:case 34:case 58:case 44:case 47:return!1}return!0}function R(){let w;do w=m();while(w>=12&&w<=15);return w}return{setPosition:g,getPosition:()=>n,scan:t?R:m,getToken:()=>i,getTokenValue:()=>s,getTokenOffset:()=>o,getTokenLength:()=>n-o,getTokenStartLine:()=>d,getTokenStartCharacter:()=>o-c,getTokenError:()=>u}}function tr(e){return e===32||e===9}function Rt(e){return e===10||e===13}function ut(e){return e>=48&&e<=57}var Fs;(function(e){e[e.lineFeed=10]="lineFeed",e[e.carriageReturn=13]="carriageReturn",e[e.space=32]="space",e[e._0=48]="_0",e[e._1=49]="_1",e[e._2=50]="_2",e[e._3=51]="_3",e[e._4=52]="_4",e[e._5=53]="_5",e[e._6=54]="_6",e[e._7=55]="_7",e[e._8=56]="_8",e[e._9=57]="_9",e[e.a=97]="a",e[e.b=98]="b",e[e.c=99]="c",e[e.d=100]="d",e[e.e=101]="e",e[e.f=102]="f",e[e.g=103]="g",e[e.h=104]="h",e[e.i=105]="i",e[e.j=106]="j",e[e.k=107]="k",e[e.l=108]="l",e[e.m=109]="m",e[e.n=110]="n",e[e.o=111]="o",e[e.p=112]="p",e[e.q=113]="q",e[e.r=114]="r",e[e.s=115]="s",e[e.t=116]="t",e[e.u=117]="u",e[e.v=118]="v",e[e.w=119]="w",e[e.x=120]="x",e[e.y=121]="y",e[e.z=122]="z",e[e.A=65]="A",e[e.B=66]="B",e[e.C=67]="C",e[e.D=68]="D",e[e.E=69]="E",e[e.F=70]="F",e[e.G=71]="G",e[e.H=72]="H",e[e.I=73]="I",e[e.J=74]="J",e[e.K=75]="K",e[e.L=76]="L",e[e.M=77]="M",e[e.N=78]="N",e[e.O=79]="O",e[e.P=80]="P",e[e.Q=81]="Q",e[e.R=82]="R",e[e.S=83]="S",e[e.T=84]="T",e[e.U=85]="U",e[e.V=86]="V",e[e.W=87]="W",e[e.X=88]="X",e[e.Y=89]="Y",e[e.Z=90]="Z",e[e.asterisk=42]="asterisk",e[e.backslash=92]="backslash",e[e.closeBrace=125]="closeBrace",e[e.closeBracket=93]="closeBracket",e[e.colon=58]="colon",e[e.comma=44]="comma",e[e.dot=46]="dot",e[e.doubleQuote=34]="doubleQuote",e[e.minus=45]="minus",e[e.openBrace=123]="openBrace",e[e.openBracket=91]="openBracket",e[e.plus=43]="plus",e[e.slash=47]="slash",e[e.formFeed=12]="formFeed",e[e.tab=9]="tab"})(Fs||(Fs={}));var va=new Array(20).fill(0).map((e,t)=>" ".repeat(t)),ft=200,ka={" ":{"\n":new Array(ft).fill(0).map((e,t)=>`
-`+" ".repeat(t)),"\r":new Array(ft).fill(0).map((e,t)=>"\r"+" ".repeat(t)),"\r\n":new Array(ft).fill(0).map((e,t)=>`\r
-`+" ".repeat(t))},"	":{"\n":new Array(ft).fill(0).map((e,t)=>`
-`+"	".repeat(t)),"\r":new Array(ft).fill(0).map((e,t)=>"\r"+"	".repeat(t)),"\r\n":new Array(ft).fill(0).map((e,t)=>`\r
-`+"	".repeat(t))}};var cn;(function(e){e.DEFAULT={allowTrailingComma:!1}})(cn||(cn={}));function Ws(e,t=[],r=cn.DEFAULT){let n=null,s=[],o=[];function i(d){Array.isArray(s)?s.push(d):n!==null&&(s[n]=d)}return qs(e,{onObjectBegin:()=>{let d={};i(d),o.push(s),s=d,n=null},onObjectProperty:d=>{n=d},onObjectEnd:()=>{s=o.pop()},onArrayBegin:()=>{let d=[];i(d),o.push(s),s=d,n=null},onArrayEnd:()=>{s=o.pop()},onLiteralValue:i,onError:(d,l,c)=>{t.push({error:d,offset:l,length:c})}},r),s[0]}function qs(e,t,r=cn.DEFAULT){let n=dn(e,!1),s=[],o=0;function i(x){return x?()=>o===0&&x(n.getTokenOffset(),n.getTokenLength(),n.getTokenStartLine(),n.getTokenStartCharacter()):()=>!0}function a(x){return x?T=>o===0&&x(T,n.getTokenOffset(),n.getTokenLength(),n.getTokenStartLine(),n.getTokenStartCharacter()):()=>!0}function d(x){return x?T=>o===0&&x(T,n.getTokenOffset(),n.getTokenLength(),n.getTokenStartLine(),n.getTokenStartCharacter(),()=>s.slice()):()=>!0}function l(x){return x?()=>{o>0?o++:x(n.getTokenOffset(),n.getTokenLength(),n.getTokenStartLine(),n.getTokenStartCharacter(),()=>s.slice())===!1&&(o=1)}:()=>!0}function c(x){return x?()=>{o>0&&o--,o===0&&x(n.getTokenOffset(),n.getTokenLength(),n.getTokenStartLine(),n.getTokenStartCharacter())}:()=>!0}let u=l(t.onObjectBegin),f=d(t.onObjectProperty),g=c(t.onObjectEnd),p=l(t.onArrayBegin),h=c(t.onArrayEnd),m=d(t.onLiteralValue),b=a(t.onSeparator),R=i(t.onComment),w=a(t.onError),N=r&&r.disallowComments,$=r&&r.allowTrailingComma;function O(){for(;;){let x=n.scan();switch(n.getTokenError()){case 4:E(14);break;case 5:E(15);break;case 3:E(13);break;case 1:N||E(11);break;case 2:E(12);break;case 6:E(16);break}switch(x){case 12:case 13:N?E(10):R();break;case 16:E(1);break;case 15:case 14:break;default:return x}}}function E(x,T=[],A=[]){if(w(x),T.length+A.length>0){let v=n.getToken();for(;v!==17;){if(T.indexOf(v)!==-1){O();break}else if(A.indexOf(v)!==-1)break;v=O()}}}function X(x){let T=n.getTokenValue();return x?m(T):(f(T),s.push(T)),O(),!0}function D(){switch(n.getToken()){case 11:let x=n.getTokenValue(),T=Number(x);isNaN(T)&&(E(2),T=0),m(T);break;case 7:m(null);break;case 8:m(!0);break;case 9:m(!1);break;default:return!1}return O(),!0}function M(){return n.getToken()!==10?(E(3,[],[2,5]),!1):(X(!1),n.getToken()===6?(b(":"),O(),I()||E(4,[],[2,5])):E(5,[],[2,5]),s.pop(),!0)}function Y(){u(),O();let x=!1;for(;n.getToken()!==2&&n.getToken()!==17;){if(n.getToken()===5){if(x||E(4,[],[]),b(","),O(),n.getToken()===2&&$)break}else x&&E(6,[],[]);M()||E(4,[],[2,5]),x=!0}return g(),n.getToken()!==2?E(7,[2],[]):O(),!0}function k(){p(),O();let x=!0,T=!1;for(;n.getToken()!==4&&n.getToken()!==17;){if(n.getToken()===5){if(T||E(4,[],[]),b(","),O(),n.getToken()===4&&$)break}else T&&E(6,[],[]);x?(s.push(0),x=!1):s[s.length-1]++,I()||E(4,[],[4,5]),T=!0}return h(),x||s.pop(),n.getToken()!==4?E(8,[4],[]):O(),!0}function I(){switch(n.getToken()){case 3:return k();case 1:return Y();case 10:return X(!0);default:return D()}}return O(),n.getToken()===17?r.allowEmptyContent?!0:(E(4,[],[]),!1):I()?(n.getToken()!==17&&E(9,[],[]),!0):(E(4,[],[]),!1)}var Vs;(function(e){e[e.None=0]="None",e[e.UnexpectedEndOfComment=1]="UnexpectedEndOfComment",e[e.UnexpectedEndOfString=2]="UnexpectedEndOfString",e[e.UnexpectedEndOfNumber=3]="UnexpectedEndOfNumber",e[e.InvalidUnicode=4]="InvalidUnicode",e[e.InvalidEscapeCharacter=5]="InvalidEscapeCharacter",e[e.InvalidCharacter=6]="InvalidCharacter"})(Vs||(Vs={}));var Hs;(function(e){e[e.OpenBraceToken=1]="OpenBraceToken",e[e.CloseBraceToken=2]="CloseBraceToken",e[e.OpenBracketToken=3]="OpenBracketToken",e[e.CloseBracketToken=4]="CloseBracketToken",e[e.CommaToken=5]="CommaToken",e[e.ColonToken=6]="ColonToken",e[e.NullKeyword=7]="NullKeyword",e[e.TrueKeyword=8]="TrueKeyword",e[e.FalseKeyword=9]="FalseKeyword",e[e.StringLiteral=10]="StringLiteral",e[e.NumericLiteral=11]="NumericLiteral",e[e.LineCommentTrivia=12]="LineCommentTrivia",e[e.BlockCommentTrivia=13]="BlockCommentTrivia",e[e.LineBreakTrivia=14]="LineBreakTrivia",e[e.Trivia=15]="Trivia",e[e.Unknown=16]="Unknown",e[e.EOF=17]="EOF"})(Hs||(Hs={}));var Ks=Ws;var Gs;(function(e){e[e.InvalidSymbol=1]="InvalidSymbol",e[e.InvalidNumberFormat=2]="InvalidNumberFormat",e[e.PropertyNameExpected=3]="PropertyNameExpected",e[e.ValueExpected=4]="ValueExpected",e[e.ColonExpected=5]="ColonExpected",e[e.CommaExpected=6]="CommaExpected",e[e.CloseBraceExpected=7]="CloseBraceExpected",e[e.CloseBracketExpected=8]="CloseBracketExpected",e[e.EndOfFileExpected=9]="EndOfFileExpected",e[e.InvalidCommentToken=10]="InvalidCommentToken",e[e.UnexpectedEndOfComment=11]="UnexpectedEndOfComment",e[e.UnexpectedEndOfString=12]="UnexpectedEndOfString",e[e.UnexpectedEndOfNumber=13]="UnexpectedEndOfNumber",e[e.InvalidUnicode=14]="InvalidUnicode",e[e.InvalidEscapeCharacter=15]="InvalidEscapeCharacter",e[e.InvalidCharacter=16]="InvalidCharacter"})(Gs||(Gs={}));function Js(e){switch(e){case 1:return"InvalidSymbol";case 2:return"InvalidNumberFormat";case 3:return"PropertyNameExpected";case 4:return"ValueExpected";case 5:return"ColonExpected";case 6:return"CommaExpected";case 7:return"CloseBraceExpected";case 8:return"CloseBracketExpected";case 9:return"EndOfFileExpected";case 10:return"InvalidCommentToken";case 11:return"UnexpectedEndOfComment";case 12:return"UnexpectedEndOfString";case 13:return"UnexpectedEndOfNumber";case 14:return"InvalidUnicode";case 15:return"InvalidEscapeCharacter";case 16:return"InvalidCharacter"}return"<unknown ParseErrorCode>"}function Pt(e){let t=[],r=Ks(e,t,{allowTrailingComma:!0});if(t.length>0){let n=t[0];throw new Error(`settings JSON parse error: ${Js(n.error)} at offset ${n.offset}`)}if(r===null||typeof r!="object"||Array.isArray(r))throw new Error("settings JSON must parse to an object");return r}function At(e){let t=pt.resolve(e);for(;;){try{if(ln.statSync(pt.join(t,".vscode")).isDirectory())return t}catch{}let r=pt.dirname(t);if(r===t)return null;t=r}}function zs(e){let t;try{t=ln.readFileSync(e,"utf-8")}catch(r){return{file:e,problem:r.code==="ENOENT"?"missing":"not readable"}}try{return{file:e,json:Pt(t)}}catch(r){return{file:e,problem:r instanceof Error?r.message:String(r)}}}var Oa=/^(.+\.canvas)#([A-Z]+\d+)$/;function Xs(e){let t=Oa.exec(e.trim());return t?{canvas:t[1],label:t[2]}:null}function nr(e){return/^S\d+$/.test(e)}var un={w:500,h:320};function Ys(e){let t;try{t=new URL(e)}catch{return null}let r=t.hostname.replace(/^(www|m|music)\./,""),n=null;return r==="youtu.be"?n=t.pathname.slice(1).split("/")[0]:(r==="youtube.com"||r==="youtube-nocookie.com")&&(t.pathname==="/watch"?n=t.searchParams.get("v"):n=t.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/)?.[1]??null),n&&/^[A-Za-z0-9_-]{6,20}$/.test(n)?n:null}function Mt(e,t,r){let n=r.outputNodeId;if(!(!n||!e.some(s=>s.id===n&&s.type==="cell")))return t.some(s=>s.fromNode===r.id&&s.toNode===n)?n:e.some(s=>s.type==="code"&&s.id!==r.id&&s.outputNodeId===n)?void 0:n}function le(e,t){if(e===t)return!0;if(e===null||t===null||typeof e!="object"||typeof t!="object"||Array.isArray(e)!==Array.isArray(t))return!1;if(Array.isArray(e)){let i=t;if(e.length!==i.length)return!1;for(let a=0;a<e.length;a++)if(!le(e[a],i[a]))return!1;return!0}let r=e,n=t,s=0;for(let i in r)if(r[i]!==void 0&&(s++,!le(r[i],n[i])))return!1;let o=0;for(let i in n)n[i]!==void 0&&o++;return s===o}function sr(e,t,r){return le(t,r)||le(t,e)?{v:r,kept:!1}:le(r,e)?{v:t,kept:!0}:{v:r,kept:!1}}function Zs(e,t,r){if(le(t,r)||le(t,e))return{v:r,kept:!1};if(le(r,e))return{v:t,kept:!0};if(!e||!t||!r)return{v:r,kept:!1};let n=e,s=t,o=r,i={},a=!1;for(let d of new Set([...Object.keys(o),...Object.keys(s)])){let l=sr(n[d],s[d],o[d]);l.v!==void 0&&(i[d]=l.v),a||=l.kept}return{v:i,kept:a}}var rr=e=>new Map(e.map(t=>[t.id,t]));function $a(e,t){let r=rr(e),n=rr(t),s=new Map;for(let o of t){let i=r.get(o.id);(!i||!le(i,o))&&s.set(o.id,o)}for(let o of e)n.has(o.id)||s.set(o.id,void 0);return s}function La(e,t,r,n){let s=rr(e),o=[],i=new Set,a=!1;for(let d of t)if(i.add(d.id),r.has(d.id)){let l=Zs(s.get(d.id),d,r.get(d.id));l.v&&o.push(l.v),a||=l.kept}else o.push(d),n&&!a&&(a=!le(s.get(d.id),d));for(let[d,l]of r){if(i.has(d)||!l)continue;let c=Zs(s.get(d),void 0,l);c.v&&o.push(c.v),a||=c.kept}if(n&&!a){for(let d of e)if(!i.has(d.id)&&!r.has(d.id)){a=!0;break}}return{v:o,kept:a}}function eo(e,t,r){if(e===void 0&&t===void 0&&r===void 0)return{v:void 0,kept:!1};let n=La(e??[],t??[],$a(e??[],r??[]),!0);return r===void 0&&n.v.length===0&&!n.kept?{v:void 0,kept:!1}:n}var Ia=new Set(["sections","kernels"]);function Ra(e,t,r){if(le(t,r)||le(t,e))return{v:r,kept:!1};if(le(r,e))return{v:t,kept:!0};let n={},s=!1;for(let o of new Set([...Object.keys(r??{}),...Object.keys(t??{})])){let i=Ia.has(o)?eo(e?.[o],t?.[o],r?.[o]):sr(e?.[o],t?.[o],r?.[o]);i.v!==void 0&&(n[o]=i.v),s||=i.kept}return{v:n,kept:s}}function or(e,t,r){let n=e,s=t,o=r,i={},a=!1;for(let c of new Set([...Object.keys(o),...Object.keys(s)])){let u;if(c==="nodes"||c==="edges")u=eo(n[c],s[c],o[c]);else if(c==="metadata")u=Ra(n[c],s[c],o[c]);else if(c==="creationCounter"){let f=typeof s[c]=="number"?s[c]:-1/0,g=typeof o[c]=="number"?o[c]:-1/0;u={v:Math.max(f,g)===-1/0?void 0:Math.max(f,g),kept:f>g}}else u=sr(n[c],s[c],o[c]);u.v!==void 0&&(i[c]=u.v),a||=u.kept}i.nodes??=[],i.edges??=[];let d=i,l=Ca(d,Pa(r.nodes));return{canvas:l,kept:l===d?a:!le(Qs(l),Qs(r))}}function Qs(e){let t=n=>n&&[...n].sort((s,o)=>s.id<o.id?-1:s.id>o.id?1:0),r=e.metadata;return{...e,nodes:t(e.nodes)??[],edges:t(e.edges)??[],...r?{metadata:{...r,sections:t(r.sections),kernels:t(r.kernels)}}:{}}}var Pa=e=>new Map(e.map(t=>[t.id,t.nodeLabel]));function Aa(e,t,r){let n=new Set(e.map(a=>a.id)),s=t.filter(a=>n.has(a.fromNode)&&n.has(a.toNode)),o=e.some(a=>a.outputNodeId&&!n.has(a.outputNodeId))?e.map(a=>{let d=a.outputNodeId;if(!d||n.has(d))return a;let{outputNodeId:l,...c}=a;return c}):e,i=r?.some(a=>a.folded?.some(d=>!n.has(d)))?r.map(a=>a.folded?.some(d=>!n.has(d))?{...a,folded:a.folded.filter(d=>n.has(d))}:a):r;return{nodes:o,edges:s.length===t.length?t:s,sections:i}}function Ma(e,t){let r=new Map;for(let[d,l]of t)l&&!r.has(l)&&r.set(l,d);let n=new Set,s=new Set;for(let d of e)d.nodeLabel&&r.get(d.nodeLabel)===d.id&&!s.has(d.nodeLabel)&&(n.add(d),s.add(d.nodeLabel));let o=new Set([...r.keys(),...e.map(d=>d.nodeLabel??"")]),i=!1,a=e.map(d=>{if(!d.nodeLabel||n.has(d))return d;let l=r.get(d.nodeLabel);if(!s.has(d.nodeLabel)&&(l===void 0||l===d.id))return s.add(d.nodeLabel),d;i=!0;let c=Zt(Yt(d),new Set([...o,...s]));return s.add(c),{...d,nodeLabel:c}});return i?a:e}function Ca(e,t){let r=Ma(e.nodes,t),n=Aa(r,e.edges,e.metadata?.sections),s=e.metadata;n.sections!==e.metadata?.sections&&(s={...s,sections:n.sections});let o=new Set([...(s?.kernels??[]).map(i=>i.id),...n.nodes.filter(i=>i.type==="kernel").map(i=>i.id)]);return s?.sections?.some(i=>i.kernelId&&!o.has(i.kernelId))&&(s={...s,sections:s.sections.map(i=>{if(!i.kernelId||o.has(i.kernelId))return i;let{kernelId:a,...d}=i;return d})}),r===e.nodes&&n.nodes===e.nodes&&n.edges===e.edges&&s===e.metadata?e:{...e,nodes:n.nodes,edges:n.edges,...s?{metadata:s}:{}}}var H=U(require("fs/promises")),Ct=U(require("os")),ae=U(require("path")),hn=require("crypto");var he=U(require("fs")),fn=U(require("os")),Xe=U(require("path"));function ja(e){let t=0;for(let r=0;r<e.length;r++)t=t*31+e.charCodeAt(r)|0;return(t>>>0).toString(36)}function ir(){try{return fn.userInfo().username}catch{return"user"}}function Da(e){let t=Xe.join(e??fn.tmpdir(),`skena-${ir()}`),r=e?void 0:process.env.XDG_RUNTIME_DIR;return r?[Xe.join(r,"skena"),t]:[t]}var Ua=e=>`skena-ipc-${ja(Xe.resolve(e))}.json`;function ar(e){try{he.mkdirSync(e,{mode:448})}catch(n){if(n.code!=="EEXIST")throw n}let t=process.getuid?.(),r=he.lstatSync(e);if(!r.isDirectory()||t!==void 0&&r.uid!==t)throw new Error(`${e} is not a folder only this user can use`);if(t!==void 0&&r.mode&63&&(he.chmodSync(e,448),r=he.lstatSync(e),r.mode&63))throw new Error(`${e} is not a folder only this user can use`)}function Ba(e,t){try{let r=process.getuid?.();if(r!==void 0&&he.statSync(e).uid!==r)return null;let n=JSON.parse(he.readFileSync(e,"utf-8"));return typeof n.endpoint=="string"&&n.workspaceDir===Xe.resolve(t)?n.endpoint:null}catch{return null}}function to(e,t){for(let r of Da(t)){let n=Ba(Xe.join(r,Ua(e)),e);if(n)return n}return null}var Fa=15e3,Wa=1e4,qa=1e3,Va=2e3,dr=class extends Error{},cr=class extends Error{constructor(){super(...arguments);this.name="CanvasLockLost"}},ro=e=>e?.name==="CanvasLockLost";function Ha(){let e=process.getuid?.(),t=e===void 0?ae.join(Ct.tmpdir(),`skena-${ir()}`):ae.join("/tmp",`skena-${e}`);ar(t);let r=ae.join(t,"locks");return ar(r),r}async function Ga(e){let t=ae.resolve(e);try{return await H.realpath(t)}catch{let r=ae.dirname(t);try{r=await H.realpath(r)}catch{}return ae.join(r,ae.basename(t))}}async function Ka(e){let t=await Ga(e),r=process.platform==="win32"||process.platform==="darwin"?t.toLowerCase():t,n=(0,hn.createHash)("sha256").update(r).digest("hex").slice(0,16);return ae.join(Ha(),`${ae.basename(t).slice(0,80)}.${n}.lock`)}function Ja(e){try{return process.kill(e,0),!0}catch(t){return t.code==="EPERM"}}async function pn(e){try{let t=await H.stat(e),r=await H.readFile(e,"utf-8"),n=null;try{n=JSON.parse(r)}catch{}return{raw:r,holder:n,mtime:t.mtimeMs}}catch{return null}}function za(e,t,r){return r-e.mtime>t?!0:!!e.holder&&e.holder.host===Ct.hostname()&&!Ja(e.holder.pid)}var no=(e,t)=>!!e&&e.raw===t.raw&&e.mtime===t.mtime;async function Xa(e,t,r){let n=`${e}.break`;try{await(await H.open(n,"wx")).close()}catch(s){if(s.code!=="EEXIST")return!1;try{let o=await H.stat(n);Date.now()-o.mtimeMs>Va&&await H.rm(n,{force:!0})}catch{}return!1}try{let s=await pn(e);if(!s)return!0;if(!no(s,t))return!1;let o=`${e}.${r}.broken`;try{await H.rename(e,o)}catch{return!0}return no(await pn(o),t)?(await H.rm(o,{force:!0}),!0):(await H.link(o,e).catch(()=>{}),await H.rm(o,{force:!0}),!1)}finally{await H.rm(n,{force:!0})}}function Ya(e){return e?`${e.by} (pid ${e.pid} on ${e.host}, since ${new Date(e.at).toISOString()})`:"an unknown writer"}async function lr(e,t,r,n={}){let s=n.waitMs??Fa,o=n.staleMs??Wa,i=n.heartbeatMs??qa,a=await Ka(e),d=`${process.pid}-${(0,hn.randomUUID)()}`,l=Date.now()+s;for(let g=2;;g=Math.min(g*2,50)){try{let h=await H.open(a,"wx");try{let m={pid:process.pid,host:Ct.hostname(),at:Date.now(),by:t,token:d};await h.writeFile(JSON.stringify(m))}finally{await h.close()}break}catch(h){if(h.code!=="EEXIST")throw h}let p=await pn(a);if(!(p&&za(p,o,Date.now())&&await Xa(a,p,d))){if(Date.now()>=l)throw new dr(`${ae.basename(e)} is locked by ${Ya(p?.holder??null)}; waited ${s} ms, nothing written`);await new Promise(h=>setTimeout(h,g))}}let c=async()=>(await pn(a))?.holder?.token===d,u=setInterval(()=>{(async()=>{if(!await c())return;let g=new Date;await H.utimes(a,g,g).catch(()=>{})})()},i);u.unref?.();let f=async()=>{if(!await c())throw new cr(`the lock on ${ae.basename(e)} was taken over; nothing written`)};try{return await r(f)}finally{clearInterval(u),await c()&&await H.rm(a,{force:!0})}}var ge=U(require("fs/promises")),gn=U(require("path")),so=U(require("os"));function ur(e){return e.startsWith("~/")?gn.join(so.homedir(),e.slice(2)):e}async function oo(e,t,r){let n=await ge.realpath(ur(e)).catch(()=>ur(e)),s=`${n}.${process.pid}.${Date.now().toString(36)}.${(++io).toString(36)}.tmp`;try{await ge.writeFile(s,t,"utf-8"),await r?.(),await ge.rename(s,n)}catch(o){throw await ge.rm(s,{force:!0}),o}}var io=0,jt=class extends Error{};async function ao(e,t){let r=ur(e),n=`${r}.${process.pid}.${Date.now().toString(36)}.${(++io).toString(36)}.tmp`;try{await ge.writeFile(n,t,"utf-8"),await ge.link(n,r).catch(s=>{throw s.code==="EEXIST"?new jt(`${gn.basename(r)} already exists`):s})}finally{await ge.rm(n,{force:!0})}}var wc=U(ri(),1),bc=U(Sn(),1),vc=U(mt(),1),kc=U(xr(),1),xc=U(Er(),1),_c=U(Ir(),1),fi=U(On(),1),Sc=U(ui(),1);var pi=fi.default;function gi(e,t){return{header:{msg_id:t.msgId,session:t.session,username:"skena",msg_type:"execute_request",version:"5.3",date:t.date},parent_header:{},metadata:{},content:{code:e,silent:!1,store_history:!0,user_expressions:{},allow_stdin:!1,stop_on_error:!0},channel:"shell"}}function Ec(e){let t=e,r=t?.parent_header?.msg_id??null,n=t?.header?.msg_type,s=t?.content??{};switch(n){case"stream":return{parentMsgId:r,kind:"stream",text:String(s.text??"")};case"execute_result":return{parentMsgId:r,kind:"result",data:s.data??{}};case"display_data":return{parentMsgId:r,kind:"display",data:s.data??{}};case"error":{let o=Array.isArray(s.traceback)?s.traceback.join(`
-`):"";return{parentMsgId:r,kind:"error",error:o||`${s.ename}: ${s.evalue}`}}case"status":return{parentMsgId:r,kind:"status",executionState:s.execution_state};case"comm_open":{let i=(s.data??{}).state??{};return{parentMsgId:r,kind:"comm",comm:{id:s.comm_id,sub:"open",modelName:i._model_name,state:i}}}case"comm_msg":{let o=s.data??{},i=o.method==="update"&&o.state?o.state:{};return{parentMsgId:r,kind:"comm",comm:{id:s.comm_id,sub:"msg",state:i}}}case"comm_close":return{parentMsgId:r,kind:"comm",comm:{id:s.comm_id,sub:"close"}};default:return{parentMsgId:r,kind:"other"}}}var Nc=["application/vnd.plotly.v1+json","application/vnd.jupyter.widget-view+json","image/png","image/jpeg","text/html","application/json","text/plain"];function Tc(e){for(let t of Nc)if(e[t]!=null){let r=e[t];return{mime:t,data:typeof r=="string"?r:JSON.stringify(r)}}return null}function hi(e,t,r){let n=t>e.length?e+" ".repeat(t-e.length):e;return n.slice(0,t)+r+n.slice(t+r.length)}function mi(e){let t=[""],r=0,n=0;for(let s=0;s<e.length;s++){let o=e[s];if(o==="\x1B"&&e[s+1]==="["){let i=s+2,a="";for(;i<e.length&&e[i]>="0"&&e[i]<="9";)a+=e[i],i++;let d=e[i],l=parseInt(a||"1",10);if(d==="A"){r=Math.max(0,r-l),n=0,s=i;continue}if(d==="B"){for(r+=l;t.length<=r;)t.push("");n=0,s=i;continue}let c=e.slice(s,i+1);t[r]=hi(t[r],n,c),n+=c.length,s=i;continue}if(o==="\r"){n=0;continue}if(o===`
-`){for(r++,n=0;t.length<=r;)t.push("");continue}t[r]=hi(t[r],n,o),n++}return t.join(`
-`)}function Pr(e,t){let r="",n=[],s={},o="running",i,a=!1;for(let d of e){let l=Ec(d);if(l.kind==="comm"&&l.comm){let c=l.comm;c.sub==="open"?s[c.id]={modelName:String(c.modelName??""),state:{...c.state??{}}}:c.sub==="msg"&&s[c.id]&&Object.assign(s[c.id].state,c.state??{});continue}if(l.parentMsgId===t)if(l.kind==="stream"&&l.text)r+=l.text;else if((l.kind==="result"||l.kind==="display")&&l.data){let c=Tc(l.data);c&&n.push(c)}else l.kind==="error"?(o="error",i=l.error):l.kind==="status"&&l.executionState==="idle"&&(a=!0,o!=="error"&&(o="ok"))}return{streamText:r,rich:n,status:o,error:i,done:a,widgets:s}}function Ar(e){return e.replace(/\/+$/,"")}function Oc(e){return Ar(e).replace(/^http/,"ws")}async function yi(e,t="python3"){let r=await fetch(`${Ar(e.hubUrl)}/api/kernels`,{method:"POST",headers:{Authorization:`token ${e.token}`,"Content-Type":"application/json"},body:JSON.stringify({name:t})});if(!r.ok)throw new Error(`POST /api/kernels ${r.status}`);let n=await r.json();return{id:n.id,name:n.name,state:n.execution_state??"starting"}}async function wi(e,t){let r=await fetch(`${Ar(e.hubUrl)}/api/kernels/${t}`,{method:"DELETE",headers:{Authorization:`token ${e.token}`}});if(!r.ok&&r.status!==404)throw new Error(`DELETE /api/kernels/${t} ${r.status}`)}async function bi(e,t,r,n,s,o){let i=`${Oc(e.hubUrl)}/api/kernels/${t}/channels?token=${encodeURIComponent(e.token)}`,a=new pi(i,{headers:{Authorization:`token ${e.token}`}}),d=[];return new Promise((l,c)=>{let u=f=>{try{a.close()}catch{}l(f)};a.on("open",()=>{o&&(o.open=performance.now()),a.send(JSON.stringify(gi(r,n)))}),a.on("message",f=>{o&&o.first===void 0&&(o.first=performance.now());try{d.push(JSON.parse(f.toString()));let g=Pr(d,n.msgId);s?.(g),g.done&&u(g)}catch{}}),a.on("error",f=>c(f)),a.on("close",()=>l(Pr(d,n.msgId)))})}function vi(e){return e.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}function Mr(e,t){return typeof e=="number"&&Number.isFinite(e)?e:t}function $c(e){return e.startsWith("IPY_MODEL_")?e.slice(10):e}function Lc(e){switch(e){case"success":return"#2ea043";case"info":return"#1f96bd";case"warning":return"#d29922";case"danger":return"#e5484d";default:return"#4cc8a0"}}function Cr(e,t,r=0){if(r>20)return"";let n=t[e];if(!n)return"";let s=n.modelName||String(n.state._model_name??""),o=n.state;if(s==="FloatProgressModel"||s==="IntProgressModel"||s==="ProgressModel"){let i=Mr(o.min,0),a=Mr(o.max,100),d=Mr(o.value,0),l=a>i?Math.max(0,Math.min(1,(d-i)/(a-i))):0,c=Lc(String(o.bar_style??""));return`<div class="skena-w-progress"><div class="skena-w-progress-fill" style="width:${(l*100).toFixed(1)}%;background:${c}"></div></div>`}if(s==="HTMLModel"||s==="LabelModel"){let i=String(o.value??"");return`<span class="skena-w-label">${s==="LabelModel"?vi(i):i}</span>`}if(s==="HBoxModel"||s==="VBoxModel"){let i=s==="VBoxModel"?"column":"row",d=(Array.isArray(o.children)?o.children:[]).map(l=>Cr($c(l),t,r+1)).join("");return`<div class="skena-w-box" style="display:flex;flex-direction:${i};gap:6px;align-items:center">${d}</div>`}return`<span class="skena-w-unsupported">[unsupported widget: ${vi(s)}]</span>`}var Ic=/data:(?:image\/[a-z0-9.+-]+|application\/json);base64,[A-Za-z0-9+/=\s]*/gi,Rc=/\u0000skena-img-(\d+)\u0000/g;function xi(e){if(e.includes("\0"))return ki(e);let t=[],r=e.replace(Ic,s=>`\0skena-img-${t.push(s)-1}\0`),n=ki(r);return n===r?e:n.replace(Rc,(s,o)=>t[Number(o)])}function ki(e){let t=(e.match(/<\/tr>/gi)??[]).length;if(t<=200&&e.length<=4e5)return e;if(t>200){let n=/<\/tr>/gi,s,o=0,i=-1;for(;(s=n.exec(e))!==null;)if(++o>=200){i=s.index+s[0].length;break}if(i>0)return e.slice(0,i)+`</tbody></table><div class="skena-out-truncated">\u26A0 output truncated \u2014 showing first 200 of ${t} rows</div>`}let r=e.slice(0,4e5);return(r.match(/\u0000/g)??[]).length%2===1&&(r=r.slice(0,r.lastIndexOf("\0"))),r+`<div class="skena-out-truncated">\u26A0 output truncated \u2014 ${Math.round(e.length/1024)} KB exceeded the ${Math.round(4e5/1024)} KB render limit</div>`}function jr(e){return e.length<=2e5?e:e.slice(0,2e5)+`
-\u2026 [truncated ${Math.round((e.length-2e5)/1024)} KB]`}var Pc="skena-plotly-part",Ac="data:application/json;base64,";function Mc(e){let t=new TextEncoder().encode(e),r="";for(let n=0;n<t.length;n+=32768)r+=String.fromCharCode(...t.subarray(n,n+32768));return btoa(r)}function _i(e){return`<div class="${Pc} nowheel nodrag" data-figure="${Ac}${Mc(e)}"></div>`}function Si(e){return e.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}var Ei={30:"#5c6370",31:"#e06c75",32:"#98c379",33:"#d19a66",34:"#61afef",35:"#c678dd",36:"#56b6c2",37:"#dcdfe4",90:"#7f848e",91:"#ff7a85",92:"#b5e890",93:"#e5c07b",94:"#7fb6ff",95:"#e29bef",96:"#68d9e6",97:"#ffffff"};function Dr(e){let t="",r=null,n=!1,s=()=>{let c=[];return r&&c.push(`color:${r}`),n&&c.push("font-weight:bold"),c.length?`<span style="${c.join(";")}">`:""},o=c=>{if(!c)return;let u=s();t+=u?u+Si(c)+"</span>":Si(c)},i=c=>{for(let u=0;u<c.length;u++){let f=c[u];f===38||f===48?c[u+1]===5?u+=2:c[u+1]===2?u+=4:u=c.length:f===0?(r=null,n=!1):f===1?n=!0:f===22?n=!1:f===39?r=null:Ei[f]!==void 0&&(r=Ei[f])}},a=/\u001b\[([0-9;]*)m/g,d=0,l;for(;(l=a.exec(e))!==null;)o(e.slice(d,l.index)),i(l[1]===""?[0]:l[1].split(";").map(Number)),d=a.lastIndex;return o(e.slice(d)),t}function Cc(e){return/<(img|svg|canvas|table|video|iframe|math)\b/i.test(e)?!0:e.replace(/<style[\s\S]*?<\/style>/gi,"").replace(/<script[\s\S]*?<\/script>/gi,"").replace(/<[^>]+>/g,"").replace(/&nbsp;/gi," ").trim().length>0}function Ur(e){return e.error||e.streamText.trim().length>0?!0:e.rich.some(t=>t.mime.startsWith("image/")||t.mime==="application/vnd.plotly.v1+json"||t.mime==="application/vnd.jupyter.widget-view+json"?!0:t.mime==="text/html"?Cc(t.data):t.data.trim().length>0)}function Br(e){let t=e.rich,r=t.length===1&&!e.error&&!e.streamText;if(r&&t[0].mime==="application/vnd.plotly.v1+json")return{format:"plotly",content:t[0].data};if(r&&t[0].mime.startsWith("image/"))return{format:"image",content:`data:${t[0].mime};base64,${t[0].data}`};let n=[];e.streamText&&n.push(`<pre class="skena-out-stream">${Dr(mi(jr(e.streamText)))}</pre>`);for(let s of t)if(s.mime.startsWith("image/"))n.push(`<img src="data:${s.mime};base64,${s.data}" style="max-width:100%;display:block;margin:6px 0" />`);else if(s.mime==="text/html")n.push(`<div>${xi(s.data)}</div>`);else if(s.mime==="application/vnd.plotly.v1+json")n.push(_i(s.data));else if(s.mime==="application/vnd.jupyter.widget-view+json"){let o="";try{o=String(JSON.parse(s.data).model_id??"")}catch{}let i=o?Cr(o,e.widgets):"";n.push(i||'<pre class="skena-out-note">[widget]</pre>')}else n.push(`<pre>${Dr(jr(s.data))}</pre>`);return e.error&&n.push(`<pre class="skena-out-error">${Dr(e.error)}</pre>`),{format:"html",content:n.join(`
-`)}}var Ni=U(require("http")),jc=new Set(["ECONNREFUSED","EHOSTUNREACH","ENETUNREACH","EADDRNOTAVAIL"]);function Ti(e,t,r,n){return new Promise(s=>{let o=JSON.stringify(r),i=!1,a=c=>{i||(i=!0,clearTimeout(l),s(c))},d=Ni.request({host:"127.0.0.1",port:e,path:"/export",method:"POST",headers:{"content-type":"application/json","content-length":Buffer.byteLength(o),"x-skena-token":t}},c=>{let u="";c.setEncoding("utf8"),c.on("data",f=>{u+=f}),c.on("end",()=>a({kind:"answer",status:c.statusCode??0,body:u})),c.on("error",f=>a({kind:"closed",message:f.message}))}),l=setTimeout(()=>{a({kind:"timeout"}),d.destroy()},n);d.on("error",c=>{a(c.code&&jc.has(c.code)?{kind:"unreachable",code:c.code}:{kind:"closed",message:c.message})}),d.end(o)})}var Fr=class{constructor(){this.waiting=new Map;this.events=new Map;this.seq=0}post(t,r,n){if(n)return n(r),"delivered";let s=this.waiting.get(t)??[];return s.push(r),s.length>200&&s.splice(0,s.length-200),this.waiting.set(t,s),"queued"}flush(t,r){let n=this.waiting.get(t)??[];return this.waiting.delete(t),n.forEach(r),n.length}record(t,r,n=new Date){let s={seq:++this.seq,at:n.toISOString(),...r},o=this.events.get(t)??[];return o.push(s),o.length>1e3&&o.splice(0,o.length-1e3),this.events.set(t,o),s}read(t,r=0,n){return{events:(this.events.get(t)??[]).filter(i=>i.seq>r&&(n===void 0||i.nodeId===n)),last:this.seq}}};var Dc=/^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/;function Ln(e,t){if(typeof e=="string"){let r=Dc.exec(e);return r?t(r[1],r[2]):e}return Array.isArray(e)?e.map(r=>Ln(r,t)):e!==null&&typeof e=="object"?Object.fromEntries(Object.entries(e).map(([r,n])=>[r,Ln(n,t)])):e}var Of=new Fr;var We=U(require("fs")),Ri=U(require("http")),q=U(require("path")),Pi=require("url");var Ht=U(require("path"));function Oi(e,t){let r=e.startsWith("~")?Ht.join(t??"~",e.slice(1)):e;return Ht.resolve(r)}var Uc=500,Bc=3e3,$i="the skena extension",Fc=8;function Wr(e,t){let r=[];for(let n of e){if(!n||typeof n!="object")continue;let{name:s,path:o}=n;typeof s!="string"||typeof o!="string"||r.push({...n,path:Oi(o,t)})}return r}var qr=e=>e.length?`${e.length} vault(s): ${e.map(t=>t.name).join(", ")}`:"an empty skena.vaults";function Wc(e,t,r,n){return new Promise(s=>{let o=!1,i=c=>{o||(o=!0,clearTimeout(l),s(c))},a="{}",d=Ri.request({host:"127.0.0.1",port:e,path:"/vaults",method:"POST",headers:{"content-type":"application/json","content-length":Buffer.byteLength(a),"x-skena-token":t}},c=>{let u="";c.setEncoding("utf8"),c.on("data",f=>{u+=f}),c.on("error",f=>i({kind:"none",why:f.message})),c.on("end",()=>{if(c.statusCode!==200)return i({kind:"none",why:`refused (HTTP ${c.statusCode})`});try{let f=JSON.parse(u);if(!Array.isArray(f.vaults))return i({kind:"none",why:"no vault list in its answer"});i({kind:"answer",vaults:Wr(f.vaults,n)})}catch{i({kind:"none",why:"an answer that is not JSON"})}})}),l=setTimeout(()=>{i({kind:"none",why:`no answer within ${r} ms`}),d.destroy()},r);d.on("error",c=>i({kind:"none",why:c.code==="ECONNREFUSED"?"nothing listening at its port":c.message})),d.end(a)})}async function qc(e){let t=[];for(let r of e){let n=await r();if(t.push(n),n.vaults)return{vaults:n.vaults,looked:t}}return{vaults:[],looked:t}}function Ai(e,t,r){let n=Pt(e),s=[];for(let a of Array.isArray(n.folders)?n.folders:[]){let{path:d,uri:l}=a??{};typeof d=="string"?s.push(q.resolve(q.dirname(t),d)):typeof l=="string"&&l.startsWith("file:")&&s.push((0,Pi.fileURLToPath)(l))}let i=(n.settings&&typeof n.settings=="object"?n.settings:{})["skena.vaults"];return{folders:s,vaults:Array.isArray(i)?Wr(i,r):null}}function Mi(e){let t=q.resolve(e);try{let r=We.realpathSync(t);return r===t?[t]:[t,r]}catch{return[t]}}var Vc=(e,t)=>e===t||e.startsWith(t+q.sep);function Hc(e){let t=q.resolve(e),r=Mi(q.dirname(t)).map(n=>q.join(n,q.basename(t)));return[...new Set([t,...r])]}function Gc(e){try{return We.readdirSync(e).filter(t=>t.endsWith(".code-workspace")).sort().map(t=>q.join(e,t))}catch{return[]}}function Kc(e,t){let r=Hc(e),n=new Set;for(let s of t){let o=q.resolve(s);for(;;){if(!n.has(o)){n.add(o);for(let a of Gc(o)){let d;try{d=Ai(We.readFileSync(a,"utf-8"),a,void 0).folders}catch{continue}if(d.some(l=>Mi(l).some(c=>r.some(u=>Vc(u,c)))))return a}}let i=q.dirname(o);if(i===o)break;o=i}}return null}function Li(e){try{return Pt(We.readFileSync(e,"utf-8"))}catch{return null}}function Jc(e,t){let r=q.resolve(e),n=r;for(let s=0;s<Fc;s++){n=r;let o=q.join(r,".vscode","settings.json"),i=Li(o);if(i!==null){let d=q.join(r,".vscode","settings.local.json"),l=Li(d),c=Array.isArray(l?.["skena.vaults"]),u=c?l["skena.vaults"]:i["skena.vaults"],f=Array.isArray(u)?Wr(u,t):null;return{where:c?d:o,vaults:f,note:f?qr(f):"no skena.vaults"}}let a=q.dirname(r);if(a===r)break;r=a}return{where:".vscode/settings.json",vaults:null,note:`none in the folders from ${q.resolve(e)} up to ${n}`}}function zc(e,t,r){let n=Kc(e,[q.dirname(q.resolve(e)),t]);if(!n)return{where:".code-workspace",vaults:null,note:`no .code-workspace file above the canvas or ${t} lists a folder holding the canvas`};try{let{vaults:s}=Ai(We.readFileSync(n,"utf-8"),n,r);return{where:n,vaults:s,note:s?qr(s):"no skena.vaults in its settings"}}catch(s){return{where:n,vaults:null,note:`not readable: ${s instanceof Error?s.message:String(s)}`}}}var Ii=new Map;async function Xc(e,t,r,n){if(!e)return{where:$i,vaults:null,note:"no window for this workspace (no SKENA_RUN_IPC, no endpoint file)"};let s=`${e.port}:${e.token}`,o=Ii.get(s);(!o||t-o.at>Bc||t<o.at)&&(o={at:t,result:await Wc(e.port,e.token,r,n)},Ii.set(s,o));let i=`${$i} (relay at 127.0.0.1:${e.port})`;return o.result.kind==="answer"?{where:i,vaults:o.result.vaults,note:qr(o.result.vaults)}:{where:i,vaults:null,note:o.result.why}}async function Ci(e,t){let r=t.now??Date.now();return qc([()=>Xc(t.relay,r,t.waitMs??Uc,t.home),()=>Jc(q.dirname(q.resolve(e)),t.home),()=>zc(e,t.cwd,t.home)])}function ji(e,t){return[`(vault not configured \u2014 no "${e}" in skena.vaults. Looked at:`,...t.looked.map(r=>`  ${r.where}: ${r.note}`),"Add it to skena.vaults in .vscode/settings.json, or in the settings of the .code-workspace file.)"].join(`
-`)}function Ui(e){if(!e)return null;let t=e.lastIndexOf(":");if(t<=0)return null;let r=Number(e.slice(0,t)),n=e.slice(t+1);return r&&n?{port:r,token:n}:null}async function Vr(e,t,r){if(!e)return{handled:!1};try{let n=await fetch(`http://127.0.0.1:${e.port}/persist`,{method:"POST",headers:{"content-type":"application/json","x-skena-token":e.token},body:JSON.stringify({canvasPath:t,payload:r})});return n.ok?await n.json():{handled:!1}}catch{return{handled:!1}}}function F(e){let t=e.startsWith("~/")?P.join(qe.homedir(),e.slice(2)):e;return P.resolve(t)}function Ki(e){return e.startsWith("~/")?P.join(qe.homedir(),e.slice(2)):e}async function Gr(e,t){let r=e.slice(8),n=r.indexOf("/"),s=n===-1?r:r.slice(0,n),o=n===-1?"":r.slice(n+1),i=await Ci(t,{relay:jn(t),cwd:process.cwd(),home:qe.homedir()}),a=i.vaults.find(d=>d.name===s);return a?{fsPath:P.join(a.path,o)}:{notConfigured:ji(s,i)}}function Yc(e,t){if(!e||e.startsWith("vault://")||!P.isAbsolute(e))return e;let r=P.dirname(t),n=P.relative(r,e).replace(/\\/g,"/");return n.startsWith("..")?e:n.startsWith("./")?n:`./${n}`}function Zc(e,t){let r=Ki(e);if(!P.isAbsolute(r))return e;let n=At(P.dirname(t)),s=n?P.relative(n,r):"";return s&&!s.startsWith("..")&&!P.isAbsolute(s)?s.split(P.sep).join("/"):r}var Bi=new Map;function te(e,t){let r=Bi.get(e)??Promise.resolve(),n=()=>(Mn.delete(e),Cn.delete(e),t()),s=r.then(n,n);return Bi.set(e,s.then(()=>{},()=>{})),s}var Mn=new Map,Cn=new Map;async function G(e){let t=await de.readFile(e,"utf-8"),r=Gt(t);return Mn.set(e,t),Cn.set(e,t),r}function Gt(e){let t=JSON.parse(e),r={...t,nodes:t.nodes??[],edges:t.edges??[]};return r.nodes=cs(r.nodes),r.edges=Os(r.nodes,r.metadata?.sections??[],r.edges),r}function Ji(e,t){return Ue(e.nodes,e.metadata?.sections??[],t.toNode)??Te(e.nodes)}async function Q(e,t){for(let r=1;;r++)try{return await Qc(e,t)}catch(n){if(!ro(n)||r>=3)throw n}}async function Qc(e,t){let r=await lr(e,"mcp",async n=>{let s=t,o=Mn.get(e),i=Cn.get(e);if(o!==void 0&&i!==void 0)try{let d=i===o?t:or(Gt(i),t,Gt(o)).canvas,l=await de.readFile(e,"utf-8").catch(()=>null);s=l!==null&&l!==o?or(Gt(o),d,Gt(l)).canvas:d}catch{}let a=JSON.stringify(s,null,2);return await oo(e,a,n),Mn.set(e,a),Cn.set(e,s===t?a:JSON.stringify(t,null,2)),s});if(r!==t){let n=new Map(r.nodes.map(s=>[s.id,s.nodeLabel]));for(let s of t.nodes){let o=n.get(s.id);o!==void 0&&o!==s.nodeLabel&&(s.nodeLabel=o)}}}async function Yr(e){try{return await G(e)}catch(t){if(t.code==="ENOENT")return{nodes:[],edges:[]};throw t}}var In="A label can pass to another node when another writer (the open editor) adds one at the same moment; an id never changes, so name a node this session created by the id its reply printed.";function ee(e,t){let r=e.nodes.filter(n=>n.nodeLabel===t);if(r.length>1)throw new Error(`${t} is the label of ${r.length} nodes (ids ${r.map(n=>n.id).join(", ")}): name the node by its id`);return r[0]??e.nodes.find(n=>n.id===t)}function zi(e,t){if(typeof t=="string")return e.edges.find(r=>r.id===t);if(t&&typeof t=="object"){let r=t,n=r.from?ee(e,r.from)?.id:void 0,s=r.to?ee(e,r.to)?.id:void 0;return n===void 0&&s===void 0?void 0:e.edges.find(o=>(n===void 0||o.fromNode===n)&&(s===void 0||o.toNode===s))}}function Xi(e){switch(e.type){case"text":return Hr(e.text.replace(/\n/g," "),80);case"file":return e.file;case"link":return e.url;case"group":return e.label?`"${e.label}"`:"(unnamed group)";case"cell":return`${e.format}${e.interactive?" interactive":""} (${e.content.length} chars)${e.state?`, state: ${Object.keys(e.state).length} key(s)`:""}`;case"code":return Hr((e.code??"").replace(/\n/g," "),80)||"(empty code cell)";case"kernel":return`kernel: ${e.displayName??e.server}${e.kernelId?" (live)":""}`;case"chat":return`${e.agent}: ${e.title}`;case"portal":return`\u2192 ${e.canvas}`;case"noderef":return`\u2192 ${e.canvas}#${e.label}${nr(e.label)?" (section)":""}${e.title?` "${e.title}"`:""}`;case"knowledge":return Hr(e.title,80);default:return"(unknown)"}}function Zr(e){if(e.type==="group")return"group (not shown)";if(e.type==="file"){let t=e.file.toLowerCase();return t.endsWith(".ipynb")?"notebook":t.endsWith(".md")?"markdown":t.endsWith(".py")?"python":t.endsWith(".yaml")||t.endsWith(".yml")?"yaml":/\.(png|jpg|jpeg|gif|svg|webp)$/.test(t)?"image":"file"}return e.type}function Hr(e,t){return e.length<=t?e:e.slice(0,t-1)+"\u2026"}function el(){let e=new Date,t=String(e.getFullYear()).slice(2),r=String(e.getMonth()+1).padStart(2,"0"),n=String(e.getDate()).padStart(2,"0"),s=String(e.getHours()).padStart(2,"0"),o=String(e.getMinutes()).padStart(2,"0");return`${t}-${r}-${n} ${s}:${o}`}function tl(e){let t=new Date(e),r=String(t.getMonth()+1).padStart(2,"0"),n=String(t.getDate()).padStart(2,"0"),s=String(t.getHours()).padStart(2,"0"),o=String(t.getMinutes()).padStart(2,"0");return`${t.getFullYear()}-${r}-${n} ${s}:${o}`}function rt(){return`ai-${Date.now()}-${Kt.randomBytes(3).toString("hex")}`}function Qr(e,t,r){let n=e.filter(a=>!Je(a));if(n.length===0)return{x:100,y:100};let s=60,o=Math.max(...n.map(a=>a.x+a.width)),i=(Math.min(...n.map(a=>a.y))+Math.max(...n.map(a=>a.y+a.height)))/2;return{x:Math.round(o+s),y:Math.round(i-r/2)}}var $e="some overlaps could not be resolved; run canvas_reflow_section";function Me(e,t,r=[],n,s,o=[]){let i=new Map,a=e.metadata?.sections??[];if(a.length===0)return i;let d=se(e.nodes,a),l=s?d.find(p=>p.memberIds.includes(s.id)):void 0,c=new Set(l&&s?s.joining.filter(p=>!l.memberIds.includes(p)):[]),u=[],f=p=>{let h=d.find(b=>b.id===p);if(!h)return null;let m=h.memberIds.filter(b=>!c.has(b));h.id===l?.id&&m.push(...c);for(let b of m)i.set(b,h.index);return new Set(m)},g=new Map;for(let p of t){let h=c.has(p)?l:d.find(b=>b.memberIds.includes(p));if(!h)continue;let m=g.get(h.id);m?m.push(p):g.set(h.id,[p])}for(let[p,h]of g){let m=f(p);m&&u.push({members:m,moverIds:h})}for(let p of r){let h=f(p.sectionId);h&&u.push({members:h,columnX:p.columnX})}for(let p of u){let h=Te(e.nodes.filter(b=>p.members.has(b.id))),m=on(h,{moverIds:p.moverIds,columnX:p.columnX,insertedIds:o,riders:Ee(h,e.edges),hanging:sn(h,e.edges),report:n});Object.keys(m).length!==0&&(e.nodes=Qn(e.nodes,m))}return i}function Ce(e){return new Map(e.nodes.map(t=>[t.id,`${t.x},${t.y}`]))}function je(e,t,r=[]){return e.nodes.filter(n=>!r.includes(n.id)&&t.has(n.id)&&t.get(n.id)!==`${n.x},${n.y}`).map(n=>n.nodeLabel??n.id)}var nt={w:480,h:320},Kr={w:200,h:120},Rn=`${Qt} to ${en} px in ${Et} px steps`,Fi=`Jupyter servers are looked up on every call, and the first non-empty list wins: SKENA_JUPYTER_KERNELS (set when the canvas AI companion starts this server); then skena.jupyter.kernels in .vscode/settings.local.json and then .vscode/settings.json of the nearest folder above the canvas that has a .vscode directory, then of the one above this server's working directory; then JUPYTER_SERVER_URL + JUPYTER_API_TOKEN from the environment, as a server named "default". An unknown server name is answered with the names found and where they came from, or with every place looked in.`,Jr=["text","code","cell","file","link","portal","noderef"];function nl(e,t){switch(e){case"code":return W.code;case"cell":return nt;case"file":return W.file;case"link":return t&&Ys(t)?un:W.link;case"portal":return W.portal;case"noderef":return Kr;default:return W.text}}var rl=new Set([".png",".jpg",".jpeg",".gif",".svg",".webp",".pdf",".zip",".7z",...Object.keys(os),...Object.keys(is)]),Pn=64*1024;async function sl(e,t){let r;if(e.startsWith("vault://")){let o=await Gr(e,t);if("notConfigured"in o)return`vault URI: ${e}
-${o.notConfigured}`;r=o.fsPath}else P.isAbsolute(e)?r=e:r=P.resolve(P.dirname(t),e);let n=`File: ${r}`,s=P.extname(r).toLowerCase();if(rl.has(s))return`${n}
-(binary file \u2014 content not shown)`;try{let o=await de.stat(r);if(o.size>Pn){let a=Buffer.alloc(Pn),d=await de.open(r,"r");try{let{bytesRead:l}=await d.read(a,0,Pn,0),c=a.slice(0,l).toString("utf-8"),u=c.lastIndexOf(`
-`);return u>0&&(c=c.slice(0,u+1)),`${n}
-(truncated \u2014 showing first ${Pn/1024} KB of ${Math.round(o.size/1024)} KB)
+"use strict";
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __commonJS = (cb, mod) => function __require() {
+  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
 
-${c}`}finally{await d.close()}}let i=await de.readFile(r,"utf-8");return`${n}
+// node_modules/ws/lib/constants.js
+var require_constants = __commonJS({
+  "node_modules/ws/lib/constants.js"(exports2, module2) {
+    "use strict";
+    var BINARY_TYPES = ["nodebuffer", "arraybuffer", "fragments"];
+    var hasBlob = typeof Blob !== "undefined";
+    if (hasBlob)
+      BINARY_TYPES.push("blob");
+    module2.exports = {
+      BINARY_TYPES,
+      CLOSE_TIMEOUT: 3e4,
+      EMPTY_BUFFER: Buffer.alloc(0),
+      GUID: "258EAFA5-E914-47DA-95CA-C5AB0DC85B11",
+      hasBlob,
+      kForOnEventAttribute: Symbol("kIsForOnEventAttribute"),
+      kListener: Symbol("kListener"),
+      kStatusCode: Symbol("status-code"),
+      kWebSocket: Symbol("websocket"),
+      NOOP: () => {
+      }
+    };
+  }
+});
 
-${i}`}catch(o){return`${n}
-(error reading file: ${o})`}}function Yi(e){let t=new Map(e.nodes.map(s=>[s.id,s])),r=new Map,n=new Map;for(let s of e.nodes){if(s.type!=="code")continue;let o=t.get(Mt(e.nodes,e.edges,s)??"");o&&(r.set(s.id,o),n.set(o.id,s))}return{output:r,outputOf:n}}async function ol(e){let t=F(e.canvasPath),r=await G(t),n=[`Canvas: ${t}`,`${r.nodes.length} node(s), ${r.edges.length} edge(s)`,"","Nodes:"],s=Yi(r);for(let o of r.nodes){let i=o,a=i.createdBy==="ai"?" \u{1F916}":"",d=i.tags?.length?`  [${i.tags.join(", ")}]`:"",l=s.output.get(o.id),c=s.outputOf.get(o.id),u=l?`  (output: ${l.nodeLabel??l.id})`:c?`  (output of: ${c.nodeLabel??c.id})`:"";n.push(`  ${(o.nodeLabel??o.id).padEnd(4)}  ${Zr(o).padEnd(10)}  ${Xi(o)}${a}${d}${u}`)}if(r.metadata?.sections?.length){n.push("","Sections:");for(let o of se(r.nodes,r.metadata.sections)){let i=o.kernelId?at(r,o.kernelId):null,a=i?i.displayName??i.nodeLabel??i.id:"-",d=o.title?`"${o.title}"`:`(untitled, ${tl(o.createdAt)})`,l=o.folded?" folded":"";n.push(`  ${o.label.padEnd(4)}${`y=${o.top}`.padEnd(8)}${`kernel=${a}`.padEnd(11)}${d}${l} nodes=${o.memberIds.length}`)}}if(r.metadata?.kernels?.length){n.push("","Kernels:");for(let o of r.metadata.kernels){let i=o.kernelId?o.kernelId.slice(0,8):"-";n.push(`  ${o.id.padEnd(11)}${(o.displayName??"-").padEnd(12)}${`server=${o.server}`.padEnd(16)}live=${i}`)}}if(r.edges.length>0){n.push("","Edges:");let o=new Map(r.nodes.map(i=>[i.id,i.nodeLabel??i.id.slice(0,8)]));for(let i of r.edges){let a=o.get(i.fromNode)??i.fromNode,d=o.get(i.toNode)??i.toNode,l=i.label?`  "${i.label}"`:"";n.push(`  ${a} \u2192 ${d}${l}`)}}return n.join(`
-`)}async function il(e){let t=F(e.canvasPath),r=await G(t),n=ee(r,e.ref);if(!n)return`Node not found: ${e.ref}`;let s=new Map(r.nodes.map(p=>[p.id,p.nodeLabel??p.id.slice(0,8)])),o=r.edges.filter(p=>p.fromNode===n.id).map(p=>`\u2192 ${s.get(p.toNode)??p.toNode}${p.label?` "${p.label}"`:""}`),i=r.edges.filter(p=>p.toNode===n.id).map(p=>`\u2190 ${s.get(p.fromNode)??p.fromNode}${p.label?` "${p.label}"`:""}`),a=[`Node ${n.nodeLabel??"?"} (id: ${n.id})`,`Type: ${Zr(n)}`],d=n;d.createdBy&&a.push(`Created by: ${d.createdBy}`),d.tags?.length&&a.push(`Tags: [${d.tags.join(", ")}]`),a.push(`Position: (${n.x}, ${n.y})  Size: ${n.width}\xD7${n.height}`);let l=se(r.nodes,r.metadata?.sections??[]).find(p=>p.memberIds.includes(n.id));l&&a.push(`Section: ${l.label}${l.folded?.includes(n.id)?" hidden (folded)":""}`);let c=Yi(r),u=c.output.get(n.id),f=c.outputOf.get(n.id);u&&a.push(`Output: ${u.nodeLabel??"?"} (id: ${u.id})`),f&&a.push(`Output of: ${f.nodeLabel??"?"} (id: ${f.id})`),n.type==="cell"&&n.interactive&&a.push("Interactive: yes (its page runs its scripts in a sandboxed frame)"),(n.type==="cell"||n.type==="file")&&n.state&&a.push(`State: ${JSON.stringify(n.state)}`),n.jumpTag&&a.push(`Jump tag: ${n.jumpTag}`),(i.length||o.length)&&a.push(`Connections: ${[...i,...o].join("  ")}`);let g="";switch(n.type){case"text":g=n.text;break;case"file":g=await sl(n.file,t);break;case"link":g=`URL: ${n.url}`;break;case"group":g=`Label: ${n.label??"(none)"}`;break;case"cell":g=`Format: ${n.format}
+// node_modules/ws/lib/buffer-util.js
+var require_buffer_util = __commonJS({
+  "node_modules/ws/lib/buffer-util.js"(exports2, module2) {
+    "use strict";
+    var { EMPTY_BUFFER } = require_constants();
+    var FastBuffer = Buffer[Symbol.species];
+    function concat(list, totalLength) {
+      if (list.length === 0)
+        return EMPTY_BUFFER;
+      if (list.length === 1)
+        return list[0];
+      const target = Buffer.allocUnsafe(totalLength);
+      let offset = 0;
+      for (let i = 0; i < list.length; i++) {
+        const buf = list[i];
+        target.set(buf, offset);
+        offset += buf.length;
+      }
+      if (offset < totalLength) {
+        return new FastBuffer(target.buffer, target.byteOffset, offset);
+      }
+      return target;
+    }
+    function _mask(source, mask, output, offset, length) {
+      for (let i = 0; i < length; i++) {
+        output[offset + i] = source[i] ^ mask[i & 3];
+      }
+    }
+    function _unmask(buffer, mask) {
+      for (let i = 0; i < buffer.length; i++) {
+        buffer[i] ^= mask[i & 3];
+      }
+    }
+    function toArrayBuffer(buf) {
+      if (buf.length === buf.buffer.byteLength) {
+        return buf.buffer;
+      }
+      return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length);
+    }
+    function toBuffer(data) {
+      toBuffer.readOnly = true;
+      if (Buffer.isBuffer(data))
+        return data;
+      let buf;
+      if (data instanceof ArrayBuffer) {
+        buf = new FastBuffer(data);
+      } else if (ArrayBuffer.isView(data)) {
+        buf = new FastBuffer(data.buffer, data.byteOffset, data.byteLength);
+      } else {
+        buf = Buffer.from(data);
+        toBuffer.readOnly = false;
+      }
+      return buf;
+    }
+    module2.exports = {
+      concat,
+      mask: _mask,
+      toArrayBuffer,
+      toBuffer,
+      unmask: _unmask
+    };
+    if (!process.env.WS_NO_BUFFER_UTIL) {
+      try {
+        const bufferUtil = require("bufferutil");
+        module2.exports.mask = function(source, mask, output, offset, length) {
+          if (length < 48)
+            _mask(source, mask, output, offset, length);
+          else
+            bufferUtil.mask(source, mask, output, offset, length);
+        };
+        module2.exports.unmask = function(buffer, mask) {
+          if (buffer.length < 32)
+            _unmask(buffer, mask);
+          else
+            bufferUtil.unmask(buffer, mask);
+        };
+      } catch (e) {
+      }
+    }
+  }
+});
 
-${n.content}`;break;case"code":g=`Language: ${n.language??"python"}  Status: ${n.lastStatus??"never run"}
+// node_modules/ws/lib/limiter.js
+var require_limiter = __commonJS({
+  "node_modules/ws/lib/limiter.js"(exports2, module2) {
+    "use strict";
+    var kDone = Symbol("kDone");
+    var kRun = Symbol("kRun");
+    var Limiter = class {
+      /**
+       * Creates a new `Limiter`.
+       *
+       * @param {Number} [concurrency=Infinity] The maximum number of jobs allowed
+       *     to run concurrently
+       */
+      constructor(concurrency) {
+        this[kDone] = () => {
+          this.pending--;
+          this[kRun]();
+        };
+        this.concurrency = concurrency || Infinity;
+        this.jobs = [];
+        this.pending = 0;
+      }
+      /**
+       * Adds a job to the queue.
+       *
+       * @param {Function} job The job to run
+       * @public
+       */
+      add(job) {
+        this.jobs.push(job);
+        this[kRun]();
+      }
+      /**
+       * Removes a job from the queue and runs it if possible.
+       *
+       * @private
+       */
+      [kRun]() {
+        if (this.pending === this.concurrency)
+          return;
+        if (this.jobs.length) {
+          const job = this.jobs.shift();
+          this.pending++;
+          job(this[kDone]);
+        }
+      }
+    };
+    module2.exports = Limiter;
+  }
+});
 
-${n.code??""}`;break;case"kernel":g=`Kernel: ${n.displayName??"kernel"}  Server: ${n.server}  ${n.kernelId?`Live id: ${n.kernelId}`:"(not started)"}`;break;case"chat":g=`Agent: ${n.agent}  Model: ${n.model??"default"}
-Title: ${n.title}`;break;case"portal":g=`Sub-canvas: ${n.canvas}`;break;case"noderef":g=`Reference: ${n.canvas}#${n.label}${nr(n.label)?" (section)":""}${n.title?`
-Title: ${n.title}`:""}`;break;case"knowledge":g=`Format: knowledge
+// node_modules/ws/lib/permessage-deflate.js
+var require_permessage_deflate = __commonJS({
+  "node_modules/ws/lib/permessage-deflate.js"(exports2, module2) {
+    "use strict";
+    var zlib = require("zlib");
+    var bufferUtil = require_buffer_util();
+    var Limiter = require_limiter();
+    var { kStatusCode } = require_constants();
+    var FastBuffer = Buffer[Symbol.species];
+    var TRAILER = Buffer.from([0, 0, 255, 255]);
+    var kPerMessageDeflate = Symbol("permessage-deflate");
+    var kTotalLength = Symbol("total-length");
+    var kCallback = Symbol("callback");
+    var kBuffers = Symbol("buffers");
+    var kError = Symbol("error");
+    var zlibLimiter;
+    var PerMessageDeflate2 = class {
+      /**
+       * Creates a PerMessageDeflate instance.
+       *
+       * @param {Object} [options] Configuration options
+       * @param {(Boolean|Number)} [options.clientMaxWindowBits] Advertise support
+       *     for, or request, a custom client window size
+       * @param {Boolean} [options.clientNoContextTakeover=false] Advertise/
+       *     acknowledge disabling of client context takeover
+       * @param {Number} [options.concurrencyLimit=10] The number of concurrent
+       *     calls to zlib
+       * @param {Boolean} [options.isServer=false] Create the instance in either
+       *     server or client mode
+       * @param {Number} [options.maxPayload=0] The maximum allowed message length
+       * @param {(Boolean|Number)} [options.serverMaxWindowBits] Request/confirm the
+       *     use of a custom server window size
+       * @param {Boolean} [options.serverNoContextTakeover=false] Request/accept
+       *     disabling of server context takeover
+       * @param {Number} [options.threshold=1024] Size (in bytes) below which
+       *     messages should not be compressed if context takeover is disabled
+       * @param {Object} [options.zlibDeflateOptions] Options to pass to zlib on
+       *     deflate
+       * @param {Object} [options.zlibInflateOptions] Options to pass to zlib on
+       *     inflate
+       */
+      constructor(options) {
+        this._options = options || {};
+        this._threshold = this._options.threshold !== void 0 ? this._options.threshold : 1024;
+        this._maxPayload = this._options.maxPayload | 0;
+        this._isServer = !!this._options.isServer;
+        this._deflate = null;
+        this._inflate = null;
+        this.params = null;
+        if (!zlibLimiter) {
+          const concurrency = this._options.concurrencyLimit !== void 0 ? this._options.concurrencyLimit : 10;
+          zlibLimiter = new Limiter(concurrency);
+        }
+      }
+      /**
+       * @type {String}
+       */
+      static get extensionName() {
+        return "permessage-deflate";
+      }
+      /**
+       * Create an extension negotiation offer.
+       *
+       * @return {Object} Extension parameters
+       * @public
+       */
+      offer() {
+        const params = {};
+        if (this._options.serverNoContextTakeover) {
+          params.server_no_context_takeover = true;
+        }
+        if (this._options.clientNoContextTakeover) {
+          params.client_no_context_takeover = true;
+        }
+        if (this._options.serverMaxWindowBits) {
+          params.server_max_window_bits = this._options.serverMaxWindowBits;
+        }
+        if (this._options.clientMaxWindowBits) {
+          params.client_max_window_bits = this._options.clientMaxWindowBits;
+        } else if (this._options.clientMaxWindowBits == null) {
+          params.client_max_window_bits = true;
+        }
+        return params;
+      }
+      /**
+       * Accept an extension negotiation offer/response.
+       *
+       * @param {Array} configurations The extension negotiation offers/reponse
+       * @return {Object} Accepted configuration
+       * @public
+       */
+      accept(configurations) {
+        configurations = this.normalizeParams(configurations);
+        this.params = this._isServer ? this.acceptAsServer(configurations) : this.acceptAsClient(configurations);
+        return this.params;
+      }
+      /**
+       * Releases all resources used by the extension.
+       *
+       * @public
+       */
+      cleanup() {
+        if (this._inflate) {
+          this._inflate.close();
+          this._inflate = null;
+        }
+        if (this._deflate) {
+          const callback = this._deflate[kCallback];
+          this._deflate.close();
+          this._deflate = null;
+          if (callback) {
+            callback(
+              new Error(
+                "The deflate stream was closed while data was being processed"
+              )
+            );
+          }
+        }
+      }
+      /**
+       *  Accept an extension negotiation offer.
+       *
+       * @param {Array} offers The extension negotiation offers
+       * @return {Object} Accepted configuration
+       * @private
+       */
+      acceptAsServer(offers) {
+        const opts = this._options;
+        const accepted = offers.find((params) => {
+          if (opts.serverNoContextTakeover === false && params.server_no_context_takeover || params.server_max_window_bits && (opts.serverMaxWindowBits === false || typeof opts.serverMaxWindowBits === "number" && opts.serverMaxWindowBits > params.server_max_window_bits) || typeof opts.clientMaxWindowBits === "number" && !params.client_max_window_bits) {
+            return false;
+          }
+          return true;
+        });
+        if (!accepted) {
+          throw new Error("None of the extension offers can be accepted");
+        }
+        if (opts.serverNoContextTakeover) {
+          accepted.server_no_context_takeover = true;
+        }
+        if (opts.clientNoContextTakeover) {
+          accepted.client_no_context_takeover = true;
+        }
+        if (typeof opts.serverMaxWindowBits === "number") {
+          accepted.server_max_window_bits = opts.serverMaxWindowBits;
+        }
+        if (typeof opts.clientMaxWindowBits === "number") {
+          accepted.client_max_window_bits = opts.clientMaxWindowBits;
+        } else if (accepted.client_max_window_bits === true || opts.clientMaxWindowBits === false) {
+          delete accepted.client_max_window_bits;
+        }
+        return accepted;
+      }
+      /**
+       * Accept the extension negotiation response.
+       *
+       * @param {Array} response The extension negotiation response
+       * @return {Object} Accepted configuration
+       * @private
+       */
+      acceptAsClient(response) {
+        const params = response[0];
+        if (this._options.clientNoContextTakeover === false && params.client_no_context_takeover) {
+          throw new Error('Unexpected parameter "client_no_context_takeover"');
+        }
+        if (!params.client_max_window_bits) {
+          if (typeof this._options.clientMaxWindowBits === "number") {
+            params.client_max_window_bits = this._options.clientMaxWindowBits;
+          }
+        } else if (this._options.clientMaxWindowBits === false || typeof this._options.clientMaxWindowBits === "number" && params.client_max_window_bits > this._options.clientMaxWindowBits) {
+          throw new Error(
+            'Unexpected or invalid parameter "client_max_window_bits"'
+          );
+        }
+        return params;
+      }
+      /**
+       * Normalize parameters.
+       *
+       * @param {Array} configurations The extension negotiation offers/reponse
+       * @return {Array} The offers/response with normalized parameters
+       * @private
+       */
+      normalizeParams(configurations) {
+        configurations.forEach((params) => {
+          Object.keys(params).forEach((key) => {
+            let value = params[key];
+            if (value.length > 1) {
+              throw new Error(`Parameter "${key}" must have only a single value`);
+            }
+            value = value[0];
+            if (key === "client_max_window_bits") {
+              if (value !== true) {
+                const num2 = +value;
+                if (!Number.isInteger(num2) || num2 < 8 || num2 > 15) {
+                  throw new TypeError(
+                    `Invalid value for parameter "${key}": ${value}`
+                  );
+                }
+                value = num2;
+              } else if (!this._isServer) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+            } else if (key === "server_max_window_bits") {
+              const num2 = +value;
+              if (!Number.isInteger(num2) || num2 < 8 || num2 > 15) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+              value = num2;
+            } else if (key === "client_no_context_takeover" || key === "server_no_context_takeover") {
+              if (value !== true) {
+                throw new TypeError(
+                  `Invalid value for parameter "${key}": ${value}`
+                );
+              }
+            } else {
+              throw new Error(`Unknown parameter "${key}"`);
+            }
+            params[key] = value;
+          });
+        });
+        return configurations;
+      }
+      /**
+       * Decompress data. Concurrency limited.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @public
+       */
+      decompress(data, fin, callback) {
+        zlibLimiter.add((done) => {
+          this._decompress(data, fin, (err2, result) => {
+            done();
+            callback(err2, result);
+          });
+        });
+      }
+      /**
+       * Compress data. Concurrency limited.
+       *
+       * @param {(Buffer|String)} data Data to compress
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @public
+       */
+      compress(data, fin, callback) {
+        zlibLimiter.add((done) => {
+          this._compress(data, fin, (err2, result) => {
+            done();
+            callback(err2, result);
+          });
+        });
+      }
+      /**
+       * Decompress data.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @private
+       */
+      _decompress(data, fin, callback) {
+        const endpoint = this._isServer ? "client" : "server";
+        if (!this._inflate) {
+          const key = `${endpoint}_max_window_bits`;
+          const windowBits = typeof this.params[key] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._inflate = zlib.createInflateRaw({
+            ...this._options.zlibInflateOptions,
+            windowBits
+          });
+          this._inflate[kPerMessageDeflate] = this;
+          this._inflate[kTotalLength] = 0;
+          this._inflate[kBuffers] = [];
+          this._inflate.on("error", inflateOnError);
+          this._inflate.on("data", inflateOnData);
+        }
+        this._inflate[kCallback] = callback;
+        this._inflate.write(data);
+        if (fin)
+          this._inflate.write(TRAILER);
+        this._inflate.flush(() => {
+          const err2 = this._inflate[kError];
+          if (err2) {
+            this._inflate.close();
+            this._inflate = null;
+            callback(err2);
+            return;
+          }
+          const data2 = bufferUtil.concat(
+            this._inflate[kBuffers],
+            this._inflate[kTotalLength]
+          );
+          if (this._inflate._readableState.endEmitted) {
+            this._inflate.close();
+            this._inflate = null;
+          } else {
+            this._inflate[kTotalLength] = 0;
+            this._inflate[kBuffers] = [];
+            if (fin && this.params[`${endpoint}_no_context_takeover`]) {
+              this._inflate.reset();
+            }
+          }
+          callback(null, data2);
+        });
+      }
+      /**
+       * Compress data.
+       *
+       * @param {(Buffer|String)} data Data to compress
+       * @param {Boolean} fin Specifies whether or not this is the last fragment
+       * @param {Function} callback Callback
+       * @private
+       */
+      _compress(data, fin, callback) {
+        const endpoint = this._isServer ? "server" : "client";
+        if (!this._deflate) {
+          const key = `${endpoint}_max_window_bits`;
+          const windowBits = typeof this.params[key] !== "number" ? zlib.Z_DEFAULT_WINDOWBITS : this.params[key];
+          this._deflate = zlib.createDeflateRaw({
+            ...this._options.zlibDeflateOptions,
+            windowBits
+          });
+          this._deflate[kTotalLength] = 0;
+          this._deflate[kBuffers] = [];
+          this._deflate.on("data", deflateOnData);
+        }
+        this._deflate[kCallback] = callback;
+        this._deflate.write(data);
+        this._deflate.flush(zlib.Z_SYNC_FLUSH, () => {
+          if (!this._deflate) {
+            return;
+          }
+          let data2 = bufferUtil.concat(
+            this._deflate[kBuffers],
+            this._deflate[kTotalLength]
+          );
+          if (fin) {
+            data2 = new FastBuffer(data2.buffer, data2.byteOffset, data2.length - 4);
+          }
+          this._deflate[kCallback] = null;
+          this._deflate[kTotalLength] = 0;
+          this._deflate[kBuffers] = [];
+          if (fin && this.params[`${endpoint}_no_context_takeover`]) {
+            this._deflate.reset();
+          }
+          callback(null, data2);
+        });
+      }
+    };
+    module2.exports = PerMessageDeflate2;
+    function deflateOnData(chunk) {
+      this[kBuffers].push(chunk);
+      this[kTotalLength] += chunk.length;
+    }
+    function inflateOnData(chunk) {
+      this[kTotalLength] += chunk.length;
+      if (this[kPerMessageDeflate]._maxPayload < 1 || this[kTotalLength] <= this[kPerMessageDeflate]._maxPayload) {
+        this[kBuffers].push(chunk);
+        return;
+      }
+      this[kError] = new RangeError("Max payload size exceeded");
+      this[kError].code = "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH";
+      this[kError][kStatusCode] = 1009;
+      this.removeListener("data", inflateOnData);
+      this.reset();
+    }
+    function inflateOnError(err2) {
+      this[kPerMessageDeflate]._inflate = null;
+      if (this[kError]) {
+        this[kCallback](this[kError]);
+        return;
+      }
+      err2[kStatusCode] = 1007;
+      this[kCallback](err2);
+    }
+  }
+});
+
+// node_modules/ws/lib/validation.js
+var require_validation = __commonJS({
+  "node_modules/ws/lib/validation.js"(exports2, module2) {
+    "use strict";
+    var { isUtf8 } = require("buffer");
+    var { hasBlob } = require_constants();
+    var tokenChars = [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 0 - 15
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 16 - 31
+      0,
+      1,
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      1,
+      1,
+      0,
+      // 32 - 47
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      // 48 - 63
+      0,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      // 64 - 79
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0,
+      1,
+      1,
+      // 80 - 95
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      // 96 - 111
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      0,
+      1,
+      0,
+      1,
+      0
+      // 112 - 127
+    ];
+    function isValidStatusCode(code) {
+      return code >= 1e3 && code <= 1014 && code !== 1004 && code !== 1005 && code !== 1006 || code >= 3e3 && code <= 4999;
+    }
+    function _isValidUTF8(buf) {
+      const len = buf.length;
+      let i = 0;
+      while (i < len) {
+        if ((buf[i] & 128) === 0) {
+          i++;
+        } else if ((buf[i] & 224) === 192) {
+          if (i + 1 === len || (buf[i + 1] & 192) !== 128 || (buf[i] & 254) === 192) {
+            return false;
+          }
+          i += 2;
+        } else if ((buf[i] & 240) === 224) {
+          if (i + 2 >= len || (buf[i + 1] & 192) !== 128 || (buf[i + 2] & 192) !== 128 || buf[i] === 224 && (buf[i + 1] & 224) === 128 || // Overlong
+          buf[i] === 237 && (buf[i + 1] & 224) === 160) {
+            return false;
+          }
+          i += 3;
+        } else if ((buf[i] & 248) === 240) {
+          if (i + 3 >= len || (buf[i + 1] & 192) !== 128 || (buf[i + 2] & 192) !== 128 || (buf[i + 3] & 192) !== 128 || buf[i] === 240 && (buf[i + 1] & 240) === 128 || // Overlong
+          buf[i] === 244 && buf[i + 1] > 143 || buf[i] > 244) {
+            return false;
+          }
+          i += 4;
+        } else {
+          return false;
+        }
+      }
+      return true;
+    }
+    function isBlob(value) {
+      return hasBlob && typeof value === "object" && typeof value.arrayBuffer === "function" && typeof value.type === "string" && typeof value.stream === "function" && (value[Symbol.toStringTag] === "Blob" || value[Symbol.toStringTag] === "File");
+    }
+    module2.exports = {
+      isBlob,
+      isValidStatusCode,
+      isValidUTF8: _isValidUTF8,
+      tokenChars
+    };
+    if (isUtf8) {
+      module2.exports.isValidUTF8 = function(buf) {
+        return buf.length < 24 ? _isValidUTF8(buf) : isUtf8(buf);
+      };
+    } else if (!process.env.WS_NO_UTF_8_VALIDATE) {
+      try {
+        const isValidUTF8 = require("utf-8-validate");
+        module2.exports.isValidUTF8 = function(buf) {
+          return buf.length < 32 ? _isValidUTF8(buf) : isValidUTF8(buf);
+        };
+      } catch (e) {
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/receiver.js
+var require_receiver = __commonJS({
+  "node_modules/ws/lib/receiver.js"(exports2, module2) {
+    "use strict";
+    var { Writable } = require("stream");
+    var PerMessageDeflate2 = require_permessage_deflate();
+    var {
+      BINARY_TYPES,
+      EMPTY_BUFFER,
+      kStatusCode,
+      kWebSocket
+    } = require_constants();
+    var { concat, toArrayBuffer, unmask } = require_buffer_util();
+    var { isValidStatusCode, isValidUTF8 } = require_validation();
+    var FastBuffer = Buffer[Symbol.species];
+    var GET_INFO = 0;
+    var GET_PAYLOAD_LENGTH_16 = 1;
+    var GET_PAYLOAD_LENGTH_64 = 2;
+    var GET_MASK = 3;
+    var GET_DATA = 4;
+    var INFLATING = 5;
+    var DEFER_EVENT = 6;
+    var Receiver2 = class extends Writable {
+      /**
+       * Creates a Receiver instance.
+       *
+       * @param {Object} [options] Options object
+       * @param {Boolean} [options.allowSynchronousEvents=true] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {String} [options.binaryType=nodebuffer] The type for binary data
+       * @param {Object} [options.extensions] An object containing the negotiated
+       *     extensions
+       * @param {Boolean} [options.isServer=false] Specifies whether to operate in
+       *     client or server mode
+       * @param {Number} [options.maxBufferedChunks=0] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=0] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=0] The maximum allowed message length
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       */
+      constructor(options = {}) {
+        super();
+        this._allowSynchronousEvents = options.allowSynchronousEvents !== void 0 ? options.allowSynchronousEvents : true;
+        this._binaryType = options.binaryType || BINARY_TYPES[0];
+        this._extensions = options.extensions || {};
+        this._isServer = !!options.isServer;
+        this._maxBufferedChunks = options.maxBufferedChunks | 0;
+        this._maxFragments = options.maxFragments | 0;
+        this._maxPayload = options.maxPayload | 0;
+        this._skipUTF8Validation = !!options.skipUTF8Validation;
+        this[kWebSocket] = void 0;
+        this._bufferedBytes = 0;
+        this._buffers = [];
+        this._compressed = false;
+        this._payloadLength = 0;
+        this._mask = void 0;
+        this._fragmented = 0;
+        this._masked = false;
+        this._fin = false;
+        this._opcode = 0;
+        this._totalPayloadLength = 0;
+        this._messageLength = 0;
+        this._numFragments = 0;
+        this._fragments = [];
+        this._errored = false;
+        this._loop = false;
+        this._state = GET_INFO;
+      }
+      /**
+       * Implements `Writable.prototype._write()`.
+       *
+       * @param {Buffer} chunk The chunk of data to write
+       * @param {String} encoding The character encoding of `chunk`
+       * @param {Function} cb Callback
+       * @private
+       */
+      _write(chunk, encoding, cb) {
+        if (this._opcode === 8 && this._state == GET_INFO)
+          return cb();
+        if (this._maxBufferedChunks > 0 && this._buffers.length >= this._maxBufferedChunks) {
+          cb(
+            this.createError(
+              RangeError,
+              "Too many buffered chunks",
+              false,
+              1008,
+              "WS_ERR_TOO_MANY_BUFFERED_PARTS"
+            )
+          );
+          return;
+        }
+        this._bufferedBytes += chunk.length;
+        this._buffers.push(chunk);
+        this.startLoop(cb);
+      }
+      /**
+       * Consumes `n` bytes from the buffered data.
+       *
+       * @param {Number} n The number of bytes to consume
+       * @return {Buffer} The consumed bytes
+       * @private
+       */
+      consume(n) {
+        this._bufferedBytes -= n;
+        if (n === this._buffers[0].length)
+          return this._buffers.shift();
+        if (n < this._buffers[0].length) {
+          const buf = this._buffers[0];
+          this._buffers[0] = new FastBuffer(
+            buf.buffer,
+            buf.byteOffset + n,
+            buf.length - n
+          );
+          return new FastBuffer(buf.buffer, buf.byteOffset, n);
+        }
+        const dst = Buffer.allocUnsafe(n);
+        do {
+          const buf = this._buffers[0];
+          const offset = dst.length - n;
+          if (n >= buf.length) {
+            dst.set(this._buffers.shift(), offset);
+          } else {
+            dst.set(new Uint8Array(buf.buffer, buf.byteOffset, n), offset);
+            this._buffers[0] = new FastBuffer(
+              buf.buffer,
+              buf.byteOffset + n,
+              buf.length - n
+            );
+          }
+          n -= buf.length;
+        } while (n > 0);
+        return dst;
+      }
+      /**
+       * Starts the parsing loop.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      startLoop(cb) {
+        this._loop = true;
+        do {
+          switch (this._state) {
+            case GET_INFO:
+              this.getInfo(cb);
+              break;
+            case GET_PAYLOAD_LENGTH_16:
+              this.getPayloadLength16(cb);
+              break;
+            case GET_PAYLOAD_LENGTH_64:
+              this.getPayloadLength64(cb);
+              break;
+            case GET_MASK:
+              this.getMask();
+              break;
+            case GET_DATA:
+              this.getData(cb);
+              break;
+            case INFLATING:
+            case DEFER_EVENT:
+              this._loop = false;
+              return;
+          }
+        } while (this._loop);
+        if (!this._errored)
+          cb();
+      }
+      /**
+       * Reads the first two bytes of a frame.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getInfo(cb) {
+        if (this._bufferedBytes < 2) {
+          this._loop = false;
+          return;
+        }
+        const buf = this.consume(2);
+        if ((buf[0] & 48) !== 0) {
+          const error = this.createError(
+            RangeError,
+            "RSV2 and RSV3 must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_RSV_2_3"
+          );
+          cb(error);
+          return;
+        }
+        const compressed = (buf[0] & 64) === 64;
+        if (compressed && !this._extensions[PerMessageDeflate2.extensionName]) {
+          const error = this.createError(
+            RangeError,
+            "RSV1 must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_RSV_1"
+          );
+          cb(error);
+          return;
+        }
+        this._fin = (buf[0] & 128) === 128;
+        this._opcode = buf[0] & 15;
+        this._payloadLength = buf[1] & 127;
+        if (this._opcode === 0) {
+          if (compressed) {
+            const error = this.createError(
+              RangeError,
+              "RSV1 must be clear",
+              true,
+              1002,
+              "WS_ERR_UNEXPECTED_RSV_1"
+            );
+            cb(error);
+            return;
+          }
+          if (!this._fragmented) {
+            const error = this.createError(
+              RangeError,
+              "invalid opcode 0",
+              true,
+              1002,
+              "WS_ERR_INVALID_OPCODE"
+            );
+            cb(error);
+            return;
+          }
+          this._opcode = this._fragmented;
+        } else if (this._opcode === 1 || this._opcode === 2) {
+          if (this._fragmented) {
+            const error = this.createError(
+              RangeError,
+              `invalid opcode ${this._opcode}`,
+              true,
+              1002,
+              "WS_ERR_INVALID_OPCODE"
+            );
+            cb(error);
+            return;
+          }
+          this._compressed = compressed;
+        } else if (this._opcode > 7 && this._opcode < 11) {
+          if (!this._fin) {
+            const error = this.createError(
+              RangeError,
+              "FIN must be set",
+              true,
+              1002,
+              "WS_ERR_EXPECTED_FIN"
+            );
+            cb(error);
+            return;
+          }
+          if (compressed) {
+            const error = this.createError(
+              RangeError,
+              "RSV1 must be clear",
+              true,
+              1002,
+              "WS_ERR_UNEXPECTED_RSV_1"
+            );
+            cb(error);
+            return;
+          }
+          if (this._payloadLength > 125 || this._opcode === 8 && this._payloadLength === 1) {
+            const error = this.createError(
+              RangeError,
+              `invalid payload length ${this._payloadLength}`,
+              true,
+              1002,
+              "WS_ERR_INVALID_CONTROL_PAYLOAD_LENGTH"
+            );
+            cb(error);
+            return;
+          }
+        } else {
+          const error = this.createError(
+            RangeError,
+            `invalid opcode ${this._opcode}`,
+            true,
+            1002,
+            "WS_ERR_INVALID_OPCODE"
+          );
+          cb(error);
+          return;
+        }
+        if (!this._fin && !this._fragmented)
+          this._fragmented = this._opcode;
+        this._masked = (buf[1] & 128) === 128;
+        if (this._isServer) {
+          if (!this._masked) {
+            const error = this.createError(
+              RangeError,
+              "MASK must be set",
+              true,
+              1002,
+              "WS_ERR_EXPECTED_MASK"
+            );
+            cb(error);
+            return;
+          }
+        } else if (this._masked) {
+          const error = this.createError(
+            RangeError,
+            "MASK must be clear",
+            true,
+            1002,
+            "WS_ERR_UNEXPECTED_MASK"
+          );
+          cb(error);
+          return;
+        }
+        if (this._payloadLength === 126)
+          this._state = GET_PAYLOAD_LENGTH_16;
+        else if (this._payloadLength === 127)
+          this._state = GET_PAYLOAD_LENGTH_64;
+        else
+          this.haveLength(cb);
+      }
+      /**
+       * Gets extended payload length (7+16).
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getPayloadLength16(cb) {
+        if (this._bufferedBytes < 2) {
+          this._loop = false;
+          return;
+        }
+        this._payloadLength = this.consume(2).readUInt16BE(0);
+        this.haveLength(cb);
+      }
+      /**
+       * Gets extended payload length (7+64).
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getPayloadLength64(cb) {
+        if (this._bufferedBytes < 8) {
+          this._loop = false;
+          return;
+        }
+        const buf = this.consume(8);
+        const num2 = buf.readUInt32BE(0);
+        if (num2 > Math.pow(2, 53 - 32) - 1) {
+          const error = this.createError(
+            RangeError,
+            "Unsupported WebSocket frame: payload length > 2^53 - 1",
+            false,
+            1009,
+            "WS_ERR_UNSUPPORTED_DATA_PAYLOAD_LENGTH"
+          );
+          cb(error);
+          return;
+        }
+        this._payloadLength = num2 * Math.pow(2, 32) + buf.readUInt32BE(4);
+        this.haveLength(cb);
+      }
+      /**
+       * Payload length has been read.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      haveLength(cb) {
+        if (this._payloadLength && this._opcode < 8) {
+          this._totalPayloadLength += this._payloadLength;
+          if (this._totalPayloadLength > this._maxPayload && this._maxPayload > 0) {
+            const error = this.createError(
+              RangeError,
+              "Max payload size exceeded",
+              false,
+              1009,
+              "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH"
+            );
+            cb(error);
+            return;
+          }
+        }
+        if (this._masked)
+          this._state = GET_MASK;
+        else
+          this._state = GET_DATA;
+      }
+      /**
+       * Reads mask bytes.
+       *
+       * @private
+       */
+      getMask() {
+        if (this._bufferedBytes < 4) {
+          this._loop = false;
+          return;
+        }
+        this._mask = this.consume(4);
+        this._state = GET_DATA;
+      }
+      /**
+       * Reads data bytes.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      getData(cb) {
+        let data = EMPTY_BUFFER;
+        if (this._payloadLength) {
+          if (this._bufferedBytes < this._payloadLength) {
+            this._loop = false;
+            return;
+          }
+          data = this.consume(this._payloadLength);
+          if (this._masked && (this._mask[0] | this._mask[1] | this._mask[2] | this._mask[3]) !== 0) {
+            unmask(data, this._mask);
+          }
+        }
+        if (this._opcode > 7) {
+          this.controlMessage(data, cb);
+          return;
+        }
+        if (this._maxFragments > 0 && ++this._numFragments > this._maxFragments) {
+          const error = this.createError(
+            RangeError,
+            "Too many message fragments",
+            false,
+            1008,
+            "WS_ERR_TOO_MANY_BUFFERED_PARTS"
+          );
+          cb(error);
+          return;
+        }
+        if (this._compressed) {
+          this._state = INFLATING;
+          this.decompress(data, cb);
+          return;
+        }
+        if (data.length) {
+          this._messageLength = this._totalPayloadLength;
+          this._fragments.push(data);
+        }
+        this.dataMessage(cb);
+      }
+      /**
+       * Decompresses data.
+       *
+       * @param {Buffer} data Compressed data
+       * @param {Function} cb Callback
+       * @private
+       */
+      decompress(data, cb) {
+        const perMessageDeflate = this._extensions[PerMessageDeflate2.extensionName];
+        perMessageDeflate.decompress(data, this._fin, (err2, buf) => {
+          if (err2)
+            return cb(err2);
+          if (buf.length) {
+            this._messageLength += buf.length;
+            if (this._messageLength > this._maxPayload && this._maxPayload > 0) {
+              const error = this.createError(
+                RangeError,
+                "Max payload size exceeded",
+                false,
+                1009,
+                "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH"
+              );
+              cb(error);
+              return;
+            }
+            this._fragments.push(buf);
+          }
+          this.dataMessage(cb);
+          if (this._state === GET_INFO)
+            this.startLoop(cb);
+        });
+      }
+      /**
+       * Handles a data message.
+       *
+       * @param {Function} cb Callback
+       * @private
+       */
+      dataMessage(cb) {
+        if (!this._fin) {
+          this._state = GET_INFO;
+          return;
+        }
+        const messageLength = this._messageLength;
+        const fragments = this._fragments;
+        this._totalPayloadLength = 0;
+        this._messageLength = 0;
+        this._fragmented = 0;
+        this._numFragments = 0;
+        this._fragments = [];
+        if (this._opcode === 2) {
+          let data;
+          if (this._binaryType === "nodebuffer") {
+            data = concat(fragments, messageLength);
+          } else if (this._binaryType === "arraybuffer") {
+            data = toArrayBuffer(concat(fragments, messageLength));
+          } else if (this._binaryType === "blob") {
+            data = new Blob(fragments);
+          } else {
+            data = fragments;
+          }
+          if (this._allowSynchronousEvents) {
+            this.emit("message", data, true);
+            this._state = GET_INFO;
+          } else {
+            this._state = DEFER_EVENT;
+            setImmediate(() => {
+              this.emit("message", data, true);
+              this._state = GET_INFO;
+              this.startLoop(cb);
+            });
+          }
+        } else {
+          const buf = concat(fragments, messageLength);
+          if (!this._skipUTF8Validation && !isValidUTF8(buf)) {
+            const error = this.createError(
+              Error,
+              "invalid UTF-8 sequence",
+              true,
+              1007,
+              "WS_ERR_INVALID_UTF8"
+            );
+            cb(error);
+            return;
+          }
+          if (this._state === INFLATING || this._allowSynchronousEvents) {
+            this.emit("message", buf, false);
+            this._state = GET_INFO;
+          } else {
+            this._state = DEFER_EVENT;
+            setImmediate(() => {
+              this.emit("message", buf, false);
+              this._state = GET_INFO;
+              this.startLoop(cb);
+            });
+          }
+        }
+      }
+      /**
+       * Handles a control message.
+       *
+       * @param {Buffer} data Data to handle
+       * @return {(Error|RangeError|undefined)} A possible error
+       * @private
+       */
+      controlMessage(data, cb) {
+        if (this._opcode === 8) {
+          if (data.length === 0) {
+            this._loop = false;
+            this.emit("conclude", 1005, EMPTY_BUFFER);
+            this.end();
+          } else {
+            const code = data.readUInt16BE(0);
+            if (!isValidStatusCode(code)) {
+              const error = this.createError(
+                RangeError,
+                `invalid status code ${code}`,
+                true,
+                1002,
+                "WS_ERR_INVALID_CLOSE_CODE"
+              );
+              cb(error);
+              return;
+            }
+            const buf = new FastBuffer(
+              data.buffer,
+              data.byteOffset + 2,
+              data.length - 2
+            );
+            if (!this._skipUTF8Validation && !isValidUTF8(buf)) {
+              const error = this.createError(
+                Error,
+                "invalid UTF-8 sequence",
+                true,
+                1007,
+                "WS_ERR_INVALID_UTF8"
+              );
+              cb(error);
+              return;
+            }
+            this._loop = false;
+            this.emit("conclude", code, buf);
+            this.end();
+          }
+          this._state = GET_INFO;
+          return;
+        }
+        if (this._allowSynchronousEvents) {
+          this.emit(this._opcode === 9 ? "ping" : "pong", data);
+          this._state = GET_INFO;
+        } else {
+          this._state = DEFER_EVENT;
+          setImmediate(() => {
+            this.emit(this._opcode === 9 ? "ping" : "pong", data);
+            this._state = GET_INFO;
+            this.startLoop(cb);
+          });
+        }
+      }
+      /**
+       * Builds an error object.
+       *
+       * @param {function(new:Error|RangeError)} ErrorCtor The error constructor
+       * @param {String} message The error message
+       * @param {Boolean} prefix Specifies whether or not to add a default prefix to
+       *     `message`
+       * @param {Number} statusCode The status code
+       * @param {String} errorCode The exposed error code
+       * @return {(Error|RangeError)} The error
+       * @private
+       */
+      createError(ErrorCtor, message, prefix, statusCode, errorCode) {
+        this._loop = false;
+        this._errored = true;
+        const err2 = new ErrorCtor(
+          prefix ? `Invalid WebSocket frame: ${message}` : message
+        );
+        Error.captureStackTrace(err2, this.createError);
+        err2.code = errorCode;
+        err2[kStatusCode] = statusCode;
+        return err2;
+      }
+    };
+    module2.exports = Receiver2;
+  }
+});
+
+// node_modules/ws/lib/sender.js
+var require_sender = __commonJS({
+  "node_modules/ws/lib/sender.js"(exports2, module2) {
+    "use strict";
+    var { Duplex } = require("stream");
+    var { randomFillSync } = require("crypto");
+    var {
+      types: { isUint8Array }
+    } = require("util");
+    var PerMessageDeflate2 = require_permessage_deflate();
+    var { EMPTY_BUFFER, kWebSocket, NOOP } = require_constants();
+    var { isBlob, isValidStatusCode } = require_validation();
+    var { mask: applyMask, toBuffer } = require_buffer_util();
+    var kByteLength = Symbol("kByteLength");
+    var maskBuffer = Buffer.alloc(4);
+    var RANDOM_POOL_SIZE = 8 * 1024;
+    var randomPool;
+    var randomPoolPointer = RANDOM_POOL_SIZE;
+    var DEFAULT = 0;
+    var DEFLATING = 1;
+    var GET_BLOB_DATA = 2;
+    var Sender2 = class _Sender {
+      /**
+       * Creates a Sender instance.
+       *
+       * @param {Duplex} socket The connection socket
+       * @param {Object} [extensions] An object containing the negotiated extensions
+       * @param {Function} [generateMask] The function used to generate the masking
+       *     key
+       */
+      constructor(socket, extensions, generateMask) {
+        this._extensions = extensions || {};
+        if (generateMask) {
+          this._generateMask = generateMask;
+          this._maskBuffer = Buffer.alloc(4);
+        }
+        this._socket = socket;
+        this._firstFragment = true;
+        this._compress = false;
+        this._bufferedBytes = 0;
+        this._queue = [];
+        this._state = DEFAULT;
+        this.onerror = NOOP;
+        this[kWebSocket] = void 0;
+      }
+      /**
+       * Frames a piece of data according to the HyBi WebSocket protocol.
+       *
+       * @param {(Buffer|String)} data The data to frame
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @return {(Buffer|String)[]} The framed data
+       * @public
+       */
+      static frame(data, options) {
+        let mask;
+        let merge = false;
+        let offset = 2;
+        let skipMasking = false;
+        if (options.mask) {
+          mask = options.maskBuffer || maskBuffer;
+          if (options.generateMask) {
+            options.generateMask(mask);
+          } else {
+            if (randomPoolPointer === RANDOM_POOL_SIZE) {
+              if (randomPool === void 0) {
+                randomPool = Buffer.alloc(RANDOM_POOL_SIZE);
+              }
+              randomFillSync(randomPool, 0, RANDOM_POOL_SIZE);
+              randomPoolPointer = 0;
+            }
+            mask[0] = randomPool[randomPoolPointer++];
+            mask[1] = randomPool[randomPoolPointer++];
+            mask[2] = randomPool[randomPoolPointer++];
+            mask[3] = randomPool[randomPoolPointer++];
+          }
+          skipMasking = (mask[0] | mask[1] | mask[2] | mask[3]) === 0;
+          offset = 6;
+        }
+        let dataLength;
+        if (typeof data === "string") {
+          if ((!options.mask || skipMasking) && options[kByteLength] !== void 0) {
+            dataLength = options[kByteLength];
+          } else {
+            data = Buffer.from(data);
+            dataLength = data.length;
+          }
+        } else {
+          dataLength = data.length;
+          merge = options.mask && options.readOnly && !skipMasking;
+        }
+        let payloadLength = dataLength;
+        if (dataLength >= 65536) {
+          offset += 8;
+          payloadLength = 127;
+        } else if (dataLength > 125) {
+          offset += 2;
+          payloadLength = 126;
+        }
+        const target = Buffer.allocUnsafe(merge ? dataLength + offset : offset);
+        target[0] = options.fin ? options.opcode | 128 : options.opcode;
+        if (options.rsv1)
+          target[0] |= 64;
+        target[1] = payloadLength;
+        if (payloadLength === 126) {
+          target.writeUInt16BE(dataLength, 2);
+        } else if (payloadLength === 127) {
+          target[2] = target[3] = 0;
+          target.writeUIntBE(dataLength, 4, 6);
+        }
+        if (!options.mask)
+          return [target, data];
+        target[1] |= 128;
+        target[offset - 4] = mask[0];
+        target[offset - 3] = mask[1];
+        target[offset - 2] = mask[2];
+        target[offset - 1] = mask[3];
+        if (skipMasking)
+          return [target, data];
+        if (merge) {
+          applyMask(data, mask, target, offset, dataLength);
+          return [target];
+        }
+        applyMask(data, mask, data, 0, dataLength);
+        return [target, data];
+      }
+      /**
+       * Sends a close message to the other peer.
+       *
+       * @param {Number} [code] The status code component of the body
+       * @param {(String|Buffer)} [data] The message component of the body
+       * @param {Boolean} [mask=false] Specifies whether or not to mask the message
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      close(code, data, mask, cb) {
+        let buf;
+        if (code === void 0) {
+          buf = EMPTY_BUFFER;
+        } else if (typeof code !== "number" || !isValidStatusCode(code)) {
+          throw new TypeError("First argument must be a valid error code number");
+        } else if (data === void 0 || !data.length) {
+          buf = Buffer.allocUnsafe(2);
+          buf.writeUInt16BE(code, 0);
+        } else {
+          const length = Buffer.byteLength(data);
+          if (length > 123) {
+            throw new RangeError("The message must not be greater than 123 bytes");
+          }
+          buf = Buffer.allocUnsafe(2 + length);
+          buf.writeUInt16BE(code, 0);
+          if (typeof data === "string") {
+            buf.write(data, 2);
+          } else if (isUint8Array(data)) {
+            buf.set(data, 2);
+          } else {
+            throw new TypeError("Second argument must be a string or a Uint8Array");
+          }
+        }
+        const options = {
+          [kByteLength]: buf.length,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 8,
+          readOnly: false,
+          rsv1: false
+        };
+        if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, buf, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(buf, options), cb);
+        }
+      }
+      /**
+       * Sends a ping message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Boolean} [mask=false] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      ping(data, mask, cb) {
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (byteLength > 125) {
+          throw new RangeError("The data size must not be greater than 125 bytes");
+        }
+        const options = {
+          [kByteLength]: byteLength,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 9,
+          readOnly,
+          rsv1: false
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, false, options, cb]);
+          } else {
+            this.getBlobData(data, false, options, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(data, options), cb);
+        }
+      }
+      /**
+       * Sends a pong message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Boolean} [mask=false] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      pong(data, mask, cb) {
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (byteLength > 125) {
+          throw new RangeError("The data size must not be greater than 125 bytes");
+        }
+        const options = {
+          [kByteLength]: byteLength,
+          fin: true,
+          generateMask: this._generateMask,
+          mask,
+          maskBuffer: this._maskBuffer,
+          opcode: 10,
+          readOnly,
+          rsv1: false
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, false, options, cb]);
+          } else {
+            this.getBlobData(data, false, options, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, false, options, cb]);
+        } else {
+          this.sendFrame(_Sender.frame(data, options), cb);
+        }
+      }
+      /**
+       * Sends a data message to the other peer.
+       *
+       * @param {*} data The message to send
+       * @param {Object} options Options object
+       * @param {Boolean} [options.binary=false] Specifies whether `data` is binary
+       *     or text
+       * @param {Boolean} [options.compress=false] Specifies whether or not to
+       *     compress `data`
+       * @param {Boolean} [options.fin=false] Specifies whether the fragment is the
+       *     last one
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Function} [cb] Callback
+       * @public
+       */
+      send(data, options, cb) {
+        const perMessageDeflate = this._extensions[PerMessageDeflate2.extensionName];
+        let opcode = options.binary ? 2 : 1;
+        let rsv1 = options.compress;
+        let byteLength;
+        let readOnly;
+        if (typeof data === "string") {
+          byteLength = Buffer.byteLength(data);
+          readOnly = false;
+        } else if (isBlob(data)) {
+          byteLength = data.size;
+          readOnly = false;
+        } else {
+          data = toBuffer(data);
+          byteLength = data.length;
+          readOnly = toBuffer.readOnly;
+        }
+        if (this._firstFragment) {
+          this._firstFragment = false;
+          if (rsv1 && perMessageDeflate && perMessageDeflate.params[perMessageDeflate._isServer ? "server_no_context_takeover" : "client_no_context_takeover"]) {
+            rsv1 = byteLength >= perMessageDeflate._threshold;
+          }
+          this._compress = rsv1;
+        } else {
+          rsv1 = false;
+          opcode = 0;
+        }
+        if (options.fin)
+          this._firstFragment = true;
+        const opts = {
+          [kByteLength]: byteLength,
+          fin: options.fin,
+          generateMask: this._generateMask,
+          mask: options.mask,
+          maskBuffer: this._maskBuffer,
+          opcode,
+          readOnly,
+          rsv1
+        };
+        if (isBlob(data)) {
+          if (this._state !== DEFAULT) {
+            this.enqueue([this.getBlobData, data, this._compress, opts, cb]);
+          } else {
+            this.getBlobData(data, this._compress, opts, cb);
+          }
+        } else if (this._state !== DEFAULT) {
+          this.enqueue([this.dispatch, data, this._compress, opts, cb]);
+        } else {
+          this.dispatch(data, this._compress, opts, cb);
+        }
+      }
+      /**
+       * Gets the contents of a blob as binary data.
+       *
+       * @param {Blob} blob The blob
+       * @param {Boolean} [compress=false] Specifies whether or not to compress
+       *     the data
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      getBlobData(blob, compress, options, cb) {
+        this._bufferedBytes += options[kByteLength];
+        this._state = GET_BLOB_DATA;
+        blob.arrayBuffer().then((arrayBuffer) => {
+          if (this._socket.destroyed) {
+            const err2 = new Error(
+              "The socket was closed while the blob was being read"
+            );
+            process.nextTick(callCallbacks, this, err2, cb);
+            return;
+          }
+          this._bufferedBytes -= options[kByteLength];
+          const data = toBuffer(arrayBuffer);
+          if (!compress) {
+            this._state = DEFAULT;
+            this.sendFrame(_Sender.frame(data, options), cb);
+            this.dequeue();
+          } else {
+            this.dispatch(data, compress, options, cb);
+          }
+        }).catch((err2) => {
+          process.nextTick(onError, this, err2, cb);
+        });
+      }
+      /**
+       * Dispatches a message.
+       *
+       * @param {(Buffer|String)} data The message to send
+       * @param {Boolean} [compress=false] Specifies whether or not to compress
+       *     `data`
+       * @param {Object} options Options object
+       * @param {Boolean} [options.fin=false] Specifies whether or not to set the
+       *     FIN bit
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Boolean} [options.mask=false] Specifies whether or not to mask
+       *     `data`
+       * @param {Buffer} [options.maskBuffer] The buffer used to store the masking
+       *     key
+       * @param {Number} options.opcode The opcode
+       * @param {Boolean} [options.readOnly=false] Specifies whether `data` can be
+       *     modified
+       * @param {Boolean} [options.rsv1=false] Specifies whether or not to set the
+       *     RSV1 bit
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      dispatch(data, compress, options, cb) {
+        if (!compress) {
+          this.sendFrame(_Sender.frame(data, options), cb);
+          return;
+        }
+        const perMessageDeflate = this._extensions[PerMessageDeflate2.extensionName];
+        this._bufferedBytes += options[kByteLength];
+        this._state = DEFLATING;
+        perMessageDeflate.compress(data, options.fin, (_, buf) => {
+          if (this._socket.destroyed) {
+            const err2 = new Error(
+              "The socket was closed while data was being compressed"
+            );
+            callCallbacks(this, err2, cb);
+            return;
+          }
+          this._bufferedBytes -= options[kByteLength];
+          this._state = DEFAULT;
+          options.readOnly = false;
+          this.sendFrame(_Sender.frame(buf, options), cb);
+          this.dequeue();
+        });
+      }
+      /**
+       * Executes queued send operations.
+       *
+       * @private
+       */
+      dequeue() {
+        while (this._state === DEFAULT && this._queue.length) {
+          const params = this._queue.shift();
+          this._bufferedBytes -= params[3][kByteLength];
+          Reflect.apply(params[0], this, params.slice(1));
+        }
+      }
+      /**
+       * Enqueues a send operation.
+       *
+       * @param {Array} params Send operation parameters.
+       * @private
+       */
+      enqueue(params) {
+        this._bufferedBytes += params[3][kByteLength];
+        this._queue.push(params);
+      }
+      /**
+       * Sends a frame.
+       *
+       * @param {(Buffer | String)[]} list The frame to send
+       * @param {Function} [cb] Callback
+       * @private
+       */
+      sendFrame(list, cb) {
+        if (list.length === 2) {
+          this._socket.cork();
+          this._socket.write(list[0]);
+          this._socket.write(list[1], cb);
+          this._socket.uncork();
+        } else {
+          this._socket.write(list[0], cb);
+        }
+      }
+    };
+    module2.exports = Sender2;
+    function callCallbacks(sender, err2, cb) {
+      if (typeof cb === "function")
+        cb(err2);
+      for (let i = 0; i < sender._queue.length; i++) {
+        const params = sender._queue[i];
+        const callback = params[params.length - 1];
+        if (typeof callback === "function")
+          callback(err2);
+      }
+    }
+    function onError(sender, err2, cb) {
+      callCallbacks(sender, err2, cb);
+      sender.onerror(err2);
+    }
+  }
+});
+
+// node_modules/ws/lib/event-target.js
+var require_event_target = __commonJS({
+  "node_modules/ws/lib/event-target.js"(exports2, module2) {
+    "use strict";
+    var { kForOnEventAttribute, kListener } = require_constants();
+    var kCode = Symbol("kCode");
+    var kData = Symbol("kData");
+    var kError = Symbol("kError");
+    var kMessage = Symbol("kMessage");
+    var kReason = Symbol("kReason");
+    var kTarget = Symbol("kTarget");
+    var kType = Symbol("kType");
+    var kWasClean = Symbol("kWasClean");
+    var Event = class {
+      /**
+       * Create a new `Event`.
+       *
+       * @param {String} type The name of the event
+       * @throws {TypeError} If the `type` argument is not specified
+       */
+      constructor(type) {
+        this[kTarget] = null;
+        this[kType] = type;
+      }
+      /**
+       * @type {*}
+       */
+      get target() {
+        return this[kTarget];
+      }
+      /**
+       * @type {String}
+       */
+      get type() {
+        return this[kType];
+      }
+    };
+    Object.defineProperty(Event.prototype, "target", { enumerable: true });
+    Object.defineProperty(Event.prototype, "type", { enumerable: true });
+    var CloseEvent = class extends Event {
+      /**
+       * Create a new `CloseEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {Number} [options.code=0] The status code explaining why the
+       *     connection was closed
+       * @param {String} [options.reason=''] A human-readable string explaining why
+       *     the connection was closed
+       * @param {Boolean} [options.wasClean=false] Indicates whether or not the
+       *     connection was cleanly closed
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kCode] = options.code === void 0 ? 0 : options.code;
+        this[kReason] = options.reason === void 0 ? "" : options.reason;
+        this[kWasClean] = options.wasClean === void 0 ? false : options.wasClean;
+      }
+      /**
+       * @type {Number}
+       */
+      get code() {
+        return this[kCode];
+      }
+      /**
+       * @type {String}
+       */
+      get reason() {
+        return this[kReason];
+      }
+      /**
+       * @type {Boolean}
+       */
+      get wasClean() {
+        return this[kWasClean];
+      }
+    };
+    Object.defineProperty(CloseEvent.prototype, "code", { enumerable: true });
+    Object.defineProperty(CloseEvent.prototype, "reason", { enumerable: true });
+    Object.defineProperty(CloseEvent.prototype, "wasClean", { enumerable: true });
+    var ErrorEvent = class extends Event {
+      /**
+       * Create a new `ErrorEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {*} [options.error=null] The error that generated this event
+       * @param {String} [options.message=''] The error message
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kError] = options.error === void 0 ? null : options.error;
+        this[kMessage] = options.message === void 0 ? "" : options.message;
+      }
+      /**
+       * @type {*}
+       */
+      get error() {
+        return this[kError];
+      }
+      /**
+       * @type {String}
+       */
+      get message() {
+        return this[kMessage];
+      }
+    };
+    Object.defineProperty(ErrorEvent.prototype, "error", { enumerable: true });
+    Object.defineProperty(ErrorEvent.prototype, "message", { enumerable: true });
+    var MessageEvent = class extends Event {
+      /**
+       * Create a new `MessageEvent`.
+       *
+       * @param {String} type The name of the event
+       * @param {Object} [options] A dictionary object that allows for setting
+       *     attributes via object members of the same name
+       * @param {*} [options.data=null] The message content
+       */
+      constructor(type, options = {}) {
+        super(type);
+        this[kData] = options.data === void 0 ? null : options.data;
+      }
+      /**
+       * @type {*}
+       */
+      get data() {
+        return this[kData];
+      }
+    };
+    Object.defineProperty(MessageEvent.prototype, "data", { enumerable: true });
+    var EventTarget = {
+      /**
+       * Register an event listener.
+       *
+       * @param {String} type A string representing the event type to listen for
+       * @param {(Function|Object)} handler The listener to add
+       * @param {Object} [options] An options object specifies characteristics about
+       *     the event listener
+       * @param {Boolean} [options.once=false] A `Boolean` indicating that the
+       *     listener should be invoked at most once after being added. If `true`,
+       *     the listener would be automatically removed when invoked.
+       * @public
+       */
+      addEventListener(type, handler, options = {}) {
+        for (const listener of this.listeners(type)) {
+          if (!options[kForOnEventAttribute] && listener[kListener] === handler && !listener[kForOnEventAttribute]) {
+            return;
+          }
+        }
+        let wrapper;
+        if (type === "message") {
+          wrapper = function onMessage(data, isBinary) {
+            const event = new MessageEvent("message", {
+              data: isBinary ? data : data.toString()
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "close") {
+          wrapper = function onClose(code, message) {
+            const event = new CloseEvent("close", {
+              code,
+              reason: message.toString(),
+              wasClean: this._closeFrameReceived && this._closeFrameSent
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "error") {
+          wrapper = function onError(error) {
+            const event = new ErrorEvent("error", {
+              error,
+              message: error.message
+            });
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else if (type === "open") {
+          wrapper = function onOpen() {
+            const event = new Event("open");
+            event[kTarget] = this;
+            callListener(handler, this, event);
+          };
+        } else {
+          return;
+        }
+        wrapper[kForOnEventAttribute] = !!options[kForOnEventAttribute];
+        wrapper[kListener] = handler;
+        if (options.once) {
+          this.once(type, wrapper);
+        } else {
+          this.on(type, wrapper);
+        }
+      },
+      /**
+       * Remove an event listener.
+       *
+       * @param {String} type A string representing the event type to remove
+       * @param {(Function|Object)} handler The listener to remove
+       * @public
+       */
+      removeEventListener(type, handler) {
+        for (const listener of this.listeners(type)) {
+          if (listener[kListener] === handler && !listener[kForOnEventAttribute]) {
+            this.removeListener(type, listener);
+            break;
+          }
+        }
+      }
+    };
+    module2.exports = {
+      CloseEvent,
+      ErrorEvent,
+      Event,
+      EventTarget,
+      MessageEvent
+    };
+    function callListener(listener, thisArg, event) {
+      if (typeof listener === "object" && listener.handleEvent) {
+        listener.handleEvent.call(listener, event);
+      } else {
+        listener.call(thisArg, event);
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/extension.js
+var require_extension = __commonJS({
+  "node_modules/ws/lib/extension.js"(exports2, module2) {
+    "use strict";
+    var { tokenChars } = require_validation();
+    function push(dest, name, elem) {
+      if (dest[name] === void 0)
+        dest[name] = [elem];
+      else
+        dest[name].push(elem);
+    }
+    function parse3(header) {
+      const offers = /* @__PURE__ */ Object.create(null);
+      let params = /* @__PURE__ */ Object.create(null);
+      let mustUnescape = false;
+      let isEscaping = false;
+      let inQuotes = false;
+      let extensionName;
+      let paramName;
+      let start = -1;
+      let code = -1;
+      let end = -1;
+      let i = 0;
+      for (; i < header.length; i++) {
+        code = header.charCodeAt(i);
+        if (extensionName === void 0) {
+          if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1)
+              start = i;
+          } else if (i !== 0 && (code === 32 || code === 9)) {
+            if (end === -1 && start !== -1)
+              end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1)
+              end = i;
+            const name = header.slice(start, end);
+            if (code === 44) {
+              push(offers, name, params);
+              params = /* @__PURE__ */ Object.create(null);
+            } else {
+              extensionName = name;
+            }
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        } else if (paramName === void 0) {
+          if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1)
+              start = i;
+          } else if (code === 32 || code === 9) {
+            if (end === -1 && start !== -1)
+              end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1)
+              end = i;
+            push(params, header.slice(start, end), true);
+            if (code === 44) {
+              push(offers, extensionName, params);
+              params = /* @__PURE__ */ Object.create(null);
+              extensionName = void 0;
+            }
+            start = end = -1;
+          } else if (code === 61 && start !== -1 && end === -1) {
+            paramName = header.slice(start, i);
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        } else {
+          if (isEscaping) {
+            if (tokenChars[code] !== 1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (start === -1)
+              start = i;
+            else if (!mustUnescape)
+              mustUnescape = true;
+            isEscaping = false;
+          } else if (inQuotes) {
+            if (tokenChars[code] === 1) {
+              if (start === -1)
+                start = i;
+            } else if (code === 34 && start !== -1) {
+              inQuotes = false;
+              end = i;
+            } else if (code === 92) {
+              isEscaping = true;
+            } else {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+          } else if (code === 34 && header.charCodeAt(i - 1) === 61) {
+            inQuotes = true;
+          } else if (end === -1 && tokenChars[code] === 1) {
+            if (start === -1)
+              start = i;
+          } else if (start !== -1 && (code === 32 || code === 9)) {
+            if (end === -1)
+              end = i;
+          } else if (code === 59 || code === 44) {
+            if (start === -1) {
+              throw new SyntaxError(`Unexpected character at index ${i}`);
+            }
+            if (end === -1)
+              end = i;
+            let value = header.slice(start, end);
+            if (mustUnescape) {
+              value = value.replace(/\\/g, "");
+              mustUnescape = false;
+            }
+            push(params, paramName, value);
+            if (code === 44) {
+              push(offers, extensionName, params);
+              params = /* @__PURE__ */ Object.create(null);
+              extensionName = void 0;
+            }
+            paramName = void 0;
+            start = end = -1;
+          } else {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+        }
+      }
+      if (start === -1 || inQuotes || code === 32 || code === 9) {
+        throw new SyntaxError("Unexpected end of input");
+      }
+      if (end === -1)
+        end = i;
+      const token = header.slice(start, end);
+      if (extensionName === void 0) {
+        push(offers, token, params);
+      } else {
+        if (paramName === void 0) {
+          push(params, token, true);
+        } else if (mustUnescape) {
+          push(params, paramName, token.replace(/\\/g, ""));
+        } else {
+          push(params, paramName, token);
+        }
+        push(offers, extensionName, params);
+      }
+      return offers;
+    }
+    function format2(extensions) {
+      return Object.keys(extensions).map((extension2) => {
+        let configurations = extensions[extension2];
+        if (!Array.isArray(configurations))
+          configurations = [configurations];
+        return configurations.map((params) => {
+          return [extension2].concat(
+            Object.keys(params).map((k) => {
+              let values = params[k];
+              if (!Array.isArray(values))
+                values = [values];
+              return values.map((v) => v === true ? k : `${k}=${v}`).join("; ");
+            })
+          ).join("; ");
+        }).join(", ");
+      }).join(", ");
+    }
+    module2.exports = { format: format2, parse: parse3 };
+  }
+});
+
+// node_modules/ws/lib/websocket.js
+var require_websocket = __commonJS({
+  "node_modules/ws/lib/websocket.js"(exports2, module2) {
+    "use strict";
+    var EventEmitter = require("events");
+    var https = require("https");
+    var http3 = require("http");
+    var net = require("net");
+    var tls = require("tls");
+    var { randomBytes: randomBytes2, createHash: createHash2 } = require("crypto");
+    var { Duplex, Readable } = require("stream");
+    var { URL: URL2 } = require("url");
+    var PerMessageDeflate2 = require_permessage_deflate();
+    var Receiver2 = require_receiver();
+    var Sender2 = require_sender();
+    var { isBlob } = require_validation();
+    var {
+      BINARY_TYPES,
+      CLOSE_TIMEOUT,
+      EMPTY_BUFFER,
+      GUID,
+      kForOnEventAttribute,
+      kListener,
+      kStatusCode,
+      kWebSocket,
+      NOOP
+    } = require_constants();
+    var {
+      EventTarget: { addEventListener, removeEventListener }
+    } = require_event_target();
+    var { format: format2, parse: parse3 } = require_extension();
+    var { toBuffer } = require_buffer_util();
+    var kAborted = Symbol("kAborted");
+    var protocolVersions = [8, 13];
+    var readyStates = ["CONNECTING", "OPEN", "CLOSING", "CLOSED"];
+    var subprotocolRegex = /^[!#$%&'*+\-.0-9A-Z^_`|a-z~]+$/;
+    var WebSocket2 = class _WebSocket extends EventEmitter {
+      /**
+       * Create a new `WebSocket`.
+       *
+       * @param {(String|URL)} address The URL to which to connect
+       * @param {(String|String[])} [protocols] The subprotocols
+       * @param {Object} [options] Connection options
+       */
+      constructor(address, protocols, options) {
+        super();
+        this._binaryType = BINARY_TYPES[0];
+        this._closeCode = 1006;
+        this._closeFrameReceived = false;
+        this._closeFrameSent = false;
+        this._closeMessage = EMPTY_BUFFER;
+        this._closeTimer = null;
+        this._errorEmitted = false;
+        this._extensions = {};
+        this._paused = false;
+        this._protocol = "";
+        this._readyState = _WebSocket.CONNECTING;
+        this._receiver = null;
+        this._sender = null;
+        this._socket = null;
+        if (address !== null) {
+          this._bufferedAmount = 0;
+          this._isServer = false;
+          this._redirects = 0;
+          if (protocols === void 0) {
+            protocols = [];
+          } else if (!Array.isArray(protocols)) {
+            if (typeof protocols === "object" && protocols !== null) {
+              options = protocols;
+              protocols = [];
+            } else {
+              protocols = [protocols];
+            }
+          }
+          initAsClient(this, address, protocols, options);
+        } else {
+          this._autoPong = options.autoPong;
+          this._closeTimeout = options.closeTimeout;
+          this._isServer = true;
+        }
+      }
+      /**
+       * For historical reasons, the custom "nodebuffer" type is used by the default
+       * instead of "blob".
+       *
+       * @type {String}
+       */
+      get binaryType() {
+        return this._binaryType;
+      }
+      set binaryType(type) {
+        if (!BINARY_TYPES.includes(type))
+          return;
+        this._binaryType = type;
+        if (this._receiver)
+          this._receiver._binaryType = type;
+      }
+      /**
+       * @type {Number}
+       */
+      get bufferedAmount() {
+        if (!this._socket)
+          return this._bufferedAmount;
+        return this._socket._writableState.length + this._sender._bufferedBytes;
+      }
+      /**
+       * @type {String}
+       */
+      get extensions() {
+        return Object.keys(this._extensions).join();
+      }
+      /**
+       * @type {Boolean}
+       */
+      get isPaused() {
+        return this._paused;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onclose() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onerror() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onopen() {
+        return null;
+      }
+      /**
+       * @type {Function}
+       */
+      /* istanbul ignore next */
+      get onmessage() {
+        return null;
+      }
+      /**
+       * @type {String}
+       */
+      get protocol() {
+        return this._protocol;
+      }
+      /**
+       * @type {Number}
+       */
+      get readyState() {
+        return this._readyState;
+      }
+      /**
+       * @type {String}
+       */
+      get url() {
+        return this._url;
+      }
+      /**
+       * Set up the socket and the internal resources.
+       *
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Object} options Options object
+       * @param {Boolean} [options.allowSynchronousEvents=false] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {Function} [options.generateMask] The function used to generate the
+       *     masking key
+       * @param {Number} [options.maxBufferedChunks=0] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=0] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=0] The maximum allowed message size
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       * @private
+       */
+      setSocket(socket, head, options) {
+        const receiver = new Receiver2({
+          allowSynchronousEvents: options.allowSynchronousEvents,
+          binaryType: this.binaryType,
+          extensions: this._extensions,
+          isServer: this._isServer,
+          maxBufferedChunks: options.maxBufferedChunks,
+          maxFragments: options.maxFragments,
+          maxPayload: options.maxPayload,
+          skipUTF8Validation: options.skipUTF8Validation
+        });
+        const sender = new Sender2(socket, this._extensions, options.generateMask);
+        this._receiver = receiver;
+        this._sender = sender;
+        this._socket = socket;
+        receiver[kWebSocket] = this;
+        sender[kWebSocket] = this;
+        socket[kWebSocket] = this;
+        receiver.on("conclude", receiverOnConclude);
+        receiver.on("drain", receiverOnDrain);
+        receiver.on("error", receiverOnError);
+        receiver.on("message", receiverOnMessage);
+        receiver.on("ping", receiverOnPing);
+        receiver.on("pong", receiverOnPong);
+        sender.onerror = senderOnError;
+        if (socket.setTimeout)
+          socket.setTimeout(0);
+        if (socket.setNoDelay)
+          socket.setNoDelay();
+        if (head.length > 0)
+          socket.unshift(head);
+        socket.on("close", socketOnClose);
+        socket.on("data", socketOnData);
+        socket.on("end", socketOnEnd);
+        socket.on("error", socketOnError);
+        this._readyState = _WebSocket.OPEN;
+        this.emit("open");
+      }
+      /**
+       * Emit the `'close'` event.
+       *
+       * @private
+       */
+      emitClose() {
+        if (!this._socket) {
+          this._readyState = _WebSocket.CLOSED;
+          this.emit("close", this._closeCode, this._closeMessage);
+          return;
+        }
+        if (this._extensions[PerMessageDeflate2.extensionName]) {
+          this._extensions[PerMessageDeflate2.extensionName].cleanup();
+        }
+        this._receiver.removeAllListeners();
+        this._readyState = _WebSocket.CLOSED;
+        this.emit("close", this._closeCode, this._closeMessage);
+      }
+      /**
+       * Start a closing handshake.
+       *
+       *          +----------+   +-----------+   +----------+
+       *     - - -|ws.close()|-->|close frame|-->|ws.close()|- - -
+       *    |     +----------+   +-----------+   +----------+     |
+       *          +----------+   +-----------+         |
+       * CLOSING  |ws.close()|<--|close frame|<--+-----+       CLOSING
+       *          +----------+   +-----------+   |
+       *    |           |                        |   +---+        |
+       *                +------------------------+-->|fin| - - - -
+       *    |         +---+                      |   +---+
+       *     - - - - -|fin|<---------------------+
+       *              +---+
+       *
+       * @param {Number} [code] Status code explaining why the connection is closing
+       * @param {(String|Buffer)} [data] The reason why the connection is
+       *     closing
+       * @public
+       */
+      close(code, data) {
+        if (this.readyState === _WebSocket.CLOSED)
+          return;
+        if (this.readyState === _WebSocket.CONNECTING) {
+          const msg = "WebSocket was closed before the connection was established";
+          abortHandshake(this, this._req, msg);
+          return;
+        }
+        if (this.readyState === _WebSocket.CLOSING) {
+          if (this._closeFrameSent && (this._closeFrameReceived || this._receiver._writableState.errorEmitted)) {
+            this._socket.end();
+          }
+          return;
+        }
+        this._readyState = _WebSocket.CLOSING;
+        this._sender.close(code, data, !this._isServer, (err2) => {
+          if (err2)
+            return;
+          this._closeFrameSent = true;
+          if (this._closeFrameReceived || this._receiver._writableState.errorEmitted) {
+            this._socket.end();
+          }
+        });
+        setCloseTimer(this);
+      }
+      /**
+       * Pause the socket.
+       *
+       * @public
+       */
+      pause() {
+        if (this.readyState === _WebSocket.CONNECTING || this.readyState === _WebSocket.CLOSED) {
+          return;
+        }
+        this._paused = true;
+        this._socket.pause();
+      }
+      /**
+       * Send a ping.
+       *
+       * @param {*} [data] The data to send
+       * @param {Boolean} [mask] Indicates whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when the ping is sent
+       * @public
+       */
+      ping(data, mask, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof data === "function") {
+          cb = data;
+          data = mask = void 0;
+        } else if (typeof mask === "function") {
+          cb = mask;
+          mask = void 0;
+        }
+        if (typeof data === "number")
+          data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        if (mask === void 0)
+          mask = !this._isServer;
+        this._sender.ping(data || EMPTY_BUFFER, mask, cb);
+      }
+      /**
+       * Send a pong.
+       *
+       * @param {*} [data] The data to send
+       * @param {Boolean} [mask] Indicates whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when the pong is sent
+       * @public
+       */
+      pong(data, mask, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof data === "function") {
+          cb = data;
+          data = mask = void 0;
+        } else if (typeof mask === "function") {
+          cb = mask;
+          mask = void 0;
+        }
+        if (typeof data === "number")
+          data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        if (mask === void 0)
+          mask = !this._isServer;
+        this._sender.pong(data || EMPTY_BUFFER, mask, cb);
+      }
+      /**
+       * Resume the socket.
+       *
+       * @public
+       */
+      resume() {
+        if (this.readyState === _WebSocket.CONNECTING || this.readyState === _WebSocket.CLOSED) {
+          return;
+        }
+        this._paused = false;
+        if (!this._receiver._writableState.needDrain)
+          this._socket.resume();
+      }
+      /**
+       * Send a data message.
+       *
+       * @param {*} data The message to send
+       * @param {Object} [options] Options object
+       * @param {Boolean} [options.binary] Specifies whether `data` is binary or
+       *     text
+       * @param {Boolean} [options.compress] Specifies whether or not to compress
+       *     `data`
+       * @param {Boolean} [options.fin=true] Specifies whether the fragment is the
+       *     last one
+       * @param {Boolean} [options.mask] Specifies whether or not to mask `data`
+       * @param {Function} [cb] Callback which is executed when data is written out
+       * @public
+       */
+      send(data, options, cb) {
+        if (this.readyState === _WebSocket.CONNECTING) {
+          throw new Error("WebSocket is not open: readyState 0 (CONNECTING)");
+        }
+        if (typeof options === "function") {
+          cb = options;
+          options = {};
+        }
+        if (typeof data === "number")
+          data = data.toString();
+        if (this.readyState !== _WebSocket.OPEN) {
+          sendAfterClose(this, data, cb);
+          return;
+        }
+        const opts = {
+          binary: typeof data !== "string",
+          mask: !this._isServer,
+          compress: true,
+          fin: true,
+          ...options
+        };
+        if (!this._extensions[PerMessageDeflate2.extensionName]) {
+          opts.compress = false;
+        }
+        this._sender.send(data || EMPTY_BUFFER, opts, cb);
+      }
+      /**
+       * Forcibly close the connection.
+       *
+       * @public
+       */
+      terminate() {
+        if (this.readyState === _WebSocket.CLOSED)
+          return;
+        if (this.readyState === _WebSocket.CONNECTING) {
+          const msg = "WebSocket was closed before the connection was established";
+          abortHandshake(this, this._req, msg);
+          return;
+        }
+        if (this._socket) {
+          this._readyState = _WebSocket.CLOSING;
+          this._socket.destroy();
+        }
+      }
+    };
+    Object.defineProperty(WebSocket2, "CONNECTING", {
+      enumerable: true,
+      value: readyStates.indexOf("CONNECTING")
+    });
+    Object.defineProperty(WebSocket2.prototype, "CONNECTING", {
+      enumerable: true,
+      value: readyStates.indexOf("CONNECTING")
+    });
+    Object.defineProperty(WebSocket2, "OPEN", {
+      enumerable: true,
+      value: readyStates.indexOf("OPEN")
+    });
+    Object.defineProperty(WebSocket2.prototype, "OPEN", {
+      enumerable: true,
+      value: readyStates.indexOf("OPEN")
+    });
+    Object.defineProperty(WebSocket2, "CLOSING", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSING")
+    });
+    Object.defineProperty(WebSocket2.prototype, "CLOSING", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSING")
+    });
+    Object.defineProperty(WebSocket2, "CLOSED", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSED")
+    });
+    Object.defineProperty(WebSocket2.prototype, "CLOSED", {
+      enumerable: true,
+      value: readyStates.indexOf("CLOSED")
+    });
+    [
+      "binaryType",
+      "bufferedAmount",
+      "extensions",
+      "isPaused",
+      "protocol",
+      "readyState",
+      "url"
+    ].forEach((property) => {
+      Object.defineProperty(WebSocket2.prototype, property, { enumerable: true });
+    });
+    ["open", "error", "close", "message"].forEach((method) => {
+      Object.defineProperty(WebSocket2.prototype, `on${method}`, {
+        enumerable: true,
+        get() {
+          for (const listener of this.listeners(method)) {
+            if (listener[kForOnEventAttribute])
+              return listener[kListener];
+          }
+          return null;
+        },
+        set(handler) {
+          for (const listener of this.listeners(method)) {
+            if (listener[kForOnEventAttribute]) {
+              this.removeListener(method, listener);
+              break;
+            }
+          }
+          if (typeof handler !== "function")
+            return;
+          this.addEventListener(method, handler, {
+            [kForOnEventAttribute]: true
+          });
+        }
+      });
+    });
+    WebSocket2.prototype.addEventListener = addEventListener;
+    WebSocket2.prototype.removeEventListener = removeEventListener;
+    module2.exports = WebSocket2;
+    function initAsClient(websocket, address, protocols, options) {
+      const opts = {
+        allowSynchronousEvents: true,
+        autoPong: true,
+        closeTimeout: CLOSE_TIMEOUT,
+        protocolVersion: protocolVersions[1],
+        maxBufferedChunks: 256 * 1024,
+        maxFragments: 16 * 1024,
+        maxPayload: 100 * 1024 * 1024,
+        skipUTF8Validation: false,
+        perMessageDeflate: true,
+        followRedirects: false,
+        maxRedirects: 10,
+        ...options,
+        socketPath: void 0,
+        hostname: void 0,
+        protocol: void 0,
+        timeout: void 0,
+        method: "GET",
+        host: void 0,
+        path: void 0,
+        port: void 0
+      };
+      websocket._autoPong = opts.autoPong;
+      websocket._closeTimeout = opts.closeTimeout;
+      if (!protocolVersions.includes(opts.protocolVersion)) {
+        throw new RangeError(
+          `Unsupported protocol version: ${opts.protocolVersion} (supported versions: ${protocolVersions.join(", ")})`
+        );
+      }
+      let parsedUrl;
+      if (address instanceof URL2) {
+        parsedUrl = address;
+      } else {
+        try {
+          parsedUrl = new URL2(address);
+        } catch {
+          throw new SyntaxError(`Invalid URL: ${address}`);
+        }
+      }
+      if (parsedUrl.protocol === "http:") {
+        parsedUrl.protocol = "ws:";
+      } else if (parsedUrl.protocol === "https:") {
+        parsedUrl.protocol = "wss:";
+      }
+      websocket._url = parsedUrl.href;
+      const isSecure = parsedUrl.protocol === "wss:";
+      const isIpcUrl = parsedUrl.protocol === "ws+unix:";
+      let invalidUrlMessage;
+      if (parsedUrl.protocol !== "ws:" && !isSecure && !isIpcUrl) {
+        invalidUrlMessage = `The URL's protocol must be one of "ws:", "wss:", "http:", "https:", or "ws+unix:"`;
+      } else if (isIpcUrl && !parsedUrl.pathname) {
+        invalidUrlMessage = "The URL's pathname is empty";
+      } else if (parsedUrl.hash) {
+        invalidUrlMessage = "The URL contains a fragment identifier";
+      }
+      if (invalidUrlMessage) {
+        const err2 = new SyntaxError(invalidUrlMessage);
+        if (websocket._redirects === 0) {
+          throw err2;
+        } else {
+          emitErrorAndClose(websocket, err2);
+          return;
+        }
+      }
+      const defaultPort = isSecure ? 443 : 80;
+      const key = randomBytes2(16).toString("base64");
+      const request3 = isSecure ? https.request : http3.request;
+      const protocolSet = /* @__PURE__ */ new Set();
+      let perMessageDeflate;
+      opts.createConnection = opts.createConnection || (isSecure ? tlsConnect : netConnect);
+      opts.defaultPort = opts.defaultPort || defaultPort;
+      opts.port = parsedUrl.port || defaultPort;
+      opts.host = parsedUrl.hostname.startsWith("[") ? parsedUrl.hostname.slice(1, -1) : parsedUrl.hostname;
+      opts.headers = {
+        ...opts.headers,
+        "Sec-WebSocket-Version": opts.protocolVersion,
+        "Sec-WebSocket-Key": key,
+        Connection: "Upgrade",
+        Upgrade: "websocket"
+      };
+      opts.path = parsedUrl.pathname + parsedUrl.search;
+      opts.timeout = opts.handshakeTimeout;
+      if (opts.perMessageDeflate) {
+        perMessageDeflate = new PerMessageDeflate2({
+          ...opts.perMessageDeflate,
+          isServer: false,
+          maxPayload: opts.maxPayload
+        });
+        opts.headers["Sec-WebSocket-Extensions"] = format2({
+          [PerMessageDeflate2.extensionName]: perMessageDeflate.offer()
+        });
+      }
+      if (protocols.length) {
+        for (const protocol of protocols) {
+          if (typeof protocol !== "string" || !subprotocolRegex.test(protocol) || protocolSet.has(protocol)) {
+            throw new SyntaxError(
+              "An invalid or duplicated subprotocol was specified"
+            );
+          }
+          protocolSet.add(protocol);
+        }
+        opts.headers["Sec-WebSocket-Protocol"] = protocols.join(",");
+      }
+      if (opts.origin) {
+        if (opts.protocolVersion < 13) {
+          opts.headers["Sec-WebSocket-Origin"] = opts.origin;
+        } else {
+          opts.headers.Origin = opts.origin;
+        }
+      }
+      if (parsedUrl.username || parsedUrl.password) {
+        opts.auth = `${parsedUrl.username}:${parsedUrl.password}`;
+      }
+      if (isIpcUrl) {
+        const parts = opts.path.split(":");
+        opts.socketPath = parts[0];
+        opts.path = parts[1];
+      }
+      let req;
+      if (opts.followRedirects) {
+        if (websocket._redirects === 0) {
+          websocket._originalIpc = isIpcUrl;
+          websocket._originalSecure = isSecure;
+          websocket._originalHostOrSocketPath = isIpcUrl ? opts.socketPath : parsedUrl.host;
+          const headers = options && options.headers;
+          options = { ...options, headers: {} };
+          if (headers) {
+            for (const [key2, value] of Object.entries(headers)) {
+              options.headers[key2.toLowerCase()] = value;
+            }
+          }
+        } else if (websocket.listenerCount("redirect") === 0) {
+          const isSameHost = isIpcUrl ? websocket._originalIpc ? opts.socketPath === websocket._originalHostOrSocketPath : false : websocket._originalIpc ? false : parsedUrl.host === websocket._originalHostOrSocketPath;
+          if (!isSameHost || websocket._originalSecure && !isSecure) {
+            delete opts.headers.authorization;
+            delete opts.headers.cookie;
+            if (!isSameHost)
+              delete opts.headers.host;
+            opts.auth = void 0;
+          }
+        }
+        if (opts.auth && !options.headers.authorization) {
+          options.headers.authorization = "Basic " + Buffer.from(opts.auth).toString("base64");
+        }
+        req = websocket._req = request3(opts);
+        if (websocket._redirects) {
+          websocket.emit("redirect", websocket.url, req);
+        }
+      } else {
+        req = websocket._req = request3(opts);
+      }
+      if (opts.timeout) {
+        req.on("timeout", () => {
+          abortHandshake(websocket, req, "Opening handshake has timed out");
+        });
+      }
+      req.on("error", (err2) => {
+        if (req === null || req[kAborted])
+          return;
+        req = websocket._req = null;
+        emitErrorAndClose(websocket, err2);
+      });
+      req.on("response", (res) => {
+        const location = res.headers.location;
+        const statusCode = res.statusCode;
+        if (location && opts.followRedirects && statusCode >= 300 && statusCode < 400) {
+          if (++websocket._redirects > opts.maxRedirects) {
+            abortHandshake(websocket, req, "Maximum redirects exceeded");
+            return;
+          }
+          req.abort();
+          let addr;
+          try {
+            addr = new URL2(location, address);
+          } catch (e) {
+            const err2 = new SyntaxError(`Invalid URL: ${location}`);
+            emitErrorAndClose(websocket, err2);
+            return;
+          }
+          initAsClient(websocket, addr, protocols, options);
+        } else if (!websocket.emit("unexpected-response", req, res)) {
+          abortHandshake(
+            websocket,
+            req,
+            `Unexpected server response: ${res.statusCode}`
+          );
+        }
+      });
+      req.on("upgrade", (res, socket, head) => {
+        websocket.emit("upgrade", res);
+        if (websocket.readyState !== WebSocket2.CONNECTING)
+          return;
+        req = websocket._req = null;
+        const upgrade = res.headers.upgrade;
+        if (upgrade === void 0 || upgrade.toLowerCase() !== "websocket") {
+          abortHandshake(websocket, socket, "Invalid Upgrade header");
+          return;
+        }
+        const digest = createHash2("sha1").update(key + GUID).digest("base64");
+        if (res.headers["sec-websocket-accept"] !== digest) {
+          abortHandshake(websocket, socket, "Invalid Sec-WebSocket-Accept header");
+          return;
+        }
+        const serverProt = res.headers["sec-websocket-protocol"];
+        let protError;
+        if (serverProt !== void 0) {
+          if (!protocolSet.size) {
+            protError = "Server sent a subprotocol but none was requested";
+          } else if (!protocolSet.has(serverProt)) {
+            protError = "Server sent an invalid subprotocol";
+          }
+        } else if (protocolSet.size) {
+          protError = "Server sent no subprotocol";
+        }
+        if (protError) {
+          abortHandshake(websocket, socket, protError);
+          return;
+        }
+        if (serverProt)
+          websocket._protocol = serverProt;
+        const secWebSocketExtensions = res.headers["sec-websocket-extensions"];
+        if (secWebSocketExtensions !== void 0) {
+          if (!perMessageDeflate) {
+            const message = "Server sent a Sec-WebSocket-Extensions header but no extension was requested";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          let extensions;
+          try {
+            extensions = parse3(secWebSocketExtensions);
+          } catch (err2) {
+            const message = "Invalid Sec-WebSocket-Extensions header";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          const extensionNames = Object.keys(extensions);
+          if (extensionNames.length !== 1 || extensionNames[0] !== PerMessageDeflate2.extensionName) {
+            const message = "Server indicated an extension that was not requested";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          try {
+            perMessageDeflate.accept(extensions[PerMessageDeflate2.extensionName]);
+          } catch (err2) {
+            const message = "Invalid Sec-WebSocket-Extensions header";
+            abortHandshake(websocket, socket, message);
+            return;
+          }
+          websocket._extensions[PerMessageDeflate2.extensionName] = perMessageDeflate;
+        }
+        websocket.setSocket(socket, head, {
+          allowSynchronousEvents: opts.allowSynchronousEvents,
+          generateMask: opts.generateMask,
+          maxBufferedChunks: opts.maxBufferedChunks,
+          maxFragments: opts.maxFragments,
+          maxPayload: opts.maxPayload,
+          skipUTF8Validation: opts.skipUTF8Validation
+        });
+      });
+      if (opts.finishRequest) {
+        opts.finishRequest(req, websocket);
+      } else {
+        req.end();
+      }
+    }
+    function emitErrorAndClose(websocket, err2) {
+      websocket._readyState = WebSocket2.CLOSING;
+      websocket._errorEmitted = true;
+      websocket.emit("error", err2);
+      websocket.emitClose();
+    }
+    function netConnect(options) {
+      options.path = options.socketPath;
+      return net.connect(options);
+    }
+    function tlsConnect(options) {
+      options.path = void 0;
+      if (!options.servername && options.servername !== "") {
+        options.servername = net.isIP(options.host) ? "" : options.host;
+      }
+      return tls.connect(options);
+    }
+    function abortHandshake(websocket, stream, message) {
+      websocket._readyState = WebSocket2.CLOSING;
+      const err2 = new Error(message);
+      Error.captureStackTrace(err2, abortHandshake);
+      if (stream.setHeader) {
+        stream[kAborted] = true;
+        stream.abort();
+        if (stream.socket && !stream.socket.destroyed) {
+          stream.socket.destroy();
+        }
+        process.nextTick(emitErrorAndClose, websocket, err2);
+      } else {
+        stream.destroy(err2);
+        stream.once("error", websocket.emit.bind(websocket, "error"));
+        stream.once("close", websocket.emitClose.bind(websocket));
+      }
+    }
+    function sendAfterClose(websocket, data, cb) {
+      if (data) {
+        const length = isBlob(data) ? data.size : toBuffer(data).length;
+        if (websocket._socket)
+          websocket._sender._bufferedBytes += length;
+        else
+          websocket._bufferedAmount += length;
+      }
+      if (cb) {
+        const err2 = new Error(
+          `WebSocket is not open: readyState ${websocket.readyState} (${readyStates[websocket.readyState]})`
+        );
+        process.nextTick(cb, err2);
+      }
+    }
+    function receiverOnConclude(code, reason) {
+      const websocket = this[kWebSocket];
+      websocket._closeFrameReceived = true;
+      websocket._closeMessage = reason;
+      websocket._closeCode = code;
+      if (websocket._socket[kWebSocket] === void 0)
+        return;
+      websocket._socket.removeListener("data", socketOnData);
+      process.nextTick(resume, websocket._socket);
+      if (code === 1005)
+        websocket.close();
+      else
+        websocket.close(code, reason);
+    }
+    function receiverOnDrain() {
+      const websocket = this[kWebSocket];
+      if (!websocket.isPaused)
+        websocket._socket.resume();
+    }
+    function receiverOnError(err2) {
+      const websocket = this[kWebSocket];
+      if (websocket._socket[kWebSocket] !== void 0) {
+        websocket._socket.removeListener("data", socketOnData);
+        process.nextTick(resume, websocket._socket);
+        websocket.close(err2[kStatusCode]);
+      }
+      if (!websocket._errorEmitted) {
+        websocket._errorEmitted = true;
+        websocket.emit("error", err2);
+      }
+    }
+    function receiverOnFinish() {
+      this[kWebSocket].emitClose();
+    }
+    function receiverOnMessage(data, isBinary) {
+      this[kWebSocket].emit("message", data, isBinary);
+    }
+    function receiverOnPing(data) {
+      const websocket = this[kWebSocket];
+      if (websocket._autoPong)
+        websocket.pong(data, !this._isServer, NOOP);
+      websocket.emit("ping", data);
+    }
+    function receiverOnPong(data) {
+      this[kWebSocket].emit("pong", data);
+    }
+    function resume(stream) {
+      stream.resume();
+    }
+    function senderOnError(err2) {
+      const websocket = this[kWebSocket];
+      if (websocket.readyState === WebSocket2.CLOSED)
+        return;
+      if (websocket.readyState === WebSocket2.OPEN) {
+        websocket._readyState = WebSocket2.CLOSING;
+        setCloseTimer(websocket);
+      }
+      this._socket.end();
+      if (!websocket._errorEmitted) {
+        websocket._errorEmitted = true;
+        websocket.emit("error", err2);
+      }
+    }
+    function setCloseTimer(websocket) {
+      websocket._closeTimer = setTimeout(
+        websocket._socket.destroy.bind(websocket._socket),
+        websocket._closeTimeout
+      );
+    }
+    function socketOnClose() {
+      const websocket = this[kWebSocket];
+      this.removeListener("close", socketOnClose);
+      this.removeListener("data", socketOnData);
+      this.removeListener("end", socketOnEnd);
+      websocket._readyState = WebSocket2.CLOSING;
+      if (!this._readableState.endEmitted && !websocket._closeFrameReceived && !websocket._receiver._writableState.errorEmitted && this._readableState.length !== 0) {
+        const chunk = this.read(this._readableState.length);
+        websocket._receiver.write(chunk);
+      }
+      websocket._receiver.end();
+      this[kWebSocket] = void 0;
+      clearTimeout(websocket._closeTimer);
+      if (websocket._receiver._writableState.finished || websocket._receiver._writableState.errorEmitted) {
+        websocket.emitClose();
+      } else {
+        websocket._receiver.on("error", receiverOnFinish);
+        websocket._receiver.on("finish", receiverOnFinish);
+      }
+    }
+    function socketOnData(chunk) {
+      if (!this[kWebSocket]._receiver.write(chunk)) {
+        this.pause();
+      }
+    }
+    function socketOnEnd() {
+      const websocket = this[kWebSocket];
+      websocket._readyState = WebSocket2.CLOSING;
+      websocket._receiver.end();
+      this.end();
+    }
+    function socketOnError() {
+      const websocket = this[kWebSocket];
+      this.removeListener("error", socketOnError);
+      this.on("error", NOOP);
+      if (websocket) {
+        websocket._readyState = WebSocket2.CLOSING;
+        this.destroy();
+      }
+    }
+  }
+});
+
+// node_modules/ws/lib/stream.js
+var require_stream = __commonJS({
+  "node_modules/ws/lib/stream.js"(exports2, module2) {
+    "use strict";
+    var WebSocket2 = require_websocket();
+    var { Duplex } = require("stream");
+    function emitClose(stream) {
+      stream.emit("close");
+    }
+    function duplexOnEnd() {
+      if (!this.destroyed && this._writableState.finished) {
+        this.destroy();
+      }
+    }
+    function duplexOnError(err2) {
+      this.removeListener("error", duplexOnError);
+      this.destroy();
+      if (this.listenerCount("error") === 0) {
+        this.emit("error", err2);
+      }
+    }
+    function createWebSocketStream2(ws, options) {
+      let terminateOnDestroy = true;
+      const duplex = new Duplex({
+        ...options,
+        autoDestroy: false,
+        emitClose: false,
+        objectMode: false,
+        writableObjectMode: false
+      });
+      ws.on("message", function message(msg, isBinary) {
+        const data = !isBinary && duplex._readableState.objectMode ? msg.toString() : msg;
+        if (!duplex.push(data))
+          ws.pause();
+      });
+      ws.once("error", function error(err2) {
+        if (duplex.destroyed)
+          return;
+        terminateOnDestroy = false;
+        duplex.destroy(err2);
+      });
+      ws.once("close", function close() {
+        if (duplex.destroyed)
+          return;
+        duplex.push(null);
+      });
+      duplex._destroy = function(err2, callback) {
+        if (ws.readyState === ws.CLOSED) {
+          callback(err2);
+          process.nextTick(emitClose, duplex);
+          return;
+        }
+        let called = false;
+        ws.once("error", function error(err3) {
+          called = true;
+          callback(err3);
+        });
+        ws.once("close", function close() {
+          if (!called)
+            callback(err2);
+          process.nextTick(emitClose, duplex);
+        });
+        if (terminateOnDestroy)
+          ws.terminate();
+      };
+      duplex._final = function(callback) {
+        if (ws.readyState === ws.CONNECTING) {
+          ws.once("open", function open3() {
+            duplex._final(callback);
+          });
+          return;
+        }
+        if (ws._socket === null)
+          return;
+        if (ws._socket._writableState.finished) {
+          callback();
+          if (duplex._readableState.endEmitted)
+            duplex.destroy();
+        } else {
+          ws._socket.once("finish", function finish() {
+            callback();
+          });
+          ws.close();
+        }
+      };
+      duplex._read = function() {
+        if (ws.isPaused)
+          ws.resume();
+      };
+      duplex._write = function(chunk, encoding, callback) {
+        if (ws.readyState === ws.CONNECTING) {
+          ws.once("open", function open3() {
+            duplex._write(chunk, encoding, callback);
+          });
+          return;
+        }
+        ws.send(chunk, callback);
+      };
+      duplex.on("end", duplexOnEnd);
+      duplex.on("error", duplexOnError);
+      return duplex;
+    }
+    module2.exports = createWebSocketStream2;
+  }
+});
+
+// node_modules/ws/lib/subprotocol.js
+var require_subprotocol = __commonJS({
+  "node_modules/ws/lib/subprotocol.js"(exports2, module2) {
+    "use strict";
+    var { tokenChars } = require_validation();
+    function parse3(header) {
+      const protocols = /* @__PURE__ */ new Set();
+      let start = -1;
+      let end = -1;
+      let i = 0;
+      for (i; i < header.length; i++) {
+        const code = header.charCodeAt(i);
+        if (end === -1 && tokenChars[code] === 1) {
+          if (start === -1)
+            start = i;
+        } else if (i !== 0 && (code === 32 || code === 9)) {
+          if (end === -1 && start !== -1)
+            end = i;
+        } else if (code === 44) {
+          if (start === -1) {
+            throw new SyntaxError(`Unexpected character at index ${i}`);
+          }
+          if (end === -1)
+            end = i;
+          const protocol2 = header.slice(start, end);
+          if (protocols.has(protocol2)) {
+            throw new SyntaxError(`The "${protocol2}" subprotocol is duplicated`);
+          }
+          protocols.add(protocol2);
+          start = end = -1;
+        } else {
+          throw new SyntaxError(`Unexpected character at index ${i}`);
+        }
+      }
+      if (start === -1 || end !== -1) {
+        throw new SyntaxError("Unexpected end of input");
+      }
+      const protocol = header.slice(start, i);
+      if (protocols.has(protocol)) {
+        throw new SyntaxError(`The "${protocol}" subprotocol is duplicated`);
+      }
+      protocols.add(protocol);
+      return protocols;
+    }
+    module2.exports = { parse: parse3 };
+  }
+});
+
+// node_modules/ws/lib/websocket-server.js
+var require_websocket_server = __commonJS({
+  "node_modules/ws/lib/websocket-server.js"(exports2, module2) {
+    "use strict";
+    var EventEmitter = require("events");
+    var http3 = require("http");
+    var { Duplex } = require("stream");
+    var { createHash: createHash2 } = require("crypto");
+    var extension2 = require_extension();
+    var PerMessageDeflate2 = require_permessage_deflate();
+    var subprotocol2 = require_subprotocol();
+    var WebSocket2 = require_websocket();
+    var { CLOSE_TIMEOUT, GUID, kWebSocket } = require_constants();
+    var keyRegex = /^[+/0-9A-Za-z]{22}==$/;
+    var RUNNING = 0;
+    var CLOSING = 1;
+    var CLOSED = 2;
+    var WebSocketServer2 = class extends EventEmitter {
+      /**
+       * Create a `WebSocketServer` instance.
+       *
+       * @param {Object} options Configuration options
+       * @param {Boolean} [options.allowSynchronousEvents=true] Specifies whether
+       *     any of the `'message'`, `'ping'`, and `'pong'` events can be emitted
+       *     multiple times in the same tick
+       * @param {Boolean} [options.autoPong=true] Specifies whether or not to
+       *     automatically send a pong in response to a ping
+       * @param {Number} [options.backlog=511] The maximum length of the queue of
+       *     pending connections
+       * @param {Boolean} [options.clientTracking=true] Specifies whether or not to
+       *     track clients
+       * @param {Number} [options.closeTimeout=30000] Duration in milliseconds to
+       *     wait for the closing handshake to finish after `websocket.close()` is
+       *     called
+       * @param {Function} [options.handleProtocols] A hook to handle protocols
+       * @param {String} [options.host] The hostname where to bind the server
+       * @param {Number} [options.maxBufferedChunks=262144] The maximum number of
+       *     buffered data chunks
+       * @param {Number} [options.maxFragments=16384] The maximum number of message
+       *     fragments
+       * @param {Number} [options.maxPayload=104857600] The maximum allowed message
+       *     size
+       * @param {Boolean} [options.noServer=false] Enable no server mode
+       * @param {String} [options.path] Accept only connections matching this path
+       * @param {(Boolean|Object)} [options.perMessageDeflate=false] Enable/disable
+       *     permessage-deflate
+       * @param {Number} [options.port] The port where to bind the server
+       * @param {(http.Server|https.Server)} [options.server] A pre-created HTTP/S
+       *     server to use
+       * @param {Boolean} [options.skipUTF8Validation=false] Specifies whether or
+       *     not to skip UTF-8 validation for text and close messages
+       * @param {Function} [options.verifyClient] A hook to reject connections
+       * @param {Function} [options.WebSocket=WebSocket] Specifies the `WebSocket`
+       *     class to use. It must be the `WebSocket` class or class that extends it
+       * @param {Function} [callback] A listener for the `listening` event
+       */
+      constructor(options, callback) {
+        super();
+        options = {
+          allowSynchronousEvents: true,
+          autoPong: true,
+          maxBufferedChunks: 256 * 1024,
+          maxFragments: 16 * 1024,
+          maxPayload: 100 * 1024 * 1024,
+          skipUTF8Validation: false,
+          perMessageDeflate: false,
+          handleProtocols: null,
+          clientTracking: true,
+          closeTimeout: CLOSE_TIMEOUT,
+          verifyClient: null,
+          noServer: false,
+          backlog: null,
+          // use default (511 as implemented in net.js)
+          server: null,
+          host: null,
+          path: null,
+          port: null,
+          WebSocket: WebSocket2,
+          ...options
+        };
+        if (options.port == null && !options.server && !options.noServer || options.port != null && (options.server || options.noServer) || options.server && options.noServer) {
+          throw new TypeError(
+            'One and only one of the "port", "server", or "noServer" options must be specified'
+          );
+        }
+        if (options.port != null) {
+          this._server = http3.createServer((req, res) => {
+            const body = http3.STATUS_CODES[426];
+            res.writeHead(426, {
+              "Content-Length": body.length,
+              "Content-Type": "text/plain"
+            });
+            res.end(body);
+          });
+          this._server.listen(
+            options.port,
+            options.host,
+            options.backlog,
+            callback
+          );
+        } else if (options.server) {
+          this._server = options.server;
+        }
+        if (this._server) {
+          const emitConnection = this.emit.bind(this, "connection");
+          this._removeListeners = addListeners(this._server, {
+            listening: this.emit.bind(this, "listening"),
+            error: this.emit.bind(this, "error"),
+            upgrade: (req, socket, head) => {
+              this.handleUpgrade(req, socket, head, emitConnection);
+            }
+          });
+        }
+        if (options.perMessageDeflate === true)
+          options.perMessageDeflate = {};
+        if (options.clientTracking) {
+          this.clients = /* @__PURE__ */ new Set();
+          this._shouldEmitClose = false;
+        }
+        this.options = options;
+        this._state = RUNNING;
+      }
+      /**
+       * Returns the bound address, the address family name, and port of the server
+       * as reported by the operating system if listening on an IP socket.
+       * If the server is listening on a pipe or UNIX domain socket, the name is
+       * returned as a string.
+       *
+       * @return {(Object|String|null)} The address of the server
+       * @public
+       */
+      address() {
+        if (this.options.noServer) {
+          throw new Error('The server is operating in "noServer" mode');
+        }
+        if (!this._server)
+          return null;
+        return this._server.address();
+      }
+      /**
+       * Stop the server from accepting new connections and emit the `'close'` event
+       * when all existing connections are closed.
+       *
+       * @param {Function} [cb] A one-time listener for the `'close'` event
+       * @public
+       */
+      close(cb) {
+        if (this._state === CLOSED) {
+          if (cb) {
+            this.once("close", () => {
+              cb(new Error("The server is not running"));
+            });
+          }
+          process.nextTick(emitClose, this);
+          return;
+        }
+        if (cb)
+          this.once("close", cb);
+        if (this._state === CLOSING)
+          return;
+        this._state = CLOSING;
+        if (this.options.noServer || this.options.server) {
+          if (this._server) {
+            this._removeListeners();
+            this._removeListeners = this._server = null;
+          }
+          if (this.clients) {
+            if (!this.clients.size) {
+              process.nextTick(emitClose, this);
+            } else {
+              this._shouldEmitClose = true;
+            }
+          } else {
+            process.nextTick(emitClose, this);
+          }
+        } else {
+          const server = this._server;
+          this._removeListeners();
+          this._removeListeners = this._server = null;
+          server.close(() => {
+            emitClose(this);
+          });
+        }
+      }
+      /**
+       * See if a given request should be handled by this server instance.
+       *
+       * @param {http.IncomingMessage} req Request object to inspect
+       * @return {Boolean} `true` if the request is valid, else `false`
+       * @public
+       */
+      shouldHandle(req) {
+        if (this.options.path) {
+          const index = req.url.indexOf("?");
+          const pathname = index !== -1 ? req.url.slice(0, index) : req.url;
+          if (pathname !== this.options.path)
+            return false;
+        }
+        return true;
+      }
+      /**
+       * Handle a HTTP Upgrade request.
+       *
+       * @param {http.IncomingMessage} req The request object
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Function} cb Callback
+       * @public
+       */
+      handleUpgrade(req, socket, head, cb) {
+        socket.on("error", socketOnError);
+        const key = req.headers["sec-websocket-key"];
+        const upgrade = req.headers.upgrade;
+        const version = +req.headers["sec-websocket-version"];
+        if (req.method !== "GET") {
+          const message = "Invalid HTTP method";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 405, message);
+          return;
+        }
+        if (upgrade === void 0 || upgrade.toLowerCase() !== "websocket") {
+          const message = "Invalid Upgrade header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+          return;
+        }
+        if (key === void 0 || !keyRegex.test(key)) {
+          const message = "Missing or invalid Sec-WebSocket-Key header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+          return;
+        }
+        if (version !== 13 && version !== 8) {
+          const message = "Missing or invalid Sec-WebSocket-Version header";
+          abortHandshakeOrEmitwsClientError(this, req, socket, 400, message, {
+            "Sec-WebSocket-Version": "13, 8"
+          });
+          return;
+        }
+        if (!this.shouldHandle(req)) {
+          abortHandshake(socket, 400);
+          return;
+        }
+        const secWebSocketProtocol = req.headers["sec-websocket-protocol"];
+        let protocols = /* @__PURE__ */ new Set();
+        if (secWebSocketProtocol !== void 0) {
+          try {
+            protocols = subprotocol2.parse(secWebSocketProtocol);
+          } catch (err2) {
+            const message = "Invalid Sec-WebSocket-Protocol header";
+            abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+            return;
+          }
+        }
+        const secWebSocketExtensions = req.headers["sec-websocket-extensions"];
+        const extensions = {};
+        if (this.options.perMessageDeflate && secWebSocketExtensions !== void 0) {
+          const perMessageDeflate = new PerMessageDeflate2({
+            ...this.options.perMessageDeflate,
+            isServer: true,
+            maxPayload: this.options.maxPayload
+          });
+          try {
+            const offers = extension2.parse(secWebSocketExtensions);
+            if (offers[PerMessageDeflate2.extensionName]) {
+              perMessageDeflate.accept(offers[PerMessageDeflate2.extensionName]);
+              extensions[PerMessageDeflate2.extensionName] = perMessageDeflate;
+            }
+          } catch (err2) {
+            const message = "Invalid or unacceptable Sec-WebSocket-Extensions header";
+            abortHandshakeOrEmitwsClientError(this, req, socket, 400, message);
+            return;
+          }
+        }
+        if (this.options.verifyClient) {
+          const info = {
+            origin: req.headers[`${version === 8 ? "sec-websocket-origin" : "origin"}`],
+            secure: !!(req.socket.authorized || req.socket.encrypted),
+            req
+          };
+          if (this.options.verifyClient.length === 2) {
+            this.options.verifyClient(info, (verified, code, message, headers) => {
+              if (!verified) {
+                return abortHandshake(socket, code || 401, message, headers);
+              }
+              this.completeUpgrade(
+                extensions,
+                key,
+                protocols,
+                req,
+                socket,
+                head,
+                cb
+              );
+            });
+            return;
+          }
+          if (!this.options.verifyClient(info))
+            return abortHandshake(socket, 401);
+        }
+        this.completeUpgrade(extensions, key, protocols, req, socket, head, cb);
+      }
+      /**
+       * Upgrade the connection to WebSocket.
+       *
+       * @param {Object} extensions The accepted extensions
+       * @param {String} key The value of the `Sec-WebSocket-Key` header
+       * @param {Set} protocols The subprotocols
+       * @param {http.IncomingMessage} req The request object
+       * @param {Duplex} socket The network socket between the server and client
+       * @param {Buffer} head The first packet of the upgraded stream
+       * @param {Function} cb Callback
+       * @throws {Error} If called more than once with the same socket
+       * @private
+       */
+      completeUpgrade(extensions, key, protocols, req, socket, head, cb) {
+        if (!socket.readable || !socket.writable)
+          return socket.destroy();
+        if (socket[kWebSocket]) {
+          throw new Error(
+            "server.handleUpgrade() was called more than once with the same socket, possibly due to a misconfiguration"
+          );
+        }
+        if (this._state > RUNNING)
+          return abortHandshake(socket, 503);
+        const digest = createHash2("sha1").update(key + GUID).digest("base64");
+        const headers = [
+          "HTTP/1.1 101 Switching Protocols",
+          "Upgrade: websocket",
+          "Connection: Upgrade",
+          `Sec-WebSocket-Accept: ${digest}`
+        ];
+        const ws = new this.options.WebSocket(null, void 0, this.options);
+        if (protocols.size) {
+          const protocol = this.options.handleProtocols ? this.options.handleProtocols(protocols, req) : protocols.values().next().value;
+          if (protocol) {
+            headers.push(`Sec-WebSocket-Protocol: ${protocol}`);
+            ws._protocol = protocol;
+          }
+        }
+        if (extensions[PerMessageDeflate2.extensionName]) {
+          const params = extensions[PerMessageDeflate2.extensionName].params;
+          const value = extension2.format({
+            [PerMessageDeflate2.extensionName]: [params]
+          });
+          headers.push(`Sec-WebSocket-Extensions: ${value}`);
+          ws._extensions = extensions;
+        }
+        this.emit("headers", headers, req);
+        socket.write(headers.concat("\r\n").join("\r\n"));
+        socket.removeListener("error", socketOnError);
+        ws.setSocket(socket, head, {
+          allowSynchronousEvents: this.options.allowSynchronousEvents,
+          maxBufferedChunks: this.options.maxBufferedChunks,
+          maxFragments: this.options.maxFragments,
+          maxPayload: this.options.maxPayload,
+          skipUTF8Validation: this.options.skipUTF8Validation
+        });
+        if (this.clients) {
+          this.clients.add(ws);
+          ws.on("close", () => {
+            this.clients.delete(ws);
+            if (this._shouldEmitClose && !this.clients.size) {
+              process.nextTick(emitClose, this);
+            }
+          });
+        }
+        cb(ws, req);
+      }
+    };
+    module2.exports = WebSocketServer2;
+    function addListeners(server, map) {
+      for (const event of Object.keys(map))
+        server.on(event, map[event]);
+      return function removeListeners() {
+        for (const event of Object.keys(map)) {
+          server.removeListener(event, map[event]);
+        }
+      };
+    }
+    function emitClose(server) {
+      server._state = CLOSED;
+      server.emit("close");
+    }
+    function socketOnError() {
+      this.destroy();
+    }
+    function abortHandshake(socket, code, message, headers) {
+      message = message || http3.STATUS_CODES[code];
+      headers = {
+        Connection: "close",
+        "Content-Type": "text/html",
+        "Content-Length": Buffer.byteLength(message),
+        ...headers
+      };
+      socket.once("finish", socket.destroy);
+      socket.end(
+        `HTTP/1.1 ${code} ${http3.STATUS_CODES[code]}\r
+` + Object.keys(headers).map((h) => `${h}: ${headers[h]}`).join("\r\n") + "\r\n\r\n" + message
+      );
+    }
+    function abortHandshakeOrEmitwsClientError(server, req, socket, code, message, headers) {
+      if (server.listenerCount("wsClientError")) {
+        const err2 = new Error(message);
+        Error.captureStackTrace(err2, abortHandshakeOrEmitwsClientError);
+        server.emit("wsClientError", err2, socket, req);
+      } else {
+        abortHandshake(socket, code, message, headers);
+      }
+    }
+  }
+});
+
+// src/extension/mcp/server.ts
+var fs5 = __toESM(require("fs/promises"));
+var path7 = __toESM(require("path"));
+var os4 = __toESM(require("os"));
+var readline = __toESM(require("readline"));
+var crypto = __toESM(require("crypto"));
+
+// src/shared/frameState.ts
+var FRAME_STATE_LIMIT = 256 * 1024;
+function isFrameState(v) {
+  return typeof v === "object" && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === "string");
+}
+
+// src/shared/media.ts
+var VIDEO_TYPES = {
+  ".mp4": "video/mp4",
+  ".m4v": "video/mp4",
+  ".webm": "video/webm",
+  ".ogv": "video/ogg",
+  ".mov": "video/quicktime",
+  ".mkv": "video/x-matroska"
+};
+var AUDIO_TYPES = {
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".oga": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".flac": "audio/flac"
+};
+
+// src/shared/kernelPalette.ts
+var KERNEL_PALETTE = [
+  "#4cc8a0",
+  // - teal
+  "#d9a23f",
+  // - amber
+  "#7aa2f7",
+  // - blue
+  "#e5707a",
+  // - red
+  "#bb9af7",
+  // - violet
+  "#9ece6a"
+  // - green
+];
+function nextKernelColorIndex(existingKernelCount) {
+  return existingKernelCount % KERNEL_PALETTE.length;
+}
+
+// src/shared/nodeLabels.ts
+function nodeLabelPrefix(node) {
+  switch (node.type) {
+    case "text":
+      return "N";
+    case "link":
+      return "L";
+    case "cell":
+      return "C";
+    case "kernel":
+      return "K";
+    case "code":
+      return "E";
+    case "chat":
+      return "A";
+    case "portal":
+      return "R";
+    case "noderef":
+      return "D";
+    case "knowledge":
+      return "W";
+    case "file": {
+      const f = node.file.toLowerCase();
+      if (f.endsWith(".ipynb"))
+        return "J";
+      if (f.endsWith(".md"))
+        return "M";
+      if (f.endsWith(".py"))
+        return "P";
+      if (f.endsWith(".yaml") || f.endsWith(".yml"))
+        return "Y";
+      if (/\.(png|jpg|jpeg|gif|svg|webp)$/.test(f))
+        return "I";
+      return "F";
+    }
+    default:
+      return "X";
+  }
+}
+function usedLabels(nodes) {
+  const s = /* @__PURE__ */ new Set();
+  for (const n of nodes)
+    if (n.nodeLabel)
+      s.add(n.nodeLabel);
+  return s;
+}
+function nextLabel(prefix, used) {
+  let i = 1;
+  while (used.has(`${prefix}${i}`))
+    i++;
+  return `${prefix}${i}`;
+}
+function ensureLabels(nodes) {
+  const needsLabel = nodes.some((n) => !n.nodeLabel && n.type !== "group");
+  if (!needsLabel)
+    return nodes;
+  const used = usedLabels(nodes);
+  return nodes.map((n) => {
+    if (n.nodeLabel || n.type === "group")
+      return n;
+    const label = nextLabel(nodeLabelPrefix(n), used);
+    used.add(label);
+    return { ...n, nodeLabel: label };
+  });
+}
+function assignLabel(node, existingNodes) {
+  if (node.nodeLabel)
+    return node;
+  const used = usedLabels(existingNodes);
+  const label = nextLabel(nodeLabelPrefix(node), used);
+  return { ...node, nodeLabel: label };
+}
+
+// src/shared/constants.ts
+var GRID = 100;
+var NODE_SIZE = {
+  text: { w: 700, h: 300 },
+  code: { w: 700, h: 100 },
+  // - an empty cell: one grid row, what codeCellHeight gives it
+  link: { w: 300, h: 100 },
+  portal: { w: 200, h: 200 },
+  kernel: { w: 140, h: 160 },
+  file: { w: 700, h: 700 },
+  knowledge: { w: 700, h: 300 }
+};
+var SECTION_MIN_H = 2 * NODE_SIZE.text.h + 2 * GRID;
+var SECTION_FOLDED_H = GRID;
+var DEFAULT_NODE_WIDTH = NODE_SIZE.text.w;
+var DEFAULT_NODE_HEIGHT = NODE_SIZE.text.h;
+var MAX_FILE_FULL_BYTES = 2 * 1024 * 1024;
+var MAX_FILE_PREVIEW_BYTES = 200 * 1024;
+var MAX_NOTEBOOK_BYTES = 10 * 1024 * 1024;
+var CODE_MIN_H = NODE_SIZE.code.h;
+var CODE_MAX_H = 900;
+var CODE_H_STEP = 50;
+var OUTPUT_MIN_W = 600;
+var OUTPUT_MAX_W = 1400;
+var OUTPUT_MAX_H = 900;
+var OUTPUT_DEFAULT_H = 300;
+var CODE_LINE_H_ESTIMATE = 18;
+var CODE_CHROME_ESTIMATE = 39;
+
+// src/shared/grid.ts
+function snapGrid(v) {
+  return Math.round(v / GRID) * GRID;
+}
+
+// src/shared/bounds.ts
+function clampToOrigin(x, y) {
+  return { x: Math.max(0, x), y: Math.max(0, y) };
+}
+
+// src/shared/sectionLanes.ts
+var LANE_BOTTOM_PAD = GRID;
+function isGroup(n) {
+  return n.type === "group";
+}
+function sortLanes(lanes) {
+  return [...lanes].sort((a, b) => a.y - b.y);
+}
+function laneIndexForY(lanes, y) {
+  let idx = 0;
+  for (let i = 0; i < lanes.length; i++) {
+    if (lanes[i].y <= y)
+      idx = i;
+  }
+  return idx;
+}
+function pinnedLaneIndex(sorted) {
+  const m = /* @__PURE__ */ new Map();
+  sorted.forEach((l, i) => {
+    for (const id of l.folded ?? [])
+      m.set(id, i);
+  });
+  return m;
+}
+function laneIndexForNode(sorted, node, pinned) {
+  return pinned.get(node.id) ?? laneIndexForY(sorted, node.y);
+}
+function deriveLanes(nodes, lanes) {
+  if (lanes.length === 0)
+    return [];
+  const sorted = sortLanes(lanes);
+  const pinned = pinnedLaneIndex(sorted);
+  const members = sorted.map(() => []);
+  const visible = sorted.map(() => []);
+  const maxY = sorted.map(() => -Infinity);
+  for (const n of nodes) {
+    if (isGroup(n))
+      continue;
+    const i = laneIndexForNode(sorted, n, pinned);
+    members[i].push(n.id);
+    if (pinned.has(n.id))
+      continue;
+    visible[i].push(n);
+    if (n.y + n.height > maxY[i])
+      maxY[i] = n.y + n.height;
+  }
+  return sorted.map((l, i) => {
+    const next = sorted[i + 1];
+    const has = maxY[i] > -Infinity;
+    const bottom = next ? next.y : l.folded ? l.y + sectionTargetHeight(l, visible[i]) : (has ? maxY[i] : l.y) + LANE_BOTTOM_PAD;
+    return { ...l, label: `S${i + 1}`, index: i, memberIds: members[i], top: l.y, bottom };
+  });
+}
+function visibleContentBottom(l, members) {
+  let bottom = l.y;
+  for (const n of members)
+    if (n.y + n.height > bottom)
+      bottom = n.y + n.height;
+  return bottom;
+}
+function sectionTargetHeight(l, members) {
+  const content = visibleContentBottom(l, members) + GRID - l.y;
+  const raw = Math.max(l.folded ? SECTION_FOLDED_H : SECTION_MIN_H, content);
+  return Math.ceil(raw / GRID) * GRID;
+}
+function fitLanes(lanes, all, own) {
+  const nodes = all.filter((n) => !isGroup(n));
+  const empty = { laneShifts: {}, nodeShifts: {} };
+  const sorted = sortLanes(lanes);
+  if (sorted.length === 0)
+    return empty;
+  const park = sorted[0].y !== 0 ? -sorted[0].y : 0;
+  if (sorted.length < 2)
+    return park ? { laneShifts: { [sorted[0].id]: park }, nodeShifts: {} } : empty;
+  const hidden = pinnedLaneIndex(sorted);
+  const owner = new Map([...hidden, ...own ?? []]);
+  const visible = sorted.map(() => []);
+  const laneOf = /* @__PURE__ */ new Map();
+  for (const n of nodes) {
+    const i = laneIndexForNode(sorted, n, owner);
+    laneOf.set(n.id, i);
+    if (!hidden.has(n.id))
+      visible[i].push(n);
+  }
+  const belowShifts = {};
+  let acc = 0;
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const l = i === 0 ? { ...sorted[0], y: 0 } : sorted[i];
+    const range = sorted[i + 1].y - l.y;
+    acc += sectionTargetHeight(l, visible[i]) - range;
+    if (acc !== 0)
+      belowShifts[sorted[i + 1].id] = acc;
+  }
+  if (park === 0 && Object.keys(belowShifts).length === 0)
+    return empty;
+  const nodeShifts = {};
+  for (const n of nodes) {
+    const s = belowShifts[sorted[laneOf.get(n.id)].id];
+    if (s)
+      nodeShifts[n.id] = s;
+  }
+  return { laneShifts: park ? { [sorted[0].id]: park, ...belowShifts } : belowShifts, nodeShifts };
+}
+function unfoldLane(lanes, nodes, id) {
+  const sorted = sortLanes(lanes);
+  const i = sorted.findIndex((l) => l.id === id);
+  if (i < 0 || !sorted[i].folded)
+    return { laneShifts: {}, nodeShifts: {}, lanes };
+  const own = new Map(sorted[i].folded.map((m) => [m, i]));
+  const released = sorted.map((l, k) => {
+    if (k !== i)
+      return l;
+    const { folded: _open, ...rest } = l;
+    return rest;
+  });
+  const f = fitLanes(released, nodes, own);
+  return { ...f, lanes: released.map((l) => f.laneShifts[l.id] ? { ...l, y: l.y + f.laneShifts[l.id] } : l) };
+}
+function applyLaneFit(canvas, now, own) {
+  const lanes = canvas.metadata?.sections ?? [];
+  if (lanes.length === 0) {
+    if (canvas.nodes.every(isGroup))
+      return canvas;
+    return { ...canvas, metadata: { ...canvas.metadata, sections: [{ id: `sec-${now.toString(36)}`, y: 0, createdAt: now }] } };
+  }
+  const f = fitLanes(lanes, canvas.nodes, own);
+  if (Object.keys(f.laneShifts).length === 0)
+    return canvas;
+  return {
+    ...canvas,
+    nodes: canvas.nodes.map((n) => f.nodeShifts[n.id] ? { ...n, y: n.y + f.nodeShifts[n.id] } : n),
+    metadata: { ...canvas.metadata, sections: sortLanes(lanes).map((l) => f.laneShifts[l.id] ? { ...l, y: l.y + f.laneShifts[l.id] } : l) }
+  };
+}
+function pruneFoldedIds(lanes, removed) {
+  let changed = false;
+  const next = lanes.map((l) => {
+    if (!l.folded)
+      return l;
+    const kept = l.folded.filter((id) => !removed.has(id));
+    if (kept.length === l.folded.length)
+      return l;
+    changed = true;
+    return { ...l, folded: kept };
+  });
+  return changed ? next : lanes;
+}
+function sectionByRef(lanes, ref) {
+  const r = ref.trim();
+  const sorted = sortLanes(lanes);
+  const byId3 = sorted.find((l) => l.id === r);
+  if (byId3)
+    return byId3;
+  const m = /^s(\d+)$/i.exec(r);
+  return m ? sorted[Number(m[1]) - 1] ?? null : null;
+}
+function insertLaneAt(lanes, y, now, id = `sec-${now.toString(36)}`) {
+  const at = snapGrid(y);
+  if (y < 0 || lanes.some((l) => l.y === at))
+    return lanes;
+  let unique = id;
+  for (let n = 2; lanes.some((l) => l.id === unique); n++)
+    unique = `${id}-${n}`;
+  return sortLanes([...lanes, { id: unique, y: at, createdAt: now }]);
+}
+function foldLane(lanes, nodes, id) {
+  const target = deriveLanes(nodes, lanes).find((l) => l.id === id);
+  if (!target || target.folded)
+    return lanes;
+  return lanes.map((l) => l.id === id ? { ...l, folded: target.memberIds } : l);
+}
+function pinOutputToLane(lanes, codeId, outId) {
+  const i = lanes.findIndex((l) => l.folded?.includes(codeId));
+  if (i < 0 || lanes[i].folded?.includes(outId))
+    return lanes;
+  return lanes.map((l, k) => k === i ? { ...l, folded: [...l.folded ?? [], outId] } : l);
+}
+function laneTopForNode(lanes, node) {
+  if (lanes.length === 0)
+    return -Infinity;
+  const sorted = sortLanes(lanes);
+  const pinned = pinnedLaneIndex(sorted);
+  return sorted[laneIndexForNode(sorted, node, pinned)].y;
+}
+function outputCellGeom(lanes, cell, gap = 140) {
+  const w = 480, h = 320;
+  const y = Math.max(laneTopForNode(lanes, cell), Math.round(cell.y + (cell.height - h) / 2));
+  return { x: Math.round(cell.x + cell.width + gap), y, width: w, height: h };
+}
+function parkFirstLaneAtOrigin(lanes) {
+  const sorted = sortLanes(lanes);
+  if (sorted.length === 0 || sorted[0].y === 0)
+    return lanes;
+  return sorted.map((l, i) => i === 0 ? { ...l, y: 0 } : l);
+}
+function memberCodeCellsInRunOrder(nodes, lanes, sectionId) {
+  const lane = deriveLanes(nodes, lanes).find((l) => l.id === sectionId);
+  if (!lane)
+    return [];
+  const members = new Set(lane.memberIds);
+  return nodes.filter((n) => n.type === "code" && members.has(n.id)).sort((a, b) => a.y - b.y || a.x - b.x).map((n) => n.id);
+}
+
+// src/shared/kernelBinding.ts
+function resolveBoundKernel(codeNodeId, edges, isKernel) {
+  const seen = /* @__PURE__ */ new Set([codeNodeId]);
+  const queue = [codeNodeId];
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const e of edges) {
+      const nb = e.fromNode === cur ? e.toNode : e.toNode === cur ? e.fromNode : null;
+      if (nb === null || seen.has(nb))
+        continue;
+      if (isKernel(nb))
+        return nb;
+      seen.add(nb);
+      queue.push(nb);
+    }
+  }
+  return null;
+}
+function resolveUpstreamChain(targetId, edges, isKernel, isCodeCell) {
+  const kernelId = resolveBoundKernel(targetId, edges, isKernel);
+  if (kernelId === null)
+    return [];
+  const dist = /* @__PURE__ */ new Map([[kernelId, 0]]);
+  const q = [kernelId];
+  while (q.length) {
+    const cur = q.shift();
+    const d = dist.get(cur) ?? 0;
+    for (const e of edges) {
+      const nb = e.fromNode === cur ? e.toNode : e.toNode === cur ? e.fromNode : null;
+      if (nb === null || dist.has(nb))
+        continue;
+      dist.set(nb, d + 1);
+      q.push(nb);
+    }
+  }
+  const ancestors = /* @__PURE__ */ new Set();
+  const walk = [targetId];
+  const walked = /* @__PURE__ */ new Set([targetId]);
+  while (walk.length) {
+    const cur = walk.shift();
+    const d = dist.get(cur);
+    if (d === void 0)
+      continue;
+    for (const e of edges) {
+      const nb = e.fromNode === cur ? e.toNode : e.toNode === cur ? e.fromNode : null;
+      if (nb === null || walked.has(nb))
+        continue;
+      const nd = dist.get(nb);
+      if (nd === void 0 || nd >= d)
+        continue;
+      walked.add(nb);
+      if (isCodeCell(nb)) {
+        ancestors.add(nb);
+        walk.push(nb);
+      }
+    }
+  }
+  return [...ancestors].sort((a, b) => (dist.get(a) ?? 0) - (dist.get(b) ?? 0));
+}
+function cellKernelView(c) {
+  return { nodes: c.nodes, edges: c.edges, sections: c.metadata?.sections, kernels: c.metadata?.kernels };
+}
+function makeSectionKernelResolver(c) {
+  const recordIds = new Set((c.kernels ?? []).map((k) => k.id));
+  const kernelNodeIds = new Set(c.nodes.filter((n) => n.type === "kernel").map((n) => n.id));
+  const sorted = sortLanes(c.sections ?? []);
+  const pinned = pinnedLaneIndex(sorted);
+  return (node) => {
+    if (sorted.length === 0)
+      return null;
+    const lane = sorted[laneIndexForNode(sorted, node, pinned)];
+    return lane.kernelId && (recordIds.has(lane.kernelId) || kernelNodeIds.has(lane.kernelId)) ? lane.kernelId : null;
+  };
+}
+function makeCellKernelResolver(c) {
+  const byId3 = new Map(c.nodes.map((n) => [n.id, n]));
+  const memo = /* @__PURE__ */ new Map();
+  const isKernel = (id) => byId3.get(id)?.type === "kernel";
+  const sectionKernel = makeSectionKernelResolver(c);
+  return (cellId) => {
+    const hit = memo.get(cellId);
+    if (hit !== void 0)
+      return hit;
+    const viaEdge = resolveBoundKernel(cellId, c.edges, isKernel);
+    const cell = byId3.get(cellId);
+    const out = viaEdge ?? (cell ? sectionKernel(cell) : null);
+    memo.set(cellId, out);
+    return out;
+  };
+}
+function resolveCellKernel(cellId, c) {
+  return makeCellKernelResolver(c)(cellId);
+}
+function resolveKernelCellsInCanvas(kernelId, c) {
+  const resolve7 = makeCellKernelResolver(c);
+  return c.nodes.filter((n) => n.type === "code" && resolve7(n.id) === kernelId).map((n) => n.id);
+}
+function kernelById(c, id) {
+  const rec = c.metadata?.kernels?.find((k) => k.id === id);
+  if (rec)
+    return rec;
+  const node = c.nodes.find((n) => n.id === id && n.type === "kernel");
+  return node ? node : null;
+}
+function upstreamCellsForRun(targetId, c) {
+  const byId3 = new Map(c.nodes.map((n) => [n.id, n]));
+  const isKernel = (id) => byId3.get(id)?.type === "kernel";
+  const isCode = (id) => byId3.get(id)?.type === "code";
+  if (resolveBoundKernel(targetId, c.edges, isKernel))
+    return resolveUpstreamChain(targetId, c.edges, isKernel, isCode);
+  const resolve7 = makeCellKernelResolver(c);
+  const kernel = resolve7(targetId);
+  if (!kernel)
+    return [];
+  const pos = (id) => {
+    const n = byId3.get(id);
+    return { y: n?.y ?? 0, x: n?.x ?? 0 };
+  };
+  const before = (a, b) => {
+    const pa = pos(a), pb = pos(b);
+    return pa.y < pb.y || pa.y === pb.y && pa.x < pb.x;
+  };
+  const seen = /* @__PURE__ */ new Set([targetId]);
+  const queue = [targetId];
+  while (queue.length) {
+    const cur = queue.shift();
+    for (const e of c.edges) {
+      const nb = e.fromNode === cur ? e.toNode : e.toNode === cur ? e.fromNode : null;
+      if (nb === null || seen.has(nb) || !isCode(nb) || !before(nb, cur))
+        continue;
+      seen.add(nb);
+      queue.push(nb);
+    }
+  }
+  const laneKernel = makeSectionKernelResolver(c);
+  return [...seen].filter((id) => id !== targetId).filter((id) => laneKernel(byId3.get(id)) === kernel).sort((a, b) => {
+    const pa = pos(a), pb = pos(b);
+    return pa.y - pb.y || pa.x - pb.x;
+  });
+}
+
+// src/shared/layoutEngine.ts
+var byId = (nodes) => new Map(nodes.map((n) => [n.id, n]));
+var gridUp = (v) => Math.ceil(v / GRID) * GRID;
+function codeCellHeight(neededPx) {
+  const raw = Math.ceil(Math.max(0, neededPx) / CODE_H_STEP) * CODE_H_STEP;
+  return Math.min(CODE_MAX_H, Math.max(CODE_MIN_H, raw));
+}
+function estimateCodeNeedPx(code) {
+  const lines = code.split("\n").length;
+  return lines * CODE_LINE_H_ESTIMATE + CODE_CHROME_ESTIMATE;
+}
+function outputOwners(nodes) {
+  const owners = /* @__PURE__ */ new Map();
+  const ids = new Set(nodes.map((n) => n.id));
+  for (const n of nodes)
+    if (n.type === "code" && n.outputNodeId && ids.has(n.outputNodeId))
+      owners.set(n.outputNodeId, n.id);
+  return owners;
+}
+var isMember = (n, owners) => !owners.has(n.id) && n.type !== "kernel";
+function ridersOf(nodes, edges) {
+  const map = byId(nodes);
+  const owners = outputOwners(nodes);
+  const best = /* @__PURE__ */ new Map();
+  for (const e of edges) {
+    if (e.keepRow !== true)
+      continue;
+    if ((e.fromSide ?? "right") !== "right" || (e.toSide ?? "left") !== "left")
+      continue;
+    const from = map.get(e.fromNode);
+    const to = map.get(e.toNode);
+    if (!from || !to || !isMember(to, owners) || from.type === "kernel")
+      continue;
+    const source = map.get(owners.get(from.id) ?? "") ?? from;
+    if (snapGrid(from.x) >= snapGrid(to.x) || snapGrid(source.x) >= snapGrid(to.x))
+      continue;
+    const held = best.get(to.id);
+    if (!held || snapGrid(source.x) < snapGrid(held.x) || snapGrid(source.x) === snapGrid(held.x) && source.id < held.id)
+      best.set(to.id, source);
+  }
+  return new Map([...best].map(([target, source]) => [target, source.id]));
+}
+function hangingBelow(input, edges, draggedFrom) {
+  const nodes = draggedFrom ? input.map((n) => {
+    const was = draggedFrom.get(n.id);
+    return was ? { ...n, x: was.x, y: was.y } : n;
+  }) : input;
+  const map = byId(nodes);
+  const now = byId(input);
+  const owners = outputOwners(nodes);
+  const riders = ridersOf(input, edges);
+  const out = /* @__PURE__ */ new Map();
+  for (const e of edges) {
+    if (e.fromSide !== "bottom" || e.toSide !== "top")
+      continue;
+    const from = map.get(e.fromNode);
+    const to = map.get(e.toNode);
+    if (!from || !to || !isMember(to, owners) || from.type === "kernel")
+      continue;
+    if (snapGrid(from.x) === snapGrid(to.x) || to.y < from.y + from.h)
+      continue;
+    if (from.x >= to.x + to.w || to.x >= from.x + from.w)
+      continue;
+    const at = now.get(to.id);
+    const under = input.filter((n) => isMember(n, owners) && snapGrid(n.x) === snapGrid(at.x) && n.y >= at.y);
+    if (under.some((n) => sourceOf(n.id, from.id, riders)))
+      continue;
+    const list = out.get(from.id) ?? [];
+    if (!list.includes(to.id))
+      list.push(to.id);
+    out.set(from.id, list);
+  }
+  return out;
+}
+function holdsInPlace(nodes, edges, tested) {
+  const probe = edges.map((e) => tested.has(e.id) ? { ...e, keepRow: true } : e);
+  const riders = ridersOf(nodes, probe);
+  const hanging = hangingBelow(nodes, probe);
+  const without = edges.map((e) => tested.has(e.id) ? { ...e, keepRow: false } : e);
+  const stored = ridersOf(nodes, without);
+  const storedHanging = hangingBelow(nodes, without);
+  const map = byId(nodes);
+  const yIn = (p, n) => p[n.id]?.y ?? n.y;
+  const bases = /* @__PURE__ */ new Map();
+  const stays = /* @__PURE__ */ new Map();
+  const out = /* @__PURE__ */ new Set();
+  for (const e of probe) {
+    if (!tested.has(e.id))
+      continue;
+    const source = ridersOf(nodes, [e]).get(e.toNode);
+    if (source === void 0 || riders.get(e.toNode) !== source)
+      continue;
+    let ok2 = stays.get(e.toNode);
+    if (ok2 === void 0) {
+      const t = map.get(e.toNode);
+      const p = layoutSection(nodes, { columnX: t.x, riders, hanging });
+      ok2 = yIn(p, t) === t.y;
+      const x = snapGrid(t.x);
+      const mates = [...stored.keys()].map((id) => map.get(id)).filter((n) => n.id !== t.id && snapGrid(n.x) === x);
+      if (ok2 && mates.length > 0) {
+        const base = bases.get(x) ?? layoutSection(nodes, { columnX: x, riders: stored, hanging: storedHanging });
+        bases.set(x, base);
+        ok2 = mates.every((n) => yIn(p, n) === yIn(base, n));
+      }
+      stays.set(e.toNode, ok2);
+    }
+    if (ok2)
+      out.add(e.id);
+  }
+  return out;
+}
+function keepRowOf(nodes, edges, edge) {
+  return holdsInPlace(nodes, [...edges.filter((e) => e.id !== edge.id), edge], /* @__PURE__ */ new Set([edge.id])).has(edge.id);
+}
+function markKeepRowOnLoad(nodes, sections, edges) {
+  const tested = new Set(edges.filter((e) => e.keepRow === void 0).map((e) => e.id));
+  if (tested.size === 0)
+    return edges;
+  const groups = sections.length ? deriveLanes(nodes, sections).map((l) => new Set(l.memberIds)) : [new Set(nodes.map((n) => n.id))];
+  const keep = /* @__PURE__ */ new Set();
+  for (const ids of groups) {
+    for (const id of holdsInPlace(toEngineNodes(nodes.filter((n) => ids.has(n.id))), edges, tested))
+      keep.add(id);
+  }
+  return keep.size ? edges.map((e) => keep.has(e.id) ? { ...e, keepRow: true } : e) : edges;
+}
+function deriveColumns(nodes, movers = /* @__PURE__ */ new Set()) {
+  const owners = outputOwners(nodes);
+  const groups = /* @__PURE__ */ new Map();
+  for (const n of nodes) {
+    if (!isMember(n, owners))
+      continue;
+    const x = snapGrid(n.x);
+    const g = groups.get(x);
+    if (g)
+      g.push(n);
+    else
+      groups.set(x, [n]);
+  }
+  const columns = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([x, cells]) => {
+    cells.sort((a, b) => a.y - b.y || Number(movers.has(b.id)) - Number(movers.has(a.id)) || a.id.localeCompare(b.id));
+    return { x, cells };
+  });
+  return columns.map((c, i) => {
+    const nextX = columns[i + 1]?.x;
+    const inside2 = nextX === void 0 ? c.cells : c.cells.filter((m) => c.x + m.w + GRID <= nextX);
+    const widths = (inside2.length > 0 ? inside2 : c.cells).map((m) => m.w);
+    return { x: c.x, width: Math.max(...widths), cellIds: c.cells.map((m) => m.id) };
+  });
+}
+function derivePairs(nodes, columns) {
+  const map = byId(nodes);
+  return columns.map((column) => {
+    let outputW = OUTPUT_MIN_W;
+    let parked = 0;
+    let hasCode = false;
+    let hasOutput = false;
+    let codeW = 0;
+    for (const id of column.cellIds) {
+      const cell = map.get(id);
+      if (cell?.type === "code") {
+        hasCode = true;
+        codeW = Math.max(codeW, cell.w);
+      }
+      const out = map.get(cell?.outputNodeId ?? "");
+      if (out) {
+        hasOutput = true;
+        outputW = Math.max(outputW, out.w);
+        parked = Math.max(parked, out.x + out.w);
+      }
+    }
+    const outputX = column.x + Math.max(column.width, codeW) + GRID;
+    const right = hasCode ? Math.max(outputX + outputW, parked) : column.x + column.width;
+    return { column, outputX, outputW, right, hasOutput };
+  });
+}
+function overlaps(a, b) {
+  const sepX = a.x + a.w + GRID <= b.x || b.x + b.w + GRID <= a.x;
+  const sepY = a.y + a.h + GRID <= b.y || b.y + b.h + GRID <= a.y;
+  return !(sepX || sepY);
+}
+function obstaclesOf(pair, nodes, owners) {
+  const members = new Set(pair.column.cellIds);
+  return nodes.filter((n) => !members.has(n.id) && n.type !== "kernel" && !members.has(owners.get(n.id) ?? ""));
+}
+function rowStart(start, x, member, obstacles, near) {
+  let y = start;
+  for (const o of obstacles) {
+    const both = near?.has(o.id) ?? false;
+    if (o.x + o.w + (o.x < x || both ? GRID : 0) <= x || x + member.w + (both ? GRID : 0) <= o.x)
+      continue;
+    if (o.y + o.h + GRID <= y || y + member.h + GRID <= o.y)
+      continue;
+    y = o.y + o.h + GRID;
+  }
+  return y;
+}
+function spansNext(node, nodes, owners) {
+  const x = snapGrid(node.x);
+  const next = Math.min(...nodes.filter((n) => isMember(n, owners) && snapGrid(n.x) > x).map((n) => snapGrid(n.x)));
+  return x + node.w + GRID > next;
+}
+function heldElsewhere(node, riders, map) {
+  const source = map.get(riders.get(node.id) ?? "");
+  return source !== void 0 && snapGrid(source.x) !== snapGrid(node.x);
+}
+function keepsRowAgainst(node, cellId, riders, map) {
+  const source = map.get(riders.get(node.id) ?? "");
+  if (source === void 0 || snapGrid(source.x) === snapGrid(node.x) || sourceOf(cellId, node.id, riders))
+    return false;
+  const cell = map.get(cellId);
+  if (!cell)
+    return true;
+  const seen = /* @__PURE__ */ new Set();
+  for (let up = riders.get(node.id); up !== void 0 && !seen.has(up); up = riders.get(up)) {
+    seen.add(up);
+    const s = map.get(up);
+    if (s && snapGrid(s.x) === snapGrid(cell.x) && s.y > cell.y)
+      return false;
+  }
+  return true;
+}
+function packColumn(pair, nodes, map, riders, owners, out, toSlot = () => true, sets = { held: /* @__PURE__ */ new Set(), noBump: /* @__PURE__ */ new Set(), placed: /* @__PURE__ */ new Set() }) {
+  const { held, noBump, placed } = sets;
+  const patches = out;
+  const x = pair.column.x;
+  const outX = (cell, o, wasY) => toSlot(cell.id, o, wasY) ? pair.outputX : Math.max(o.x, pair.outputX);
+  const place = (cell, y, oy = y) => {
+    const wasY = cell.y;
+    if (x !== cell.x || y !== cell.y) {
+      if (out)
+        out[cell.id] = { x, y };
+      cell.x = x;
+      cell.y = y;
+    }
+    const o = map.get(cell.outputNodeId ?? "");
+    const ox = o ? outX(cell, o, wasY) : 0;
+    if (o && (o.x !== ox || o.y !== oy)) {
+      if (out)
+        out[o.id] = { x: ox, y: oy };
+      o.x = ox;
+      o.y = oy;
+    }
+  };
+  const members = pair.column.cellIds.map((id) => map.get(id));
+  const own = new Set(pair.column.cellIds);
+  const stays = new Set(sets.reflow ? [] : sets.stays ?? []);
+  const firstStay = pair.column.cellIds.findIndex((id) => stays.has(id));
+  for (const id of pair.column.cellIds.slice(0, Math.max(firstStay, 0)))
+    stays.add(id);
+  const rowOf = (cell) => {
+    const s = riders.get(cell.id);
+    return s !== void 0 && !own.has(s) && !stays.has(cell.id) ? map.get(s)?.y : void 0;
+  };
+  const byRow = (a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id);
+  const around = obstaclesOf(pair, nodes, owners);
+  const blocking = around.filter((n) => owners.has(n.id) || held.has(n.id)).sort(byRow);
+  const movedOuts = sets.movedOutputs ?? /* @__PURE__ */ new Set();
+  const blocks = (node) => (o) => !(movedOuts.has(o.id) && keepsRowAgainst(node, owners.get(o.id) ?? "", riders, map));
+  const belowHeld = (cell, y, list) => {
+    const o = map.get(cell.outputNodeId ?? "");
+    if (!o || !movedOuts.has(o.id))
+      return y;
+    const ox = toSlot(cell.id, o, cell.y) ? pair.outputX : Math.max(o.x, pair.outputX);
+    const keep = around.filter((n) => held.has(n.id) && keepsRowAgainst(n, cell.id, riders, map)).sort(byRow);
+    const start = y;
+    for (let guard = 0; guard < 16; guard++) {
+      const above2 = y > start ? around.filter((n) => !noBump.has(n.id) && n.y < y) : [];
+      const near = /* @__PURE__ */ new Set([...noBump, ...keep.map((n) => n.id), ...above2.map((n) => n.id)]);
+      const oy = rowStart(y, ox, o, [...keep, ...above2].sort(byRow), near);
+      const my = rowStart(oy, x, cell, [...list, ...above2].sort(byRow), near);
+      if (my === y)
+        break;
+      y = my;
+    }
+    if (y > start) {
+      for (const n of keep)
+        if (n.y < y && n.x < ox + o.w + GRID && ox < n.x + n.w + GRID)
+          sets.wentUnder?.add(n.id);
+    }
+    return y;
+  };
+  const startY = (n) => sets.startY?.get(n.id) ?? n.y;
+  const above = (m, r) => startY(m) < startY(r) || startY(m) === startY(r) && sets.dropped?.has(m.id) === true;
+  const boxY = /* @__PURE__ */ new Map();
+  const packOnce = (under2) => {
+    const anchored = members.map((cell, order) => ({ cell, order, at: under2.has(cell.id) ? void 0 : rowOf(cell) })).filter((a) => a.at !== void 0).sort((a, b) => a.at - b.at || a.order - b.order);
+    const anchoredIds = new Set(anchored.map((a) => a.cell.id));
+    const outputRow = (cell, y) => {
+      const o = map.get(cell.outputNodeId ?? "");
+      if (!o || sets.reflow)
+        return y;
+      const over = members.filter((m) => !anchoredIds.has(m.id) && above(m, cell) && m.y < y).map((m) => map.get(m.outputNodeId ?? "")).filter((n) => n !== void 0).sort(byRow);
+      return rowStart(y, outX(cell, o, cell.y), o, over, noBump);
+    };
+    const stayRows = members.filter((m) => stays.has(m.id)).flatMap((m) => [m, map.get(m.outputNodeId ?? "")]).filter((n) => n !== void 0);
+    const clearOutputs = (cell, y, list, outs) => {
+      const o = map.get(cell.outputNodeId ?? "");
+      if (!o || outs.length === 0)
+        return y;
+      const ox = outX(cell, o, cell.y);
+      for (let guard = 0; guard < 16; guard++) {
+        const oy = rowStart(y, ox, o, outs, noBump);
+        const my = rowStart(oy, x, cell, list, noBump);
+        if (my === y)
+          break;
+        y = my;
+      }
+      return y;
+    };
+    const outputOf = (cell) => map.get(cell.outputNodeId ?? "");
+    let prevRider = null;
+    const riderOuts = [];
+    for (const a of anchored) {
+      const source = map.get(riders.get(a.cell.id));
+      const inWay = [...[.../* @__PURE__ */ new Set([...blocking, source, ...stayRows])].filter(blocks(a.cell)), ...riderOuts].sort(byRow);
+      const from = prevRider === null ? a.at : Math.max(a.at, prevRider + GRID);
+      let start = rowStart(from, x, a.cell, inWay, noBump);
+      if (!sets.reflow && start > a.at) {
+        const deep = inWay.map((n) => {
+          const o2 = outputOf(n);
+          return o2 && own.has(n.id) && o2.y <= n.y ? { ...n, h: Math.max(n.h, o2.y + o2.h - n.y) } : n;
+        }).sort(byRow);
+        start = Math.max(start, Math.min(startY(a.cell), rowStart(from, x, a.cell, deep, noBump)));
+      }
+      const y = belowHeld(a.cell, clearOutputs(a.cell, start, inWay, riderOuts), inWay);
+      place(a.cell, y, outputRow(a.cell, y));
+      placed.add(a.cell.id);
+      prevRider = a.cell.y + a.cell.h;
+      const o = outputOf(a.cell);
+      if (o)
+        riderOuts.push(o);
+    }
+    const taken = new Set(anchored.map((a) => a.cell.id));
+    const fixed = anchored.flatMap((a) => [a.cell, outputOf(a.cell)].filter((n) => n !== void 0));
+    const obstacles = [...around, ...fixed, ...stayRows].sort(byRow);
+    const otherRiders = around.filter((n) => riders.has(n.id) && held.has(n.id));
+    const others = new Set(otherRiders.map((n) => n.id));
+    const riderRows = [...fixed, ...otherRiders.filter((n) => placed.has(n.id))].sort(byRow);
+    const headRows = [...fixed, ...stayRows, ...around.filter((n) => noBump.has(n.id) && (!others.has(n.id) || placed.has(n.id)))].sort(byRow);
+    let prevBottom = null;
+    const prevOuts = [];
+    let prevRowBottom = 0;
+    const stacked = (cell) => {
+      prevBottom = cell.y + cell.h;
+      const o = outputOf(cell);
+      if (o)
+        prevOuts.push(o);
+      prevRowBottom = Math.max(prevBottom, o && o.y <= cell.y ? o.y + o.h : 0);
+    };
+    for (const cell of members) {
+      if (taken.has(cell.id))
+        continue;
+      if (under2.has(cell.id)) {
+        const source = map.get(riders.get(cell.id));
+        const inWay = [.../* @__PURE__ */ new Set([...blocking, source, ...fixed, ...stayRows])].sort(byRow).filter(blocks(cell));
+        const start = prevBottom === null ? rowOf(cell) : Math.max(rowOf(cell), prevBottom + GRID, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID));
+        const way = [...inWay, ...prevOuts].sort(byRow);
+        place(cell, belowHeld(cell, clearOutputs(cell, rowStart(start, x, cell, way, noBump), way, prevOuts), way));
+        placed.add(cell.id);
+        stacked(cell);
+        continue;
+      }
+      if (stays.has(cell.id)) {
+        const o = map.get(cell.outputNodeId ?? "");
+        if (o && !stays.has(o.id)) {
+          const ox = outX(cell, o, cell.y);
+          if (o.x !== ox) {
+            if (patches)
+              patches[o.id] = { x: ox, y: o.y };
+            o.x = ox;
+          }
+        }
+        boxY.set(cell.id, cell.y);
+        stacked(cell);
+        continue;
+      }
+      const isHeld = held.has(cell.id);
+      const below = /* @__PURE__ */ new Set();
+      for (const id of sets.hanging?.get(cell.id) ?? []) {
+        const t = map.get(id);
+        if (t && !others.has(id)) {
+          for (const n of bumpGroup(t, nodes, owners, map, true))
+            if (!others.has(n.id))
+              below.add(n.id);
+        }
+      }
+      const keep = (o) => riders.get(o.id) !== cell.id && !below.has(o.id) && !(isHeld && others.has(o.id));
+      const list = [...(prevBottom === null && !sets.reflow ? headRows : obstacles).filter(keep), ...prevOuts].sort(byRow);
+      const floor = sets.reflow ? -Infinity : Math.max(...anchored.filter((a) => !above(cell, a.cell)).map((a) => a.cell.y + a.cell.h + GRID));
+      const from = prevBottom === null ? Math.max(snapGrid(sets.headY?.get(cell.id) ?? cell.y), floor) : Math.max(prevBottom + GRID, floor, sets.reflow ? -Infinity : Math.min(startY(cell), prevRowBottom + GRID));
+      const theirs = new Set(anchored.filter((a) => above(cell, a.cell)).map((a) => a.cell.outputNodeId ?? ""));
+      const outRows = [...sets.reflow ? list : fixed.filter(keep).filter((n) => !theirs.has(n.id)), ...prevOuts].sort(byRow);
+      const rowIn = (around2) => belowHeld(cell, clearOutputs(cell, rowStart(from, x, cell, around2, noBump), around2, outRows), around2);
+      let y = rowIn(list);
+      if (!sets.reflow && y > startY(cell) && !sets.movers?.has(cell.id)) {
+        const givesWay = (o) => isMember(o, owners) && snapGrid(o.x) < x && !noBump.has(o.id);
+        if (list.some(givesWay)) {
+          const pushed = rowIn(list.filter((o) => !givesWay(o)));
+          if (pushed >= startY(cell))
+            y = pushed;
+        }
+      }
+      boxY.set(cell.id, rowStart(from, x, cell, list, noBump));
+      place(cell, y);
+      stacked(cell);
+    }
+  };
+  const sourceMoved = (r) => {
+    const s = riders.get(r.id);
+    return sets.movers?.has(s) === true || map.get(s).y !== sets.startY?.get(s);
+  };
+  const under = /* @__PURE__ */ new Set();
+  const saved = [...members, ...members.map((m) => map.get(m.outputNodeId ?? "")).filter((n) => n !== void 0)];
+  for (let guard = 0; ; guard++) {
+    const at = saved.map((n) => ({ n, x: n.x, y: n.y, p: out?.[n.id] }));
+    const wasPlaced = new Set(placed), wasUnder = new Set(sets.wentUnder ?? []);
+    packOnce(under);
+    if (sets.reflow || guard >= members.length)
+      return;
+    const onRow = (r) => snapGrid(r.y) === snapGrid(rowOf(r) ?? Number.NaN);
+    const passed = members.filter((r, i) => !under.has(r.id) && rowOf(r) !== void 0 && members.slice(0, i).some((m) => rowOf(m) === void 0 && m.y > r.y && above(m, r) && ((boxY.get(m.id) ?? m.y) < r.y || !((sets.movers?.has(r.id) || sourceMoved(r)) && onRow(r)))));
+    if (passed.length === 0)
+      return;
+    for (const r of passed)
+      under.add(r.id);
+    for (const b of at) {
+      b.n.x = b.x;
+      b.n.y = b.y;
+      if (out) {
+        if (b.p)
+          out[b.n.id] = b.p;
+        else
+          delete out[b.n.id];
+      }
+    }
+    placed.clear();
+    for (const id of wasPlaced)
+      placed.add(id);
+    if (sets.wentUnder) {
+      sets.wentUnder.clear();
+      for (const id of wasUnder)
+        sets.wentUnder.add(id);
+    }
+  }
+}
+function bumpGroup(node, nodes, owners, map, downward) {
+  const anchor = map.get(owners.get(node.id) ?? "") ?? node;
+  if (anchor.type === "kernel")
+    return [anchor];
+  const x = snapGrid(anchor.x);
+  const column = nodes.filter((n) => isMember(n, owners) && snapGrid(n.x) === x);
+  const taken = downward ? column.filter((n) => n.y >= anchor.y) : column;
+  const group = [...taken];
+  for (const c of taken) {
+    const o = map.get(c.outputNodeId ?? "");
+    if (o)
+      group.push(o);
+  }
+  return group;
+}
+function sourceOf(id, of, riders) {
+  const seen = /* @__PURE__ */ new Set();
+  for (let up = riders.get(of); up !== void 0 && !seen.has(up); up = riders.get(up)) {
+    if (up === id)
+      return true;
+    seen.add(up);
+  }
+  return false;
+}
+function withRiders(moving, nodes, owners, riders, hanging, map, pinned, bumper) {
+  const out = [...moving];
+  const seen = new Set(out.map((n) => n.id));
+  for (let i = 0; i < out.length; i++) {
+    for (const [target, source] of riders) {
+      if (source !== out[i].id || seen.has(target))
+        continue;
+      const rider = map.get(target);
+      if (!rider || target === bumper.id)
+        continue;
+      if (!pinned.has(target) && sourceOf(target, bumper.id, riders))
+        continue;
+      seen.add(target);
+      out.push(rider);
+      const o = map.get(rider.outputNodeId ?? "");
+      if (o && !seen.has(o.id)) {
+        seen.add(o.id);
+        out.push(o);
+      }
+    }
+    for (const target of hanging.get(out[i].id) ?? []) {
+      const t = map.get(target);
+      if (!t || seen.has(target) || pinned.has(target) || target === bumper.id)
+        continue;
+      for (const n of bumpGroup(t, nodes, owners, map, true)) {
+        if (seen.has(n.id) || pinned.has(n.id) || n.id === bumper.id)
+          continue;
+        seen.add(n.id);
+        out.push(n);
+      }
+    }
+  }
+  return out;
+}
+function nextBump(nodes, owners, pinned, active) {
+  const moved = nodes.filter((n) => active.has(n.id)).sort((a, b) => a.id.localeCompare(b.id));
+  const rest = [...nodes].sort((a, b) => a.y - b.y || a.x - b.x || a.id.localeCompare(b.id));
+  for (const mover of moved) {
+    for (const other of rest) {
+      if (other.id === mover.id || owners.get(other.id) === mover.id || owners.get(mover.id) === other.id)
+        continue;
+      if (!overlaps(mover, other))
+        continue;
+      if (!pinned.has(other.id))
+        return { mover, other };
+      if (!pinned.has(mover.id))
+        return { mover: other, other: mover };
+    }
+  }
+  return null;
+}
+function resolveBumps(nodes, owners, riders, pinned, placed, keepPlace, active, movedOutputs, hanging, stays, opts = {}) {
+  const map = byId(nodes);
+  const before = nodes.map((n) => ({ node: n, x: n.x, y: n.y }));
+  for (let guard = opts.maxSteps ?? nodes.length * 4 + 32; guard > 0; guard--) {
+    const hit = nextBump(nodes, owners, pinned, active);
+    if (!hit)
+      return;
+    const { mover, other } = hit;
+    const column = bumpGroup(other, nodes, owners, map, false);
+    const makesRoom = movedOutputs.has(mover.id) && isMember(other, owners) && !heldElsewhere(other, riders, map) && snapGrid(other.x) >= snapGrid(mover.x) && !spansNext(other, nodes, owners);
+    const dx = other.x < mover.x && !makesRoom || owners.has(other.id) || column.some((n) => pinned.has(n.id) || n.id === mover.id) ? 0 : gridUp(mover.x + mover.w + GRID - other.x);
+    const dy = mover.y + mover.h + GRID - other.y;
+    const drop = other.y + other.h + GRID - mover.y;
+    const yields = other.y < mover.y && (placed.has(mover.id) || pinned.has(mover.id) && !keepPlace.has(mover.id)) && !bumpGroup(mover, nodes, owners, map, true).some((n) => stays.has(n.id));
+    const sideways = dx !== 0 && (makesRoom || (yields ? dx <= drop : other.y < mover.y || dx <= dy));
+    const held = /* @__PURE__ */ new Set([mover.id, owners.get(mover.id) ?? mover.outputNodeId ?? ""]);
+    if (sideways)
+      for (const n of column) {
+        n.x += dx;
+        active.add(n.id);
+      }
+    else if (yields)
+      for (const n of withRiders(bumpGroup(mover, nodes, owners, map, true), nodes, owners, riders, /* @__PURE__ */ new Map(), map, pinned, other)) {
+        n.y += drop;
+        active.add(n.id);
+      }
+    else {
+      const group = bumpGroup(other, nodes, owners, map, true).filter((n) => !pinned.has(n.id) && !held.has(n.id));
+      for (const n of withRiders(group, nodes, owners, riders, hanging, map, pinned, mover).filter((n2) => !held.has(n2.id) && !stays.has(n2.id))) {
+        n.y += dy;
+        active.add(n.id);
+      }
+    }
+  }
+  if (!nextBump(nodes, owners, pinned, active))
+    return;
+  for (const b of before) {
+    b.node.x = b.x;
+    b.node.y = b.y;
+  }
+  if (opts.report)
+    opts.report.capped = true;
+}
+function clone(nodes) {
+  return nodes.map((n) => ({ ...n }));
+}
+function diff(before, after) {
+  const b = byId(before);
+  const res = {};
+  for (const n of after) {
+    const o = b.get(n.id);
+    if (o.x !== n.x || o.y !== n.y)
+      res[n.id] = { x: n.x, y: n.y };
+  }
+  return res;
+}
+function layoutSection(input, opts = {}) {
+  return layoutCall(input, opts, true);
+}
+function layoutCall(input, opts, recheck) {
+  const nodes = clone(input);
+  const map = byId(nodes);
+  const movers = new Set(opts.moverIds ?? []);
+  const resized = new Set(opts.resized ?? []);
+  const owners = outputOwners(nodes);
+  const riders = opts.riders ?? /* @__PURE__ */ new Map();
+  const hanging = opts.hanging ?? /* @__PURE__ */ new Map();
+  const pairs = derivePairs(nodes, deriveColumns(nodes, movers));
+  const touched = /* @__PURE__ */ new Set();
+  const pinned = new Set(movers);
+  for (const id of movers) {
+    const n = map.get(id);
+    if (!n)
+      continue;
+    const memberId = owners.get(id) ?? id;
+    touched.add(snapGrid(map.get(memberId).x));
+    pinned.add(memberId);
+    if (n.outputNodeId)
+      pinned.add(n.outputNodeId);
+  }
+  if (opts.columnX !== void 0)
+    touched.add(snapGrid(opts.columnX));
+  const stays = /* @__PURE__ */ new Set();
+  for (const id of resized)
+    if (map.has(id)) {
+      stays.add(id);
+      stays.add(owners.get(id) ?? id);
+    }
+  const placed = new Set([...pinned].filter((id) => !stays.has(id) && !stays.has(owners.get(id) ?? "")));
+  for (let more = true; more; ) {
+    more = false;
+    for (const [target, source] of riders) {
+      const r = map.get(target), s = map.get(source);
+      if (!r || !s || touched.has(snapGrid(r.x)) || !touched.has(snapGrid(s.x)))
+        continue;
+      touched.add(snapGrid(r.x));
+      more = true;
+    }
+  }
+  for (const target of riders.keys()) {
+    const t = map.get(target);
+    if (t && touched.has(snapGrid(t.x)))
+      pinned.add(target);
+  }
+  const held = new Set(pinned);
+  const noBump = new Set(held);
+  for (const pair of pairs)
+    if (touched.has(pair.column.x))
+      for (const id of pair.column.cellIds) {
+        noBump.add(id);
+        const outId = map.get(id).outputNodeId;
+        if (outId)
+          noBump.add(outId);
+      }
+  const wentUnder = /* @__PURE__ */ new Set();
+  const inserted = new Set(opts.insertedIds ?? []);
+  const sets = { held, noBump, placed: /* @__PURE__ */ new Set(), movedOutputs: new Set([...movers].filter((id) => owners.has(id) && !resized.has(id))), wentUnder, hanging, movers, dropped: new Set([...movers].filter((id) => opts.draggedFrom?.has(id) || inserted.has(id))), startY: new Map(input.map((n) => [n.id, n.y])), stays };
+  const packed = new Set(pairs.filter((p) => touched.has(p.column.x)));
+  const makeRoom = (pair, moved) => {
+    const members = pair.column.cellIds.map((id) => map.get(id));
+    if (members.some((n) => placed.has(n.id) || wentUnder.has(n.id) || stays.has(n.id)))
+      return;
+    for (const id of sets.movedOutputs) {
+      const o = map.get(id);
+      if (snapGrid(o.x) > pair.column.x || !members.some((m) => !heldElsewhere(m, riders, map) && !spansNext(m, nodes, owners) && overlaps(o, m)))
+        continue;
+      const dx = gridUp(o.x + o.w + GRID - pair.column.x);
+      for (const m of members)
+        for (const n of [m, map.get(m.outputNodeId ?? "")])
+          if (n) {
+            n.x += dx;
+            moved[n.id] = { x: n.x, y: n.y };
+          }
+      pair.column.x += dx;
+      pair.outputX += dx;
+      pair.right += dx;
+    }
+  };
+  const packRounds = () => {
+    const all = {};
+    const headY = new Map(nodes.map((n) => [n.id, n.y]));
+    for (let round = 0; round < 16; round++) {
+      sets.headY = round < 8 ? headY : void 0;
+      const moved = {};
+      pairs.sort((a, b) => a.column.x - b.column.x);
+      for (const pair of pairs)
+        if (packed.has(pair)) {
+          makeRoom(pair, moved);
+          packColumn(pair, nodes, map, riders, owners, moved, (id, o, wasY) => movers.has(id) && o.y !== wasY, sets);
+          for (const id of pair.column.cellIds) {
+            pinned.add(id);
+            const outId = map.get(id).outputNodeId;
+            if (outId)
+              pinned.add(outId);
+          }
+        }
+      if (Object.keys(moved).length === 0)
+        break;
+      Object.assign(all, moved);
+    }
+    return all;
+  };
+  const positions = () => nodes.map((n) => `${n.x},${n.y}`).join(";");
+  const rereadSlots = () => {
+    const now = derivePairs(nodes, deriveColumns(nodes, movers));
+    let changed = false;
+    for (const p of packed) {
+      const q = now.find((c) => c.column.x === p.column.x);
+      if (!q || q.outputX === p.outputX)
+        continue;
+      if (q.column.cellIds.length !== p.column.cellIds.length || q.column.cellIds.some((id) => !p.column.cellIds.includes(id)))
+        continue;
+      p.column.width = q.column.width;
+      p.outputX = q.outputX;
+      p.outputW = q.outputW;
+      p.right = q.right;
+      changed = true;
+    }
+    return changed;
+  };
+  let first = null;
+  let settled = false;
+  const follow = (was, moved) => {
+    const queue = [...hanging.keys()].map((id) => map.get(id)).filter((n) => n !== void 0 && n.y > (was.get(n.id) ?? n.y)).map((n) => ({ n, d: n.y - was.get(n.id) })).sort((a, b) => b.d - a.d);
+    const followed = /* @__PURE__ */ new Set();
+    while (queue.length > 0) {
+      const { n, d } = queue.shift();
+      for (const id of hanging.get(n.id) ?? []) {
+        const t = map.get(id);
+        if (!t || pinned.has(id) || followed.has(id))
+          continue;
+        for (const m of bumpGroup(t, nodes, owners, map, true)) {
+          if (pinned.has(m.id) || followed.has(m.id))
+            continue;
+          followed.add(m.id);
+          m.y += d;
+          moved[m.id] = { x: m.x, y: m.y };
+          if (hanging.has(m.id))
+            queue.push({ n: m, d });
+        }
+      }
+    }
+  };
+  for (let pass = 0; pass < 4 && !settled; pass++) {
+    const was = new Map(nodes.map((n) => [n.id, (pass === 0 ? opts.draggedFrom?.get(n.id)?.y : void 0) ?? n.y]));
+    const moved = packRounds();
+    const at = positions();
+    follow(was, moved);
+    if (pass > 0 && Object.keys(moved).length === 0) {
+      settled = true;
+      break;
+    }
+    const report = {};
+    resolveBumps(nodes, owners, riders, pinned, placed, held, /* @__PURE__ */ new Set([...movers, ...Object.keys(moved)]), sets.movedOutputs, hanging, stays, { report, maxSteps: opts.maxSteps });
+    if (report.capped) {
+      if (opts.report)
+        opts.report.capped = true;
+      if (pass === 0)
+        settled = true;
+      break;
+    }
+    if (pass === 0)
+      first = nodes.map((n) => ({ node: n, x: n.x, y: n.y }));
+    const reread = rereadSlots();
+    if (positions() === at && !reread)
+      settled = true;
+  }
+  if (!settled && first) {
+    const again = recheck ? layoutCall(nodes.map((n) => ({ ...n })), { ...opts, draggedFrom: void 0, report: void 0 }, false) : { unsettled: { x: 0, y: 0 } };
+    if (Object.keys(again).length > 0) {
+      for (const f of first) {
+        f.node.x = f.x;
+        f.node.y = f.y;
+      }
+      if (opts.report)
+        opts.report.capped = true;
+    }
+  }
+  return diff(input, nodes);
+}
+function reflowSection(input, opts = {}) {
+  const nodes = clone(input);
+  const map = byId(nodes);
+  const owners = outputOwners(nodes);
+  const sweep = (a, b) => snapGrid(a.x) - snapGrid(b.x) || a.y - b.y || a.id.localeCompare(b.id);
+  const xs = [];
+  const reaches = (cx, sx) => {
+    if (sx < cx)
+      return cx - sx <= GRID;
+    const ms = nodes.filter((m) => isMember(m, owners) && snapGrid(m.x) === cx);
+    return ms.length > 0 && ms.every((m) => cx + m.w + GRID > sx);
+  };
+  const adopt = (n) => {
+    const sx = snapGrid(n.x);
+    const near = xs.filter((x) => reaches(x, sx)).sort((a, b) => Math.abs(a - sx) - Math.abs(b - sx))[0];
+    if (near === void 0)
+      xs.push(sx);
+    n.x = near ?? sx;
+  };
+  for (const n of nodes.filter((n2) => n2.type === "code").sort(sweep))
+    adopt(n);
+  for (const n of nodes.filter((n2) => isMember(n2, owners) && n2.type !== "code").sort(sweep))
+    adopt(n);
+  const riders = opts.riders ?? /* @__PURE__ */ new Map();
+  const noBump = new Set(nodes.map((n) => n.id));
+  const headY = new Map(nodes.map((n) => [n.id, n.y]));
+  const packAll = () => {
+    const held = new Set([...riders].filter(([t, s]) => map.has(t) && map.has(s) && snapGrid(map.get(t).x) !== snapGrid(map.get(s).x)).map(([t]) => t));
+    const sets = { held, noBump, placed: /* @__PURE__ */ new Set(), reflow: true };
+    for (let round = 0; round < 16; round++) {
+      sets.headY = round < 8 ? headY : void 0;
+      const moved = {};
+      for (const pair of derivePairs(nodes, deriveColumns(nodes)))
+        packColumn(pair, nodes, map, riders, owners, moved, () => true, sets);
+      if (Object.keys(moved).length === 0)
+        break;
+    }
+  };
+  packAll();
+  const end = (p) => p.hasOutput ? p.right : p.column.x + p.column.width;
+  for (let round = 0; round < 8; round++) {
+    const tight = derivePairs(nodes, deriveColumns(nodes));
+    let moved = false;
+    for (let i = 1; i < tight.length; i++) {
+      const want = gridUp(end(tight[i - 1]) + GRID);
+      const dx = want - tight[i].column.x;
+      if (dx === 0)
+        continue;
+      for (const id of tight[i].column.cellIds) {
+        const cell = map.get(id);
+        cell.x += dx;
+        const o = map.get(cell.outputNodeId ?? "");
+        if (o)
+          o.x += dx;
+      }
+      tight[i].column.x += dx;
+      tight[i].outputX += dx;
+      tight[i].right += dx;
+      moved = true;
+    }
+    if (!moved)
+      break;
+  }
+  packAll();
+  return diff(input, nodes);
+}
+function insertAfter(nodes, afterId) {
+  const after = nodes.find((n) => n.id === afterId);
+  if (!after)
+    return null;
+  const owners = outputOwners(nodes);
+  const x = snapGrid(after.x);
+  const above = isMember(after, owners) ? nodes.filter((n) => isMember(n, owners) && snapGrid(n.x) === x && n.y <= after.y) : [];
+  return { x, y: Math.max(after.y + after.h, ...above.map((n) => n.y + n.h)) + GRID };
+}
+function forkOf(nodes, cellId, side, w = NODE_SIZE.code.w) {
+  const cell = nodes.find((n) => n.id === cellId);
+  if (!cell || cell.type !== "code")
+    return null;
+  const pairs = derivePairs(nodes, deriveColumns(nodes));
+  const pair = pairs.find((p) => p.column.cellIds.includes(cellId));
+  if (!pair)
+    return null;
+  if (side === "right") {
+    const map = byId(nodes);
+    const next = pairs.find((p) => p.column.x >= pair.outputX && p.column.cellIds.some((id) => map.get(id)?.type === "code"));
+    if (!next)
+      return { x: gridUp(pair.right + GRID), y: snapGrid(cell.y) };
+    const out = map.get(cell.outputNodeId ?? "");
+    const slot = { x: next.column.x, y: snapGrid(cell.y), w, h: NODE_SIZE.code.h };
+    return out && overlaps(slot, out) ? { x: slot.x, y: gridUp(out.y + out.h + GRID) } : { x: slot.x, y: slot.y };
+  }
+  const x = Math.floor((pair.column.x - GRID - (w + GRID + OUTPUT_MIN_W)) / GRID) * GRID;
+  return x < 0 ? null : { x, y: snapGrid(cell.y) };
+}
+function placeOutput(nodes, codeId, existing) {
+  const code = nodes.find((n) => n.id === codeId);
+  if (!code || code.type !== "code")
+    return null;
+  const pairs = derivePairs(nodes, deriveColumns(nodes));
+  const pair = pairs.find((p) => p.column.cellIds.includes(codeId));
+  if (!pair)
+    return null;
+  return { x: pair.outputX, y: code.y, width: existing?.w ?? OUTPUT_MIN_W, height: existing?.h ?? OUTPUT_DEFAULT_H };
+}
+function applyPatchesToCanvas(nodes, p) {
+  if (Object.keys(p).length === 0)
+    return nodes;
+  return nodes.map((n) => {
+    const q = p[n.id];
+    return q ? { ...n, x: q.x, y: q.y, ...q.w !== void 0 ? { width: q.w } : {}, ...q.h !== void 0 ? { height: q.h } : {} } : n;
+  });
+}
+function anchorLane(nodes, sections, anchor) {
+  const nodeId = typeof anchor === "string" ? anchor : anchor.nodeId;
+  const derived = deriveLanes(nodes, sections);
+  return typeof anchor !== "string" && anchor.sectionId !== void 0 ? derived.find((l) => l.id === anchor.sectionId) : derived.find((l) => nodeId !== void 0 && l.memberIds.includes(nodeId));
+}
+function sectionEngineNodes(nodes, sections, anchor, extraIds) {
+  const lane = anchorLane(nodes, sections, anchor);
+  if (!lane)
+    return null;
+  const members = /* @__PURE__ */ new Set([...lane.memberIds, ...extraIds ?? []]);
+  return toEngineNodes(nodes.filter((n) => members.has(n.id)));
+}
+function sectionMembership(nodes, sections, anchor, extraIds) {
+  const lane = anchorLane(nodes, sections, anchor);
+  return new Map(lane ? [...lane.memberIds, ...extraIds ?? []].map((id) => [id, lane.index]) : []);
+}
+function columnsOfDeleted(nodes, sections, deletedIds) {
+  if (sections.length === 0)
+    return [];
+  const derived = deriveLanes(nodes, sections);
+  const seen = /* @__PURE__ */ new Set();
+  const cols = [];
+  for (const n of nodes) {
+    if (!deletedIds.has(n.id))
+      continue;
+    const member = nodes.find((c) => c.type === "code" && c.outputNodeId === n.id) ?? n;
+    const lane = derived.find((l) => l.memberIds.includes(member.id));
+    if (!lane)
+      continue;
+    const key = `${lane.id}|${snapGrid(member.x)}`;
+    if (seen.has(key))
+      continue;
+    seen.add(key);
+    cols.push({ sectionId: lane.id, columnX: snapGrid(member.x) });
+  }
+  return cols;
+}
+function toEngineNodes(nodes) {
+  return nodes.filter((n) => !isGroup(n)).map((n) => ({ id: n.id, type: n.type, x: n.x, y: n.y, w: n.width, h: n.height, ...n.outputNodeId ? { outputNodeId: n.outputNodeId } : {} }));
+}
+
+// src/extension/jupyter/config.ts
+function defaultServerFromEnv(env) {
+  const hubUrl = env.JUPYTER_SERVER_URL;
+  const token = env.JUPYTER_API_TOKEN;
+  return hubUrl && token ? [{ name: "default", hubUrl, token }] : [];
+}
+function pickKernelServers(harness, settings, env) {
+  const looked = [];
+  if (harness === void 0 || harness === "")
+    looked.push("SKENA_JUPYTER_KERNELS (not set)");
+  else if (harness !== null) {
+    let list;
+    try {
+      list = JSON.parse(harness);
+    } catch {
+      list = void 0;
+    }
+    if (Array.isArray(list) && list.length)
+      return { servers: list, from: "SKENA_JUPYTER_KERNELS", looked };
+    looked.push(Array.isArray(list) ? "SKENA_JUPYTER_KERNELS (empty list)" : "SKENA_JUPYTER_KERNELS (not a JSON list)");
+  }
+  for (const s of settings) {
+    if (s.problem) {
+      looked.push(`${s.file} (${s.problem})`);
+      continue;
+    }
+    const list = s.json?.["skena.jupyter.kernels"];
+    if (Array.isArray(list) && list.length)
+      return { servers: list, from: s.file, looked };
+    looked.push(`${s.file} (no skena.jupyter.kernels)`);
+  }
+  const fromEnv = defaultServerFromEnv(env);
+  if (fromEnv.length)
+    return { servers: fromEnv, from: "JUPYTER_SERVER_URL + JUPYTER_API_TOKEN", looked };
+  const unset = ["JUPYTER_SERVER_URL", "JUPYTER_API_TOKEN"].filter((k) => !env[k]);
+  looked.push(`${unset.join(" and ")} (not set)`);
+  return { servers: [], from: null, looked };
+}
+function unknownServerText(name, lookup) {
+  if (lookup.servers.length) {
+    return `error: unknown server ${name} \u2014 known: ${lookup.servers.map((s) => s.name).join(", ")} (from ${lookup.from})`;
+  }
+  return `error: unknown server ${name} \u2014 no Jupyter servers configured; looked in: ${lookup.looked.join("; ")}`;
+}
+
+// src/extension/settingsFiles.ts
+var fsSync = __toESM(require("fs"));
+var path = __toESM(require("path"));
+
+// node_modules/jsonc-parser/lib/esm/impl/scanner.js
+function createScanner(text, ignoreTrivia = false) {
+  const len = text.length;
+  let pos = 0, value = "", tokenOffset = 0, token = 16, lineNumber = 0, lineStartOffset = 0, tokenLineStartOffset = 0, prevTokenLineStartOffset = 0, scanError = 0;
+  function scanHexDigits(count, exact) {
+    let digits = 0;
+    let value2 = 0;
+    while (digits < count || !exact) {
+      let ch = text.charCodeAt(pos);
+      if (ch >= 48 && ch <= 57) {
+        value2 = value2 * 16 + ch - 48;
+      } else if (ch >= 65 && ch <= 70) {
+        value2 = value2 * 16 + ch - 65 + 10;
+      } else if (ch >= 97 && ch <= 102) {
+        value2 = value2 * 16 + ch - 97 + 10;
+      } else {
+        break;
+      }
+      pos++;
+      digits++;
+    }
+    if (digits < count) {
+      value2 = -1;
+    }
+    return value2;
+  }
+  function setPosition(newPosition) {
+    pos = newPosition;
+    value = "";
+    tokenOffset = 0;
+    token = 16;
+    scanError = 0;
+  }
+  function scanNumber() {
+    let start = pos;
+    if (text.charCodeAt(pos) === 48) {
+      pos++;
+    } else {
+      pos++;
+      while (pos < text.length && isDigit(text.charCodeAt(pos))) {
+        pos++;
+      }
+    }
+    if (pos < text.length && text.charCodeAt(pos) === 46) {
+      pos++;
+      if (pos < text.length && isDigit(text.charCodeAt(pos))) {
+        pos++;
+        while (pos < text.length && isDigit(text.charCodeAt(pos))) {
+          pos++;
+        }
+      } else {
+        scanError = 3;
+        return text.substring(start, pos);
+      }
+    }
+    let end = pos;
+    if (pos < text.length && (text.charCodeAt(pos) === 69 || text.charCodeAt(pos) === 101)) {
+      pos++;
+      if (pos < text.length && text.charCodeAt(pos) === 43 || text.charCodeAt(pos) === 45) {
+        pos++;
+      }
+      if (pos < text.length && isDigit(text.charCodeAt(pos))) {
+        pos++;
+        while (pos < text.length && isDigit(text.charCodeAt(pos))) {
+          pos++;
+        }
+        end = pos;
+      } else {
+        scanError = 3;
+      }
+    }
+    return text.substring(start, end);
+  }
+  function scanString() {
+    let result = "", start = pos;
+    while (true) {
+      if (pos >= len) {
+        result += text.substring(start, pos);
+        scanError = 2;
+        break;
+      }
+      const ch = text.charCodeAt(pos);
+      if (ch === 34) {
+        result += text.substring(start, pos);
+        pos++;
+        break;
+      }
+      if (ch === 92) {
+        result += text.substring(start, pos);
+        pos++;
+        if (pos >= len) {
+          scanError = 2;
+          break;
+        }
+        const ch2 = text.charCodeAt(pos++);
+        switch (ch2) {
+          case 34:
+            result += '"';
+            break;
+          case 92:
+            result += "\\";
+            break;
+          case 47:
+            result += "/";
+            break;
+          case 98:
+            result += "\b";
+            break;
+          case 102:
+            result += "\f";
+            break;
+          case 110:
+            result += "\n";
+            break;
+          case 114:
+            result += "\r";
+            break;
+          case 116:
+            result += "	";
+            break;
+          case 117:
+            const ch3 = scanHexDigits(4, true);
+            if (ch3 >= 0) {
+              result += String.fromCharCode(ch3);
+            } else {
+              scanError = 4;
+            }
+            break;
+          default:
+            scanError = 5;
+        }
+        start = pos;
+        continue;
+      }
+      if (ch >= 0 && ch <= 31) {
+        if (isLineBreak(ch)) {
+          result += text.substring(start, pos);
+          scanError = 2;
+          break;
+        } else {
+          scanError = 6;
+        }
+      }
+      pos++;
+    }
+    return result;
+  }
+  function scanNext() {
+    value = "";
+    scanError = 0;
+    tokenOffset = pos;
+    lineStartOffset = lineNumber;
+    prevTokenLineStartOffset = tokenLineStartOffset;
+    if (pos >= len) {
+      tokenOffset = len;
+      return token = 17;
+    }
+    let code = text.charCodeAt(pos);
+    if (isWhiteSpace(code)) {
+      do {
+        pos++;
+        value += String.fromCharCode(code);
+        code = text.charCodeAt(pos);
+      } while (isWhiteSpace(code));
+      return token = 15;
+    }
+    if (isLineBreak(code)) {
+      pos++;
+      value += String.fromCharCode(code);
+      if (code === 13 && text.charCodeAt(pos) === 10) {
+        pos++;
+        value += "\n";
+      }
+      lineNumber++;
+      tokenLineStartOffset = pos;
+      return token = 14;
+    }
+    switch (code) {
+      case 123:
+        pos++;
+        return token = 1;
+      case 125:
+        pos++;
+        return token = 2;
+      case 91:
+        pos++;
+        return token = 3;
+      case 93:
+        pos++;
+        return token = 4;
+      case 58:
+        pos++;
+        return token = 6;
+      case 44:
+        pos++;
+        return token = 5;
+      case 34:
+        pos++;
+        value = scanString();
+        return token = 10;
+      case 47:
+        const start = pos - 1;
+        if (text.charCodeAt(pos + 1) === 47) {
+          pos += 2;
+          while (pos < len) {
+            if (isLineBreak(text.charCodeAt(pos))) {
+              break;
+            }
+            pos++;
+          }
+          value = text.substring(start, pos);
+          return token = 12;
+        }
+        if (text.charCodeAt(pos + 1) === 42) {
+          pos += 2;
+          const safeLength = len - 1;
+          let commentClosed = false;
+          while (pos < safeLength) {
+            const ch = text.charCodeAt(pos);
+            if (ch === 42 && text.charCodeAt(pos + 1) === 47) {
+              pos += 2;
+              commentClosed = true;
+              break;
+            }
+            pos++;
+            if (isLineBreak(ch)) {
+              if (ch === 13 && text.charCodeAt(pos) === 10) {
+                pos++;
+              }
+              lineNumber++;
+              tokenLineStartOffset = pos;
+            }
+          }
+          if (!commentClosed) {
+            pos++;
+            scanError = 1;
+          }
+          value = text.substring(start, pos);
+          return token = 13;
+        }
+        value += String.fromCharCode(code);
+        pos++;
+        return token = 16;
+      case 45:
+        value += String.fromCharCode(code);
+        pos++;
+        if (pos === len || !isDigit(text.charCodeAt(pos))) {
+          return token = 16;
+        }
+      case 48:
+      case 49:
+      case 50:
+      case 51:
+      case 52:
+      case 53:
+      case 54:
+      case 55:
+      case 56:
+      case 57:
+        value += scanNumber();
+        return token = 11;
+      default:
+        while (pos < len && isUnknownContentCharacter(code)) {
+          pos++;
+          code = text.charCodeAt(pos);
+        }
+        if (tokenOffset !== pos) {
+          value = text.substring(tokenOffset, pos);
+          switch (value) {
+            case "true":
+              return token = 8;
+            case "false":
+              return token = 9;
+            case "null":
+              return token = 7;
+          }
+          return token = 16;
+        }
+        value += String.fromCharCode(code);
+        pos++;
+        return token = 16;
+    }
+  }
+  function isUnknownContentCharacter(code) {
+    if (isWhiteSpace(code) || isLineBreak(code)) {
+      return false;
+    }
+    switch (code) {
+      case 125:
+      case 93:
+      case 123:
+      case 91:
+      case 34:
+      case 58:
+      case 44:
+      case 47:
+        return false;
+    }
+    return true;
+  }
+  function scanNextNonTrivia() {
+    let result;
+    do {
+      result = scanNext();
+    } while (result >= 12 && result <= 15);
+    return result;
+  }
+  return {
+    setPosition,
+    getPosition: () => pos,
+    scan: ignoreTrivia ? scanNextNonTrivia : scanNext,
+    getToken: () => token,
+    getTokenValue: () => value,
+    getTokenOffset: () => tokenOffset,
+    getTokenLength: () => pos - tokenOffset,
+    getTokenStartLine: () => lineStartOffset,
+    getTokenStartCharacter: () => tokenOffset - prevTokenLineStartOffset,
+    getTokenError: () => scanError
+  };
+}
+function isWhiteSpace(ch) {
+  return ch === 32 || ch === 9;
+}
+function isLineBreak(ch) {
+  return ch === 10 || ch === 13;
+}
+function isDigit(ch) {
+  return ch >= 48 && ch <= 57;
+}
+var CharacterCodes;
+(function(CharacterCodes2) {
+  CharacterCodes2[CharacterCodes2["lineFeed"] = 10] = "lineFeed";
+  CharacterCodes2[CharacterCodes2["carriageReturn"] = 13] = "carriageReturn";
+  CharacterCodes2[CharacterCodes2["space"] = 32] = "space";
+  CharacterCodes2[CharacterCodes2["_0"] = 48] = "_0";
+  CharacterCodes2[CharacterCodes2["_1"] = 49] = "_1";
+  CharacterCodes2[CharacterCodes2["_2"] = 50] = "_2";
+  CharacterCodes2[CharacterCodes2["_3"] = 51] = "_3";
+  CharacterCodes2[CharacterCodes2["_4"] = 52] = "_4";
+  CharacterCodes2[CharacterCodes2["_5"] = 53] = "_5";
+  CharacterCodes2[CharacterCodes2["_6"] = 54] = "_6";
+  CharacterCodes2[CharacterCodes2["_7"] = 55] = "_7";
+  CharacterCodes2[CharacterCodes2["_8"] = 56] = "_8";
+  CharacterCodes2[CharacterCodes2["_9"] = 57] = "_9";
+  CharacterCodes2[CharacterCodes2["a"] = 97] = "a";
+  CharacterCodes2[CharacterCodes2["b"] = 98] = "b";
+  CharacterCodes2[CharacterCodes2["c"] = 99] = "c";
+  CharacterCodes2[CharacterCodes2["d"] = 100] = "d";
+  CharacterCodes2[CharacterCodes2["e"] = 101] = "e";
+  CharacterCodes2[CharacterCodes2["f"] = 102] = "f";
+  CharacterCodes2[CharacterCodes2["g"] = 103] = "g";
+  CharacterCodes2[CharacterCodes2["h"] = 104] = "h";
+  CharacterCodes2[CharacterCodes2["i"] = 105] = "i";
+  CharacterCodes2[CharacterCodes2["j"] = 106] = "j";
+  CharacterCodes2[CharacterCodes2["k"] = 107] = "k";
+  CharacterCodes2[CharacterCodes2["l"] = 108] = "l";
+  CharacterCodes2[CharacterCodes2["m"] = 109] = "m";
+  CharacterCodes2[CharacterCodes2["n"] = 110] = "n";
+  CharacterCodes2[CharacterCodes2["o"] = 111] = "o";
+  CharacterCodes2[CharacterCodes2["p"] = 112] = "p";
+  CharacterCodes2[CharacterCodes2["q"] = 113] = "q";
+  CharacterCodes2[CharacterCodes2["r"] = 114] = "r";
+  CharacterCodes2[CharacterCodes2["s"] = 115] = "s";
+  CharacterCodes2[CharacterCodes2["t"] = 116] = "t";
+  CharacterCodes2[CharacterCodes2["u"] = 117] = "u";
+  CharacterCodes2[CharacterCodes2["v"] = 118] = "v";
+  CharacterCodes2[CharacterCodes2["w"] = 119] = "w";
+  CharacterCodes2[CharacterCodes2["x"] = 120] = "x";
+  CharacterCodes2[CharacterCodes2["y"] = 121] = "y";
+  CharacterCodes2[CharacterCodes2["z"] = 122] = "z";
+  CharacterCodes2[CharacterCodes2["A"] = 65] = "A";
+  CharacterCodes2[CharacterCodes2["B"] = 66] = "B";
+  CharacterCodes2[CharacterCodes2["C"] = 67] = "C";
+  CharacterCodes2[CharacterCodes2["D"] = 68] = "D";
+  CharacterCodes2[CharacterCodes2["E"] = 69] = "E";
+  CharacterCodes2[CharacterCodes2["F"] = 70] = "F";
+  CharacterCodes2[CharacterCodes2["G"] = 71] = "G";
+  CharacterCodes2[CharacterCodes2["H"] = 72] = "H";
+  CharacterCodes2[CharacterCodes2["I"] = 73] = "I";
+  CharacterCodes2[CharacterCodes2["J"] = 74] = "J";
+  CharacterCodes2[CharacterCodes2["K"] = 75] = "K";
+  CharacterCodes2[CharacterCodes2["L"] = 76] = "L";
+  CharacterCodes2[CharacterCodes2["M"] = 77] = "M";
+  CharacterCodes2[CharacterCodes2["N"] = 78] = "N";
+  CharacterCodes2[CharacterCodes2["O"] = 79] = "O";
+  CharacterCodes2[CharacterCodes2["P"] = 80] = "P";
+  CharacterCodes2[CharacterCodes2["Q"] = 81] = "Q";
+  CharacterCodes2[CharacterCodes2["R"] = 82] = "R";
+  CharacterCodes2[CharacterCodes2["S"] = 83] = "S";
+  CharacterCodes2[CharacterCodes2["T"] = 84] = "T";
+  CharacterCodes2[CharacterCodes2["U"] = 85] = "U";
+  CharacterCodes2[CharacterCodes2["V"] = 86] = "V";
+  CharacterCodes2[CharacterCodes2["W"] = 87] = "W";
+  CharacterCodes2[CharacterCodes2["X"] = 88] = "X";
+  CharacterCodes2[CharacterCodes2["Y"] = 89] = "Y";
+  CharacterCodes2[CharacterCodes2["Z"] = 90] = "Z";
+  CharacterCodes2[CharacterCodes2["asterisk"] = 42] = "asterisk";
+  CharacterCodes2[CharacterCodes2["backslash"] = 92] = "backslash";
+  CharacterCodes2[CharacterCodes2["closeBrace"] = 125] = "closeBrace";
+  CharacterCodes2[CharacterCodes2["closeBracket"] = 93] = "closeBracket";
+  CharacterCodes2[CharacterCodes2["colon"] = 58] = "colon";
+  CharacterCodes2[CharacterCodes2["comma"] = 44] = "comma";
+  CharacterCodes2[CharacterCodes2["dot"] = 46] = "dot";
+  CharacterCodes2[CharacterCodes2["doubleQuote"] = 34] = "doubleQuote";
+  CharacterCodes2[CharacterCodes2["minus"] = 45] = "minus";
+  CharacterCodes2[CharacterCodes2["openBrace"] = 123] = "openBrace";
+  CharacterCodes2[CharacterCodes2["openBracket"] = 91] = "openBracket";
+  CharacterCodes2[CharacterCodes2["plus"] = 43] = "plus";
+  CharacterCodes2[CharacterCodes2["slash"] = 47] = "slash";
+  CharacterCodes2[CharacterCodes2["formFeed"] = 12] = "formFeed";
+  CharacterCodes2[CharacterCodes2["tab"] = 9] = "tab";
+})(CharacterCodes || (CharacterCodes = {}));
+
+// node_modules/jsonc-parser/lib/esm/impl/string-intern.js
+var cachedSpaces = new Array(20).fill(0).map((_, index) => {
+  return " ".repeat(index);
+});
+var maxCachedValues = 200;
+var cachedBreakLinesWithSpaces = {
+  " ": {
+    "\n": new Array(maxCachedValues).fill(0).map((_, index) => {
+      return "\n" + " ".repeat(index);
+    }),
+    "\r": new Array(maxCachedValues).fill(0).map((_, index) => {
+      return "\r" + " ".repeat(index);
+    }),
+    "\r\n": new Array(maxCachedValues).fill(0).map((_, index) => {
+      return "\r\n" + " ".repeat(index);
+    })
+  },
+  "	": {
+    "\n": new Array(maxCachedValues).fill(0).map((_, index) => {
+      return "\n" + "	".repeat(index);
+    }),
+    "\r": new Array(maxCachedValues).fill(0).map((_, index) => {
+      return "\r" + "	".repeat(index);
+    }),
+    "\r\n": new Array(maxCachedValues).fill(0).map((_, index) => {
+      return "\r\n" + "	".repeat(index);
+    })
+  }
+};
+
+// node_modules/jsonc-parser/lib/esm/impl/parser.js
+var ParseOptions;
+(function(ParseOptions2) {
+  ParseOptions2.DEFAULT = {
+    allowTrailingComma: false
+  };
+})(ParseOptions || (ParseOptions = {}));
+function parse(text, errors = [], options = ParseOptions.DEFAULT) {
+  let currentProperty = null;
+  let currentParent = [];
+  const previousParents = [];
+  function onValue(value) {
+    if (Array.isArray(currentParent)) {
+      currentParent.push(value);
+    } else if (currentProperty !== null) {
+      currentParent[currentProperty] = value;
+    }
+  }
+  const visitor = {
+    onObjectBegin: () => {
+      const object = {};
+      onValue(object);
+      previousParents.push(currentParent);
+      currentParent = object;
+      currentProperty = null;
+    },
+    onObjectProperty: (name) => {
+      currentProperty = name;
+    },
+    onObjectEnd: () => {
+      currentParent = previousParents.pop();
+    },
+    onArrayBegin: () => {
+      const array = [];
+      onValue(array);
+      previousParents.push(currentParent);
+      currentParent = array;
+      currentProperty = null;
+    },
+    onArrayEnd: () => {
+      currentParent = previousParents.pop();
+    },
+    onLiteralValue: onValue,
+    onError: (error, offset, length) => {
+      errors.push({ error, offset, length });
+    }
+  };
+  visit(text, visitor, options);
+  return currentParent[0];
+}
+function visit(text, visitor, options = ParseOptions.DEFAULT) {
+  const _scanner = createScanner(text, false);
+  const _jsonPath = [];
+  let suppressedCallbacks = 0;
+  function toNoArgVisit(visitFunction) {
+    return visitFunction ? () => suppressedCallbacks === 0 && visitFunction(_scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter()) : () => true;
+  }
+  function toOneArgVisit(visitFunction) {
+    return visitFunction ? (arg) => suppressedCallbacks === 0 && visitFunction(arg, _scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter()) : () => true;
+  }
+  function toOneArgVisitWithPath(visitFunction) {
+    return visitFunction ? (arg) => suppressedCallbacks === 0 && visitFunction(arg, _scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter(), () => _jsonPath.slice()) : () => true;
+  }
+  function toBeginVisit(visitFunction) {
+    return visitFunction ? () => {
+      if (suppressedCallbacks > 0) {
+        suppressedCallbacks++;
+      } else {
+        let cbReturn = visitFunction(_scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter(), () => _jsonPath.slice());
+        if (cbReturn === false) {
+          suppressedCallbacks = 1;
+        }
+      }
+    } : () => true;
+  }
+  function toEndVisit(visitFunction) {
+    return visitFunction ? () => {
+      if (suppressedCallbacks > 0) {
+        suppressedCallbacks--;
+      }
+      if (suppressedCallbacks === 0) {
+        visitFunction(_scanner.getTokenOffset(), _scanner.getTokenLength(), _scanner.getTokenStartLine(), _scanner.getTokenStartCharacter());
+      }
+    } : () => true;
+  }
+  const onObjectBegin = toBeginVisit(visitor.onObjectBegin), onObjectProperty = toOneArgVisitWithPath(visitor.onObjectProperty), onObjectEnd = toEndVisit(visitor.onObjectEnd), onArrayBegin = toBeginVisit(visitor.onArrayBegin), onArrayEnd = toEndVisit(visitor.onArrayEnd), onLiteralValue = toOneArgVisitWithPath(visitor.onLiteralValue), onSeparator = toOneArgVisit(visitor.onSeparator), onComment = toNoArgVisit(visitor.onComment), onError = toOneArgVisit(visitor.onError);
+  const disallowComments = options && options.disallowComments;
+  const allowTrailingComma = options && options.allowTrailingComma;
+  function scanNext() {
+    while (true) {
+      const token = _scanner.scan();
+      switch (_scanner.getTokenError()) {
+        case 4:
+          handleError(
+            14
+            /* ParseErrorCode.InvalidUnicode */
+          );
+          break;
+        case 5:
+          handleError(
+            15
+            /* ParseErrorCode.InvalidEscapeCharacter */
+          );
+          break;
+        case 3:
+          handleError(
+            13
+            /* ParseErrorCode.UnexpectedEndOfNumber */
+          );
+          break;
+        case 1:
+          if (!disallowComments) {
+            handleError(
+              11
+              /* ParseErrorCode.UnexpectedEndOfComment */
+            );
+          }
+          break;
+        case 2:
+          handleError(
+            12
+            /* ParseErrorCode.UnexpectedEndOfString */
+          );
+          break;
+        case 6:
+          handleError(
+            16
+            /* ParseErrorCode.InvalidCharacter */
+          );
+          break;
+      }
+      switch (token) {
+        case 12:
+        case 13:
+          if (disallowComments) {
+            handleError(
+              10
+              /* ParseErrorCode.InvalidCommentToken */
+            );
+          } else {
+            onComment();
+          }
+          break;
+        case 16:
+          handleError(
+            1
+            /* ParseErrorCode.InvalidSymbol */
+          );
+          break;
+        case 15:
+        case 14:
+          break;
+        default:
+          return token;
+      }
+    }
+  }
+  function handleError(error, skipUntilAfter = [], skipUntil = []) {
+    onError(error);
+    if (skipUntilAfter.length + skipUntil.length > 0) {
+      let token = _scanner.getToken();
+      while (token !== 17) {
+        if (skipUntilAfter.indexOf(token) !== -1) {
+          scanNext();
+          break;
+        } else if (skipUntil.indexOf(token) !== -1) {
+          break;
+        }
+        token = scanNext();
+      }
+    }
+  }
+  function parseString(isValue) {
+    const value = _scanner.getTokenValue();
+    if (isValue) {
+      onLiteralValue(value);
+    } else {
+      onObjectProperty(value);
+      _jsonPath.push(value);
+    }
+    scanNext();
+    return true;
+  }
+  function parseLiteral() {
+    switch (_scanner.getToken()) {
+      case 11:
+        const tokenValue = _scanner.getTokenValue();
+        let value = Number(tokenValue);
+        if (isNaN(value)) {
+          handleError(
+            2
+            /* ParseErrorCode.InvalidNumberFormat */
+          );
+          value = 0;
+        }
+        onLiteralValue(value);
+        break;
+      case 7:
+        onLiteralValue(null);
+        break;
+      case 8:
+        onLiteralValue(true);
+        break;
+      case 9:
+        onLiteralValue(false);
+        break;
+      default:
+        return false;
+    }
+    scanNext();
+    return true;
+  }
+  function parseProperty() {
+    if (_scanner.getToken() !== 10) {
+      handleError(3, [], [
+        2,
+        5
+        /* SyntaxKind.CommaToken */
+      ]);
+      return false;
+    }
+    parseString(false);
+    if (_scanner.getToken() === 6) {
+      onSeparator(":");
+      scanNext();
+      if (!parseValue()) {
+        handleError(4, [], [
+          2,
+          5
+          /* SyntaxKind.CommaToken */
+        ]);
+      }
+    } else {
+      handleError(5, [], [
+        2,
+        5
+        /* SyntaxKind.CommaToken */
+      ]);
+    }
+    _jsonPath.pop();
+    return true;
+  }
+  function parseObject() {
+    onObjectBegin();
+    scanNext();
+    let needsComma = false;
+    while (_scanner.getToken() !== 2 && _scanner.getToken() !== 17) {
+      if (_scanner.getToken() === 5) {
+        if (!needsComma) {
+          handleError(4, [], []);
+        }
+        onSeparator(",");
+        scanNext();
+        if (_scanner.getToken() === 2 && allowTrailingComma) {
+          break;
+        }
+      } else if (needsComma) {
+        handleError(6, [], []);
+      }
+      if (!parseProperty()) {
+        handleError(4, [], [
+          2,
+          5
+          /* SyntaxKind.CommaToken */
+        ]);
+      }
+      needsComma = true;
+    }
+    onObjectEnd();
+    if (_scanner.getToken() !== 2) {
+      handleError(7, [
+        2
+        /* SyntaxKind.CloseBraceToken */
+      ], []);
+    } else {
+      scanNext();
+    }
+    return true;
+  }
+  function parseArray() {
+    onArrayBegin();
+    scanNext();
+    let isFirstElement = true;
+    let needsComma = false;
+    while (_scanner.getToken() !== 4 && _scanner.getToken() !== 17) {
+      if (_scanner.getToken() === 5) {
+        if (!needsComma) {
+          handleError(4, [], []);
+        }
+        onSeparator(",");
+        scanNext();
+        if (_scanner.getToken() === 4 && allowTrailingComma) {
+          break;
+        }
+      } else if (needsComma) {
+        handleError(6, [], []);
+      }
+      if (isFirstElement) {
+        _jsonPath.push(0);
+        isFirstElement = false;
+      } else {
+        _jsonPath[_jsonPath.length - 1]++;
+      }
+      if (!parseValue()) {
+        handleError(4, [], [
+          4,
+          5
+          /* SyntaxKind.CommaToken */
+        ]);
+      }
+      needsComma = true;
+    }
+    onArrayEnd();
+    if (!isFirstElement) {
+      _jsonPath.pop();
+    }
+    if (_scanner.getToken() !== 4) {
+      handleError(8, [
+        4
+        /* SyntaxKind.CloseBracketToken */
+      ], []);
+    } else {
+      scanNext();
+    }
+    return true;
+  }
+  function parseValue() {
+    switch (_scanner.getToken()) {
+      case 3:
+        return parseArray();
+      case 1:
+        return parseObject();
+      case 10:
+        return parseString(true);
+      default:
+        return parseLiteral();
+    }
+  }
+  scanNext();
+  if (_scanner.getToken() === 17) {
+    if (options.allowEmptyContent) {
+      return true;
+    }
+    handleError(4, [], []);
+    return false;
+  }
+  if (!parseValue()) {
+    handleError(4, [], []);
+    return false;
+  }
+  if (_scanner.getToken() !== 17) {
+    handleError(9, [], []);
+  }
+  return true;
+}
+
+// node_modules/jsonc-parser/lib/esm/main.js
+var ScanError;
+(function(ScanError2) {
+  ScanError2[ScanError2["None"] = 0] = "None";
+  ScanError2[ScanError2["UnexpectedEndOfComment"] = 1] = "UnexpectedEndOfComment";
+  ScanError2[ScanError2["UnexpectedEndOfString"] = 2] = "UnexpectedEndOfString";
+  ScanError2[ScanError2["UnexpectedEndOfNumber"] = 3] = "UnexpectedEndOfNumber";
+  ScanError2[ScanError2["InvalidUnicode"] = 4] = "InvalidUnicode";
+  ScanError2[ScanError2["InvalidEscapeCharacter"] = 5] = "InvalidEscapeCharacter";
+  ScanError2[ScanError2["InvalidCharacter"] = 6] = "InvalidCharacter";
+})(ScanError || (ScanError = {}));
+var SyntaxKind;
+(function(SyntaxKind2) {
+  SyntaxKind2[SyntaxKind2["OpenBraceToken"] = 1] = "OpenBraceToken";
+  SyntaxKind2[SyntaxKind2["CloseBraceToken"] = 2] = "CloseBraceToken";
+  SyntaxKind2[SyntaxKind2["OpenBracketToken"] = 3] = "OpenBracketToken";
+  SyntaxKind2[SyntaxKind2["CloseBracketToken"] = 4] = "CloseBracketToken";
+  SyntaxKind2[SyntaxKind2["CommaToken"] = 5] = "CommaToken";
+  SyntaxKind2[SyntaxKind2["ColonToken"] = 6] = "ColonToken";
+  SyntaxKind2[SyntaxKind2["NullKeyword"] = 7] = "NullKeyword";
+  SyntaxKind2[SyntaxKind2["TrueKeyword"] = 8] = "TrueKeyword";
+  SyntaxKind2[SyntaxKind2["FalseKeyword"] = 9] = "FalseKeyword";
+  SyntaxKind2[SyntaxKind2["StringLiteral"] = 10] = "StringLiteral";
+  SyntaxKind2[SyntaxKind2["NumericLiteral"] = 11] = "NumericLiteral";
+  SyntaxKind2[SyntaxKind2["LineCommentTrivia"] = 12] = "LineCommentTrivia";
+  SyntaxKind2[SyntaxKind2["BlockCommentTrivia"] = 13] = "BlockCommentTrivia";
+  SyntaxKind2[SyntaxKind2["LineBreakTrivia"] = 14] = "LineBreakTrivia";
+  SyntaxKind2[SyntaxKind2["Trivia"] = 15] = "Trivia";
+  SyntaxKind2[SyntaxKind2["Unknown"] = 16] = "Unknown";
+  SyntaxKind2[SyntaxKind2["EOF"] = 17] = "EOF";
+})(SyntaxKind || (SyntaxKind = {}));
+var parse2 = parse;
+var ParseErrorCode;
+(function(ParseErrorCode2) {
+  ParseErrorCode2[ParseErrorCode2["InvalidSymbol"] = 1] = "InvalidSymbol";
+  ParseErrorCode2[ParseErrorCode2["InvalidNumberFormat"] = 2] = "InvalidNumberFormat";
+  ParseErrorCode2[ParseErrorCode2["PropertyNameExpected"] = 3] = "PropertyNameExpected";
+  ParseErrorCode2[ParseErrorCode2["ValueExpected"] = 4] = "ValueExpected";
+  ParseErrorCode2[ParseErrorCode2["ColonExpected"] = 5] = "ColonExpected";
+  ParseErrorCode2[ParseErrorCode2["CommaExpected"] = 6] = "CommaExpected";
+  ParseErrorCode2[ParseErrorCode2["CloseBraceExpected"] = 7] = "CloseBraceExpected";
+  ParseErrorCode2[ParseErrorCode2["CloseBracketExpected"] = 8] = "CloseBracketExpected";
+  ParseErrorCode2[ParseErrorCode2["EndOfFileExpected"] = 9] = "EndOfFileExpected";
+  ParseErrorCode2[ParseErrorCode2["InvalidCommentToken"] = 10] = "InvalidCommentToken";
+  ParseErrorCode2[ParseErrorCode2["UnexpectedEndOfComment"] = 11] = "UnexpectedEndOfComment";
+  ParseErrorCode2[ParseErrorCode2["UnexpectedEndOfString"] = 12] = "UnexpectedEndOfString";
+  ParseErrorCode2[ParseErrorCode2["UnexpectedEndOfNumber"] = 13] = "UnexpectedEndOfNumber";
+  ParseErrorCode2[ParseErrorCode2["InvalidUnicode"] = 14] = "InvalidUnicode";
+  ParseErrorCode2[ParseErrorCode2["InvalidEscapeCharacter"] = 15] = "InvalidEscapeCharacter";
+  ParseErrorCode2[ParseErrorCode2["InvalidCharacter"] = 16] = "InvalidCharacter";
+})(ParseErrorCode || (ParseErrorCode = {}));
+function printParseErrorCode(code) {
+  switch (code) {
+    case 1:
+      return "InvalidSymbol";
+    case 2:
+      return "InvalidNumberFormat";
+    case 3:
+      return "PropertyNameExpected";
+    case 4:
+      return "ValueExpected";
+    case 5:
+      return "ColonExpected";
+    case 6:
+      return "CommaExpected";
+    case 7:
+      return "CloseBraceExpected";
+    case 8:
+      return "CloseBracketExpected";
+    case 9:
+      return "EndOfFileExpected";
+    case 10:
+      return "InvalidCommentToken";
+    case 11:
+      return "UnexpectedEndOfComment";
+    case 12:
+      return "UnexpectedEndOfString";
+    case 13:
+      return "UnexpectedEndOfNumber";
+    case 14:
+      return "InvalidUnicode";
+    case 15:
+      return "InvalidEscapeCharacter";
+    case 16:
+      return "InvalidCharacter";
+  }
+  return "<unknown ParseErrorCode>";
+}
+
+// src/extension/settingsJson.ts
+function parseSettingsJson(raw) {
+  const errors = [];
+  const result = parse2(raw, errors, { allowTrailingComma: true });
+  if (errors.length > 0) {
+    const first = errors[0];
+    throw new Error(
+      `settings JSON parse error: ${printParseErrorCode(first.error)} at offset ${first.offset}`
+    );
+  }
+  if (result === null || typeof result !== "object" || Array.isArray(result)) {
+    throw new Error("settings JSON must parse to an object");
+  }
+  return result;
+}
+
+// src/extension/settingsFiles.ts
+function workspaceDirAbove(start) {
+  let dir = path.resolve(start);
+  for (; ; ) {
+    try {
+      if (fsSync.statSync(path.join(dir, ".vscode")).isDirectory())
+        return dir;
+    } catch {
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir)
+      return null;
+    dir = parent;
+  }
+}
+function readSettingsSync(file) {
+  let raw;
+  try {
+    raw = fsSync.readFileSync(file, "utf-8");
+  } catch (e) {
+    return { file, problem: e.code === "ENOENT" ? "missing" : "not readable" };
+  }
+  try {
+    return { file, json: parseSettingsJson(raw) };
+  } catch (e) {
+    return { file, problem: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+// src/shared/nodeRef.ts
+var REF_RE = /^(.+\.canvas)#([A-Z]+\d+)$/;
+function parseNodeRef(s) {
+  const m = REF_RE.exec(s.trim());
+  return m ? { canvas: m[1], label: m[2] } : null;
+}
+function isSectionLabel(label) {
+  return /^S\d+$/.test(label);
+}
+
+// src/shared/youtube.ts
+var YOUTUBE_NODE = { w: 500, h: 320 };
+function youtubeId(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^(www|m|music)\./, "");
+  let id = null;
+  if (host === "youtu.be")
+    id = u.pathname.slice(1).split("/")[0];
+  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    if (u.pathname === "/watch")
+      id = u.searchParams.get("v");
+    else
+      id = u.pathname.match(/^\/(?:shorts|embed|live|v)\/([^/?#]+)/)?.[1] ?? null;
+  }
+  return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
+}
+
+// src/shared/outputLink.ts
+function ownedOutputId(nodes, edges, cell) {
+  const id = cell.outputNodeId;
+  if (!id || !nodes.some((n) => n.id === id && n.type === "cell"))
+    return void 0;
+  if (edges.some((e) => e.fromNode === cell.id && e.toNode === id))
+    return id;
+  return nodes.some((n) => n.type === "code" && n.id !== cell.id && n.outputNodeId === id) ? void 0 : id;
+}
+
+// src/shared/canvasMerge.ts
+function same(a, b) {
+  if (a === b)
+    return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object")
+    return false;
+  if (Array.isArray(a) !== Array.isArray(b))
+    return false;
+  if (Array.isArray(a)) {
+    const bb = b;
+    if (a.length !== bb.length)
+      return false;
+    for (let i = 0; i < a.length; i++)
+      if (!same(a[i], bb[i]))
+        return false;
+    return true;
+  }
+  const ao = a, bo = b;
+  let na = 0;
+  for (const k in ao) {
+    if (ao[k] === void 0)
+      continue;
+    na++;
+    if (!same(ao[k], bo[k]))
+      return false;
+  }
+  let nb = 0;
+  for (const k in bo)
+    if (bo[k] !== void 0)
+      nb++;
+  return na === nb;
+}
+function pick(b, o, t) {
+  if (same(o, t) || same(o, b))
+    return { v: t, kept: false };
+  if (same(t, b))
+    return { v: o, kept: true };
+  return { v: t, kept: false };
+}
+function mergeItem(b, o, t) {
+  if (same(o, t) || same(o, b))
+    return { v: t, kept: false };
+  if (same(t, b))
+    return { v: o, kept: true };
+  if (!b || !o || !t)
+    return { v: t, kept: false };
+  const bo = b, oo = o, to = t;
+  const out = {};
+  let kept = false;
+  for (const k of /* @__PURE__ */ new Set([...Object.keys(to), ...Object.keys(oo)])) {
+    const r = pick(bo[k], oo[k], to[k]);
+    if (r.v !== void 0)
+      out[k] = r.v;
+    kept ||= r.kept;
+  }
+  return { v: out, kept };
+}
+var byId2 = (xs) => new Map(xs.map((x) => [x.id, x]));
+function listDelta(b, t) {
+  const bm = byId2(b), tm = byId2(t);
+  const d = /* @__PURE__ */ new Map();
+  for (const x of t) {
+    const bx = bm.get(x.id);
+    if (!bx || !same(bx, x))
+      d.set(x.id, x);
+  }
+  for (const x of b)
+    if (!tm.has(x.id))
+      d.set(x.id, void 0);
+  return d;
+}
+function applyListDelta(b, o, d, wantKept) {
+  const bm = byId2(b);
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  let kept = false;
+  for (const x of o) {
+    seen.add(x.id);
+    if (d.has(x.id)) {
+      const r = mergeItem(bm.get(x.id), x, d.get(x.id));
+      if (r.v)
+        out.push(r.v);
+      kept ||= r.kept;
+    } else {
+      out.push(x);
+      if (wantKept && !kept)
+        kept = !same(bm.get(x.id), x);
+    }
+  }
+  for (const [id, tx] of d) {
+    if (seen.has(id) || !tx)
+      continue;
+    const r = mergeItem(bm.get(id), void 0, tx);
+    if (r.v)
+      out.push(r.v);
+    kept ||= r.kept;
+  }
+  if (wantKept && !kept) {
+    for (const x of b)
+      if (!seen.has(x.id) && !d.has(x.id)) {
+        kept = true;
+        break;
+      }
+  }
+  return { v: out, kept };
+}
+function mergeList(b, o, t) {
+  if (b === void 0 && o === void 0 && t === void 0)
+    return { v: void 0, kept: false };
+  const r = applyListDelta(b ?? [], o ?? [], listDelta(b ?? [], t ?? []), true);
+  return t === void 0 && r.v.length === 0 && !r.kept ? { v: void 0, kept: false } : r;
+}
+var LIST_KEYS = /* @__PURE__ */ new Set(["sections", "kernels"]);
+function mergeMetadata(b, o, t) {
+  if (same(o, t) || same(o, b))
+    return { v: t, kept: false };
+  if (same(t, b))
+    return { v: o, kept: true };
+  const out = {};
+  let kept = false;
+  for (const k of /* @__PURE__ */ new Set([...Object.keys(t ?? {}), ...Object.keys(o ?? {})])) {
+    const r = LIST_KEYS.has(k) ? mergeList(b?.[k], o?.[k], t?.[k]) : pick(b?.[k], o?.[k], t?.[k]);
+    if (r.v !== void 0)
+      out[k] = r.v;
+    kept ||= r.kept;
+  }
+  return { v: out, kept };
+}
+function merge3(base, ours, theirs) {
+  const b = base, o = ours, t = theirs;
+  const out = {};
+  let kept = false;
+  for (const k of /* @__PURE__ */ new Set([...Object.keys(t), ...Object.keys(o)])) {
+    let r;
+    if (k === "nodes" || k === "edges")
+      r = mergeList(b[k], o[k], t[k]);
+    else if (k === "metadata")
+      r = mergeMetadata(b[k], o[k], t[k]);
+    else if (k === "creationCounter") {
+      const ov = typeof o[k] === "number" ? o[k] : -Infinity;
+      const tv = typeof t[k] === "number" ? t[k] : -Infinity;
+      r = { v: Math.max(ov, tv) === -Infinity ? void 0 : Math.max(ov, tv), kept: ov > tv };
+    } else
+      r = pick(b[k], o[k], t[k]);
+    if (r.v !== void 0)
+      out[k] = r.v;
+    kept ||= r.kept;
+  }
+  out.nodes ??= [];
+  out.edges ??= [];
+  const merged = out;
+  const canvas = tidy(merged, labelsOf(theirs.nodes));
+  return { canvas, kept: canvas === merged ? kept : !same(byIdOrder(canvas), byIdOrder(theirs)) };
+}
+function byIdOrder(c) {
+  const sort = (xs) => xs && [...xs].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const m = c.metadata;
+  return { ...c, nodes: sort(c.nodes) ?? [], edges: sort(c.edges) ?? [], ...m ? { metadata: { ...m, sections: sort(m.sections), kernels: sort(m.kernels) } } : {} };
+}
+var labelsOf = (nodes) => new Map(nodes.map((n) => [n.id, n.nodeLabel]));
+function tidyParts(nodes, edges, sections) {
+  const ids = new Set(nodes.map((n) => n.id));
+  const keptEdges = edges.filter((e) => ids.has(e.fromNode) && ids.has(e.toNode));
+  const nextNodes = nodes.some((n) => n.outputNodeId && !ids.has(n.outputNodeId)) ? nodes.map((n) => {
+    const oid = n.outputNodeId;
+    if (!oid || ids.has(oid))
+      return n;
+    const { outputNodeId: _gone, ...rest } = n;
+    return rest;
+  }) : nodes;
+  const nextSections = sections?.some((s) => s.folded?.some((id) => !ids.has(id))) ? sections.map((s) => s.folded?.some((id) => !ids.has(id)) ? { ...s, folded: s.folded.filter((id) => ids.has(id)) } : s) : sections;
+  return { nodes: nextNodes, edges: keptEdges.length === edges.length ? edges : keptEdges, sections: nextSections };
+}
+function uniqueLabels(nodes, fileLabels) {
+  const holderOf = /* @__PURE__ */ new Map();
+  for (const [id, label] of fileLabels)
+    if (label && !holderOf.has(label))
+      holderOf.set(label, id);
+  const keeps = /* @__PURE__ */ new Set();
+  const used = /* @__PURE__ */ new Set();
+  for (const n of nodes) {
+    if (n.nodeLabel && holderOf.get(n.nodeLabel) === n.id && !used.has(n.nodeLabel)) {
+      keeps.add(n);
+      used.add(n.nodeLabel);
+    }
+  }
+  const taken = /* @__PURE__ */ new Set([...holderOf.keys(), ...nodes.map((n) => n.nodeLabel ?? "")]);
+  let changed = false;
+  const out = nodes.map((n) => {
+    if (!n.nodeLabel || keeps.has(n))
+      return n;
+    const holder = holderOf.get(n.nodeLabel);
+    if (!used.has(n.nodeLabel) && (holder === void 0 || holder === n.id)) {
+      used.add(n.nodeLabel);
+      return n;
+    }
+    changed = true;
+    const label = nextLabel(nodeLabelPrefix(n), /* @__PURE__ */ new Set([...taken, ...used]));
+    used.add(label);
+    return { ...n, nodeLabel: label };
+  });
+  return changed ? out : nodes;
+}
+function tidy(c, fileLabels) {
+  const nodes = uniqueLabels(c.nodes, fileLabels);
+  const parts = tidyParts(nodes, c.edges, c.metadata?.sections);
+  let metadata = c.metadata;
+  if (parts.sections !== c.metadata?.sections)
+    metadata = { ...metadata, sections: parts.sections };
+  const kernelIds = /* @__PURE__ */ new Set([...(metadata?.kernels ?? []).map((k) => k.id), ...parts.nodes.filter((n) => n.type === "kernel").map((n) => n.id)]);
+  if (metadata?.sections?.some((s) => s.kernelId && !kernelIds.has(s.kernelId))) {
+    metadata = {
+      ...metadata,
+      sections: metadata.sections.map((s) => {
+        if (!s.kernelId || kernelIds.has(s.kernelId))
+          return s;
+        const { kernelId: _gone, ...rest } = s;
+        return rest;
+      })
+    };
+  }
+  if (nodes === c.nodes && parts.nodes === c.nodes && parts.edges === c.edges && metadata === c.metadata)
+    return c;
+  return { ...c, nodes: parts.nodes, edges: parts.edges, ...metadata ? { metadata } : {} };
+}
+
+// src/extension/canvasLock.ts
+var fs2 = __toESM(require("fs/promises"));
+var os2 = __toESM(require("os"));
+var path3 = __toESM(require("path"));
+var import_crypto = require("crypto");
+
+// src/extension/ipcEndpoint.ts
+var fs = __toESM(require("fs"));
+var os = __toESM(require("os"));
+var path2 = __toESM(require("path"));
+function hashPath(p) {
+  let h = 0;
+  for (let i = 0; i < p.length; i++) {
+    h = h * 31 + p.charCodeAt(i) | 0;
+  }
+  return (h >>> 0).toString(36);
+}
+function userName() {
+  try {
+    return os.userInfo().username;
+  } catch {
+    return "user";
+  }
+}
+function endpointDirs(tmp) {
+  const inTmp = path2.join(tmp ?? os.tmpdir(), `skena-${userName()}`);
+  const xdg = tmp ? void 0 : process.env.XDG_RUNTIME_DIR;
+  return xdg ? [path2.join(xdg, "skena"), inTmp] : [inTmp];
+}
+var fileName = (workspaceDir) => `skena-ipc-${hashPath(path2.resolve(workspaceDir))}.json`;
+function ownDir(dir) {
+  try {
+    fs.mkdirSync(dir, { mode: 448 });
+  } catch (e) {
+    if (e.code !== "EEXIST")
+      throw e;
+  }
+  const uid2 = process.getuid?.();
+  let st = fs.lstatSync(dir);
+  if (!st.isDirectory() || uid2 !== void 0 && st.uid !== uid2)
+    throw new Error(`${dir} is not a folder only this user can use`);
+  if (uid2 !== void 0 && (st.mode & 63) !== 0) {
+    fs.chmodSync(dir, 448);
+    st = fs.lstatSync(dir);
+    if ((st.mode & 63) !== 0)
+      throw new Error(`${dir} is not a folder only this user can use`);
+  }
+}
+function readFile(file, workspaceDir) {
+  try {
+    const uid2 = process.getuid?.();
+    if (uid2 !== void 0 && fs.statSync(file).uid !== uid2)
+      return null;
+    const j = JSON.parse(fs.readFileSync(file, "utf-8"));
+    return typeof j.endpoint === "string" && j.workspaceDir === path2.resolve(workspaceDir) ? j.endpoint : null;
+  } catch {
+    return null;
+  }
+}
+function readEndpoint(workspaceDir, tmp) {
+  for (const dir of endpointDirs(tmp)) {
+    const endpoint = readFile(path2.join(dir, fileName(workspaceDir)), workspaceDir);
+    if (endpoint)
+      return endpoint;
+  }
+  return null;
+}
+
+// src/extension/canvasLock.ts
+var LOCK_WAIT_MS = 15e3;
+var LOCK_STALE_MS = 1e4;
+var LOCK_HEARTBEAT_MS = 1e3;
+var BREAK_STALE_MS = 2e3;
+var CanvasLockTimeout = class extends Error {
+};
+var CanvasLockLost = class extends Error {
+  constructor() {
+    super(...arguments);
+    this.name = "CanvasLockLost";
+  }
+};
+var lockWasLost = (e) => e?.name === "CanvasLockLost";
+function lockDir() {
+  const uid2 = process.getuid?.();
+  const base = uid2 === void 0 ? path3.join(os2.tmpdir(), `skena-${userName()}`) : path3.join("/tmp", `skena-${uid2}`);
+  ownDir(base);
+  const dir = path3.join(base, "locks");
+  ownDir(dir);
+  return dir;
+}
+async function realCanvasPath(fsPath) {
+  const abs = path3.resolve(fsPath);
+  try {
+    return await fs2.realpath(abs);
+  } catch {
+    let dir = path3.dirname(abs);
+    try {
+      dir = await fs2.realpath(dir);
+    } catch {
+    }
+    return path3.join(dir, path3.basename(abs));
+  }
+}
+async function lockPathFor(fsPath) {
+  const real = await realCanvasPath(fsPath);
+  const key = process.platform === "win32" || process.platform === "darwin" ? real.toLowerCase() : real;
+  const hash = (0, import_crypto.createHash)("sha256").update(key).digest("hex").slice(0, 16);
+  return path3.join(lockDir(), `${path3.basename(real).slice(0, 80)}.${hash}.lock`);
+}
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+async function inspectLock(lock) {
+  try {
+    const st = await fs2.stat(lock);
+    const raw = await fs2.readFile(lock, "utf-8");
+    let holder = null;
+    try {
+      holder = JSON.parse(raw);
+    } catch {
+    }
+    return { raw, holder, mtime: st.mtimeMs };
+  } catch {
+    return null;
+  }
+}
+function stale(l, staleMs, now) {
+  if (now - l.mtime > staleMs)
+    return true;
+  return !!l.holder && l.holder.host === os2.hostname() && !alive(l.holder.pid);
+}
+var sameFile = (a, b) => !!a && a.raw === b.raw && a.mtime === b.mtime;
+async function breakStale(lock, seen, token) {
+  const brk = `${lock}.break`;
+  try {
+    await (await fs2.open(brk, "wx")).close();
+  } catch (e) {
+    if (e.code !== "EEXIST")
+      return false;
+    try {
+      const st = await fs2.stat(brk);
+      if (Date.now() - st.mtimeMs > BREAK_STALE_MS)
+        await fs2.rm(brk, { force: true });
+    } catch {
+    }
+    return false;
+  }
+  try {
+    const now = await inspectLock(lock);
+    if (!now)
+      return true;
+    if (!sameFile(now, seen))
+      return false;
+    const aside = `${lock}.${token}.broken`;
+    try {
+      await fs2.rename(lock, aside);
+    } catch {
+      return true;
+    }
+    if (!sameFile(await inspectLock(aside), seen)) {
+      await fs2.link(aside, lock).catch(() => void 0);
+      await fs2.rm(aside, { force: true });
+      return false;
+    }
+    await fs2.rm(aside, { force: true });
+    return true;
+  } finally {
+    await fs2.rm(brk, { force: true });
+  }
+}
+function describe(h) {
+  return h ? `${h.by} (pid ${h.pid} on ${h.host}, since ${new Date(h.at).toISOString()})` : "an unknown writer";
+}
+async function withCanvasLock(fsPath, by, fn, opts = {}) {
+  const waitMs = opts.waitMs ?? LOCK_WAIT_MS;
+  const staleMs = opts.staleMs ?? LOCK_STALE_MS;
+  const heartbeatMs = opts.heartbeatMs ?? LOCK_HEARTBEAT_MS;
+  const lock = await lockPathFor(fsPath);
+  const token = `${process.pid}-${(0, import_crypto.randomUUID)()}`;
+  const deadline = Date.now() + waitMs;
+  for (let pause = 2; ; pause = Math.min(pause * 2, 50)) {
+    try {
+      const h = await fs2.open(lock, "wx");
+      try {
+        const me = { pid: process.pid, host: os2.hostname(), at: Date.now(), by, token };
+        await h.writeFile(JSON.stringify(me));
+      } finally {
+        await h.close();
+      }
+      break;
+    } catch (e) {
+      if (e.code !== "EEXIST")
+        throw e;
+    }
+    const seen = await inspectLock(lock);
+    if (seen && stale(seen, staleMs, Date.now()) && await breakStale(lock, seen, token))
+      continue;
+    if (Date.now() >= deadline) {
+      throw new CanvasLockTimeout(`${path3.basename(fsPath)} is locked by ${describe(seen?.holder ?? null)}; waited ${waitMs} ms, nothing written`);
+    }
+    await new Promise((r) => setTimeout(r, pause));
+  }
+  const ours = async () => (await inspectLock(lock))?.holder?.token === token;
+  const beat = setInterval(() => {
+    void (async () => {
+      if (!await ours())
+        return;
+      const t = /* @__PURE__ */ new Date();
+      await fs2.utimes(lock, t, t).catch(() => void 0);
+    })();
+  }, heartbeatMs);
+  beat.unref?.();
+  const held = async () => {
+    if (!await ours())
+      throw new CanvasLockLost(`the lock on ${path3.basename(fsPath)} was taken over; nothing written`);
+  };
+  try {
+    return await fn(held);
+  } finally {
+    clearInterval(beat);
+    if (await ours())
+      await fs2.rm(lock, { force: true });
+  }
+}
+
+// src/extension/canvas-io.ts
+var fs3 = __toESM(require("fs/promises"));
+var path4 = __toESM(require("path"));
+var os3 = __toESM(require("os"));
+function expandHome(p) {
+  return p.startsWith("~/") ? path4.join(os3.homedir(), p.slice(2)) : p;
+}
+async function writeCanvasJson(fsPath, json, held) {
+  const target = await fs3.realpath(expandHome(fsPath)).catch(() => expandHome(fsPath));
+  const tmp = `${target}.${process.pid}.${Date.now().toString(36)}.${(++tmpSeq).toString(36)}.tmp`;
+  try {
+    await fs3.writeFile(tmp, json, "utf-8");
+    await held?.();
+    await fs3.rename(tmp, target);
+  } catch (e) {
+    await fs3.rm(tmp, { force: true });
+    throw e;
+  }
+}
+var tmpSeq = 0;
+var CanvasExists = class extends Error {
+};
+async function createCanvasJson(fsPath, json) {
+  const target = expandHome(fsPath);
+  const tmp = `${target}.${process.pid}.${Date.now().toString(36)}.${(++tmpSeq).toString(36)}.tmp`;
+  try {
+    await fs3.writeFile(tmp, json, "utf-8");
+    await fs3.link(tmp, target).catch((e) => {
+      throw e.code === "EEXIST" ? new CanvasExists(`${path4.basename(target)} already exists`) : e;
+    });
+  } finally {
+    await fs3.rm(tmp, { force: true });
+  }
+}
+
+// node_modules/ws/wrapper.mjs
+var import_stream = __toESM(require_stream(), 1);
+var import_extension = __toESM(require_extension(), 1);
+var import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
+var import_receiver = __toESM(require_receiver(), 1);
+var import_sender = __toESM(require_sender(), 1);
+var import_subprotocol = __toESM(require_subprotocol(), 1);
+var import_websocket = __toESM(require_websocket(), 1);
+var import_websocket_server = __toESM(require_websocket_server(), 1);
+var wrapper_default = import_websocket.default;
+
+// src/extension/jupyter/protocol.ts
+function buildExecuteRequest(code, ids) {
+  return {
+    header: {
+      msg_id: ids.msgId,
+      session: ids.session,
+      username: "skena",
+      msg_type: "execute_request",
+      version: "5.3",
+      date: ids.date
+    },
+    parent_header: {},
+    metadata: {},
+    content: {
+      code,
+      silent: false,
+      store_history: true,
+      user_expressions: {},
+      allow_stdin: false,
+      stop_on_error: true
+    },
+    channel: "shell"
+  };
+}
+function parseReply(raw) {
+  const m = raw;
+  const parentMsgId = m?.parent_header?.msg_id ?? null;
+  const type = m?.header?.msg_type;
+  const content = m?.content ?? {};
+  switch (type) {
+    case "stream":
+      return { parentMsgId, kind: "stream", text: String(content.text ?? "") };
+    case "execute_result":
+      return { parentMsgId, kind: "result", data: content.data ?? {} };
+    case "display_data":
+      return { parentMsgId, kind: "display", data: content.data ?? {} };
+    case "error": {
+      const tb = Array.isArray(content.traceback) ? content.traceback.join("\n") : "";
+      return { parentMsgId, kind: "error", error: tb || `${content.ename}: ${content.evalue}` };
+    }
+    case "status":
+      return { parentMsgId, kind: "status", executionState: content.execution_state };
+    case "comm_open": {
+      const d = content.data ?? {};
+      const state = d.state ?? {};
+      return { parentMsgId, kind: "comm", comm: { id: content.comm_id, sub: "open", modelName: state._model_name, state } };
+    }
+    case "comm_msg": {
+      const d = content.data ?? {};
+      const state = d.method === "update" && d.state ? d.state : {};
+      return { parentMsgId, kind: "comm", comm: { id: content.comm_id, sub: "msg", state } };
+    }
+    case "comm_close":
+      return { parentMsgId, kind: "comm", comm: { id: content.comm_id, sub: "close" } };
+    default:
+      return { parentMsgId, kind: "other" };
+  }
+}
+var RICH_MIMES = ["application/vnd.plotly.v1+json", "application/vnd.jupyter.widget-view+json", "image/png", "image/jpeg", "text/html", "application/json", "text/plain"];
+function pickRich(data) {
+  for (const mime of RICH_MIMES) {
+    if (data[mime] != null) {
+      const v = data[mime];
+      return { mime, data: typeof v === "string" ? v : JSON.stringify(v) };
+    }
+  }
+  return null;
+}
+function overwriteAt(line, col, s) {
+  const padded = col > line.length ? line + " ".repeat(col - line.length) : line;
+  return padded.slice(0, col) + s + padded.slice(col + s.length);
+}
+function renderStream(text) {
+  const lines = [""];
+  let row = 0;
+  let col = 0;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "\x1B" && text[i + 1] === "[") {
+      let j = i + 2;
+      let num2 = "";
+      while (j < text.length && text[j] >= "0" && text[j] <= "9") {
+        num2 += text[j];
+        j++;
+      }
+      const cmd = text[j];
+      const n = parseInt(num2 || "1", 10);
+      if (cmd === "A") {
+        row = Math.max(0, row - n);
+        col = 0;
+        i = j;
+        continue;
+      }
+      if (cmd === "B") {
+        row += n;
+        while (lines.length <= row)
+          lines.push("");
+        col = 0;
+        i = j;
+        continue;
+      }
+      const seq = text.slice(i, j + 1);
+      lines[row] = overwriteAt(lines[row], col, seq);
+      col += seq.length;
+      i = j;
+      continue;
+    }
+    if (ch === "\r") {
+      col = 0;
+      continue;
+    }
+    if (ch === "\n") {
+      row++;
+      col = 0;
+      while (lines.length <= row)
+        lines.push("");
+      continue;
+    }
+    lines[row] = overwriteAt(lines[row], col, ch);
+    col++;
+  }
+  return lines.join("\n");
+}
+function collectOutputs(replies, ourMsgId) {
+  let streamText = "";
+  const rich = [];
+  const widgets = {};
+  let status = "running";
+  let error;
+  let done = false;
+  for (const raw of replies) {
+    const p = parseReply(raw);
+    if (p.kind === "comm" && p.comm) {
+      const w = p.comm;
+      if (w.sub === "open")
+        widgets[w.id] = { modelName: String(w.modelName ?? ""), state: { ...w.state ?? {} } };
+      else if (w.sub === "msg" && widgets[w.id])
+        Object.assign(widgets[w.id].state, w.state ?? {});
+      continue;
+    }
+    if (p.parentMsgId !== ourMsgId)
+      continue;
+    if (p.kind === "stream" && p.text)
+      streamText += p.text;
+    else if ((p.kind === "result" || p.kind === "display") && p.data) {
+      const r = pickRich(p.data);
+      if (r)
+        rich.push(r);
+    } else if (p.kind === "error") {
+      status = "error";
+      error = p.error;
+    } else if (p.kind === "status" && p.executionState === "idle") {
+      done = true;
+      if (status !== "error")
+        status = "ok";
+    }
+  }
+  return { streamText, rich, status, error, done, widgets };
+}
+
+// src/extension/jupyter/client.ts
+function restBase(hubUrl) {
+  return hubUrl.replace(/\/+$/, "");
+}
+function wsBase(hubUrl) {
+  return restBase(hubUrl).replace(/^http/, "ws");
+}
+async function startKernel(server, name = "python3") {
+  const res = await fetch(`${restBase(server.hubUrl)}/api/kernels`, {
+    method: "POST",
+    headers: { Authorization: `token ${server.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name })
+  });
+  if (!res.ok)
+    throw new Error(`POST /api/kernels ${res.status}`);
+  const k = await res.json();
+  return { id: k.id, name: k.name, state: k.execution_state ?? "starting" };
+}
+async function shutdownKernel(server, kernelId) {
+  const res = await fetch(`${restBase(server.hubUrl)}/api/kernels/${kernelId}`, {
+    method: "DELETE",
+    headers: { Authorization: `token ${server.token}` }
+  });
+  if (!res.ok && res.status !== 404)
+    throw new Error(`DELETE /api/kernels/${kernelId} ${res.status}`);
+}
+async function executeCell(server, kernelId, code, ids, onDelta, timing) {
+  const url = `${wsBase(server.hubUrl)}/api/kernels/${kernelId}/channels?token=${encodeURIComponent(server.token)}`;
+  const ws = new wrapper_default(url, { headers: { Authorization: `token ${server.token}` } });
+  const replies = [];
+  return new Promise((resolve7, reject) => {
+    const finish = (out) => {
+      try {
+        ws.close();
+      } catch {
+      }
+      resolve7(out);
+    };
+    ws.on("open", () => {
+      if (timing)
+        timing.open = performance.now();
+      ws.send(JSON.stringify(buildExecuteRequest(code, ids)));
+    });
+    ws.on("message", (raw) => {
+      if (timing && timing.first === void 0)
+        timing.first = performance.now();
+      try {
+        replies.push(JSON.parse(raw.toString()));
+        const out = collectOutputs(replies, ids.msgId);
+        onDelta?.(out);
+        if (out.done)
+          finish(out);
+      } catch {
+      }
+    });
+    ws.on("error", (err2) => reject(err2));
+    ws.on("close", () => resolve7(collectOutputs(replies, ids.msgId)));
+  });
+}
+
+// src/extension/jupyter/widgets.ts
+function esc(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function num(v, fallback) {
+  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
+function stripRef(ref) {
+  return ref.startsWith("IPY_MODEL_") ? ref.slice("IPY_MODEL_".length) : ref;
+}
+function barColour(style) {
+  switch (style) {
+    case "success":
+      return "#2ea043";
+    case "info":
+      return "#1f96bd";
+    case "warning":
+      return "#d29922";
+    case "danger":
+      return "#e5484d";
+    default:
+      return "#4cc8a0";
+  }
+}
+function renderWidget(modelId, widgets, depth = 0) {
+  if (depth > 20)
+    return "";
+  const w = widgets[modelId];
+  if (!w)
+    return "";
+  const name = w.modelName || String(w.state._model_name ?? "");
+  const s = w.state;
+  if (name === "FloatProgressModel" || name === "IntProgressModel" || name === "ProgressModel") {
+    const min = num(s.min, 0), max = num(s.max, 100), val = num(s.value, 0);
+    const pct = max > min ? Math.max(0, Math.min(1, (val - min) / (max - min))) : 0;
+    const colour = barColour(String(s.bar_style ?? ""));
+    return `<div class="skena-w-progress"><div class="skena-w-progress-fill" style="width:${(pct * 100).toFixed(1)}%;background:${colour}"></div></div>`;
+  }
+  if (name === "HTMLModel" || name === "LabelModel") {
+    const raw = String(s.value ?? "");
+    return `<span class="skena-w-label">${name === "LabelModel" ? esc(raw) : raw}</span>`;
+  }
+  if (name === "HBoxModel" || name === "VBoxModel") {
+    const dir = name === "VBoxModel" ? "column" : "row";
+    const kids = Array.isArray(s.children) ? s.children : [];
+    const inner = kids.map((ref) => renderWidget(stripRef(ref), widgets, depth + 1)).join("");
+    return `<div class="skena-w-box" style="display:flex;flex-direction:${dir};gap:6px;align-items:center">${inner}</div>`;
+  }
+  return `<span class="skena-w-unsupported">[unsupported widget: ${esc(name)}]</span>`;
+}
+
+// src/shared/outputCap.ts
+var MAX_OUTPUT_HTML_BYTES = 4e5;
+var MAX_OUTPUT_HTML_ROWS = 200;
+var MAX_OUTPUT_TEXT_CHARS = 2e5;
+var DATA_IMAGE = /data:(?:image\/[a-z0-9.+-]+|application\/json);base64,[A-Za-z0-9+/=\s]*/gi;
+var STAND_IN = /\u0000skena-img-(\d+)\u0000/g;
+function capOutputHtml(html) {
+  if (html.includes("\0"))
+    return capBareHtml(html);
+  const images = [];
+  const bare = html.replace(DATA_IMAGE, (m) => `\0skena-img-${images.push(m) - 1}\0`);
+  const capped = capBareHtml(bare);
+  if (capped === bare)
+    return html;
+  return capped.replace(STAND_IN, (_, i) => images[Number(i)]);
+}
+function capBareHtml(html) {
+  const rows = (html.match(/<\/tr>/gi) ?? []).length;
+  if (rows <= MAX_OUTPUT_HTML_ROWS && html.length <= MAX_OUTPUT_HTML_BYTES)
+    return html;
+  if (rows > MAX_OUTPUT_HTML_ROWS) {
+    const re = /<\/tr>/gi;
+    let m;
+    let seen = 0;
+    let cut = -1;
+    while ((m = re.exec(html)) !== null) {
+      if (++seen >= MAX_OUTPUT_HTML_ROWS) {
+        cut = m.index + m[0].length;
+        break;
+      }
+    }
+    if (cut > 0) {
+      return html.slice(0, cut) + `</tbody></table><div class="skena-out-truncated">\u26A0 output truncated \u2014 showing first ${MAX_OUTPUT_HTML_ROWS} of ${rows} rows</div>`;
+    }
+  }
+  let kept = html.slice(0, MAX_OUTPUT_HTML_BYTES);
+  if ((kept.match(/\u0000/g) ?? []).length % 2 === 1)
+    kept = kept.slice(0, kept.lastIndexOf("\0"));
+  return kept + `<div class="skena-out-truncated">\u26A0 output truncated \u2014 ${Math.round(html.length / 1024)} KB exceeded the ${Math.round(MAX_OUTPUT_HTML_BYTES / 1024)} KB render limit</div>`;
+}
+function capOutputText(text) {
+  if (text.length <= MAX_OUTPUT_TEXT_CHARS)
+    return text;
+  return text.slice(0, MAX_OUTPUT_TEXT_CHARS) + `
+\u2026 [truncated ${Math.round((text.length - MAX_OUTPUT_TEXT_CHARS) / 1024)} KB]`;
+}
+
+// src/shared/plotlyParts.ts
+var PLOTLY_PART_CLASS = "skena-plotly-part";
+var DATA_PREFIX = "data:application/json;base64,";
+function toBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 32768)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(bin);
+}
+function plotlyPartHtml(figureJson) {
+  return `<div class="${PLOTLY_PART_CLASS} nowheel nodrag" data-figure="${DATA_PREFIX}${toBase64(figureJson)}"></div>`;
+}
+
+// src/extension/jupyter/output.ts
+function esc2(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+var ANSI_FG = {
+  30: "#5c6370",
+  31: "#e06c75",
+  32: "#98c379",
+  33: "#d19a66",
+  34: "#61afef",
+  35: "#c678dd",
+  36: "#56b6c2",
+  37: "#dcdfe4",
+  90: "#7f848e",
+  91: "#ff7a85",
+  92: "#b5e890",
+  93: "#e5c07b",
+  94: "#7fb6ff",
+  95: "#e29bef",
+  96: "#68d9e6",
+  97: "#ffffff"
+};
+function ansiToHtml(input) {
+  let html = "";
+  let color = null;
+  let bold = false;
+  const openSpan = () => {
+    const st = [];
+    if (color)
+      st.push(`color:${color}`);
+    if (bold)
+      st.push("font-weight:bold");
+    return st.length ? `<span style="${st.join(";")}">` : "";
+  };
+  const emit = (text) => {
+    if (!text)
+      return;
+    const s = openSpan();
+    html += s ? s + esc2(text) + "</span>" : esc2(text);
+  };
+  const apply = (codes) => {
+    for (let k = 0; k < codes.length; k++) {
+      const c = codes[k];
+      if (c === 38 || c === 48) {
+        if (codes[k + 1] === 5)
+          k += 2;
+        else if (codes[k + 1] === 2)
+          k += 4;
+        else
+          k = codes.length;
+      } else if (c === 0) {
+        color = null;
+        bold = false;
+      } else if (c === 1)
+        bold = true;
+      else if (c === 22)
+        bold = false;
+      else if (c === 39)
+        color = null;
+      else if (ANSI_FG[c] !== void 0)
+        color = ANSI_FG[c];
+    }
+  };
+  const re = /\u001b\[([0-9;]*)m/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(input)) !== null) {
+    emit(input.slice(last, m.index));
+    apply(m[1] === "" ? [0] : m[1].split(";").map(Number));
+    last = re.lastIndex;
+  }
+  emit(input.slice(last));
+  return html;
+}
+function htmlHasVisibleContent(html) {
+  if (/<(img|svg|canvas|table|video|iframe|math)\b/i.test(html))
+    return true;
+  const stripped = html.replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<script[\s\S]*?<\/script>/gi, "").replace(/<[^>]+>/g, "").replace(/&nbsp;/gi, " ").trim();
+  return stripped.length > 0;
+}
+function hasVisibleOutput(out) {
+  if (out.error)
+    return true;
+  if (out.streamText.trim().length > 0)
+    return true;
+  return out.rich.some((r) => {
+    if (r.mime.startsWith("image/"))
+      return true;
+    if (r.mime === "application/vnd.plotly.v1+json")
+      return true;
+    if (r.mime === "application/vnd.jupyter.widget-view+json")
+      return true;
+    if (r.mime === "text/html")
+      return htmlHasVisibleContent(r.data);
+    return r.data.trim().length > 0;
+  });
+}
+function renderOutput(out) {
+  const rich = out.rich;
+  const lone = rich.length === 1 && !out.error && !out.streamText;
+  if (lone && rich[0].mime === "application/vnd.plotly.v1+json") {
+    return { format: "plotly", content: rich[0].data };
+  }
+  if (lone && rich[0].mime.startsWith("image/")) {
+    return { format: "image", content: `data:${rich[0].mime};base64,${rich[0].data}` };
+  }
+  const parts = [];
+  if (out.streamText)
+    parts.push(`<pre class="skena-out-stream">${ansiToHtml(renderStream(capOutputText(out.streamText)))}</pre>`);
+  for (const r of rich) {
+    if (r.mime.startsWith("image/")) {
+      parts.push(`<img src="data:${r.mime};base64,${r.data}" style="max-width:100%;display:block;margin:6px 0" />`);
+    } else if (r.mime === "text/html") {
+      parts.push(`<div>${capOutputHtml(r.data)}</div>`);
+    } else if (r.mime === "application/vnd.plotly.v1+json") {
+      parts.push(plotlyPartHtml(r.data));
+    } else if (r.mime === "application/vnd.jupyter.widget-view+json") {
+      let modelId = "";
+      try {
+        modelId = String(JSON.parse(r.data).model_id ?? "");
+      } catch {
+      }
+      const html = modelId ? renderWidget(modelId, out.widgets) : "";
+      parts.push(html || '<pre class="skena-out-note">[widget]</pre>');
+    } else {
+      parts.push(`<pre>${ansiToHtml(capOutputText(r.data))}</pre>`);
+    }
+  }
+  if (out.error)
+    parts.push(`<pre class="skena-out-error">${ansiToHtml(out.error)}</pre>`);
+  return { format: "html", content: parts.join("\n") };
+}
+
+// src/extension/mcp/exportRequest.ts
+var http = __toESM(require("http"));
+var UNREACHABLE = /* @__PURE__ */ new Set(["ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "EADDRNOTAVAIL"]);
+function postExport(port, token, body, timeoutMs) {
+  return new Promise((resolve7) => {
+    const data = JSON.stringify(body);
+    let settled = false;
+    const done = (o) => {
+      if (settled)
+        return;
+      settled = true;
+      clearTimeout(timer);
+      resolve7(o);
+    };
+    const req = http.request({
+      host: "127.0.0.1",
+      port,
+      path: "/export",
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data), "x-skena-token": token }
+    }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => {
+        text += c;
+      });
+      res.on("end", () => done({ kind: "answer", status: res.statusCode ?? 0, body: text }));
+      res.on("error", (e) => done({ kind: "closed", message: e.message }));
+    });
+    const timer = setTimeout(() => {
+      done({ kind: "timeout" });
+      req.destroy();
+    }, timeoutMs);
+    req.on("error", (e) => {
+      done(e.code && UNREACHABLE.has(e.code) ? { kind: "unreachable", code: e.code } : { kind: "closed", message: e.message });
+    });
+    req.end(data);
+  });
+}
+
+// src/extension/nodeChannel.ts
+var EVENTS_KEPT = 1e3;
+var MESSAGES_WAITING = 200;
+var DATA_LIMIT = 256 * 1024;
+var NodeChannel = class {
+  constructor() {
+    this.waiting = /* @__PURE__ */ new Map();
+    this.events = /* @__PURE__ */ new Map();
+    this.seq = 0;
+  }
+  /**
+   * A message for `nodeId` on the canvas at `canvasPath`: handed to `send` when the canvas is open (its
+   * webview is given), else kept until `flush` runs for that canvas.
+   */
+  post(canvasPath, msg, send2) {
+    if (send2) {
+      send2(msg);
+      return "delivered";
+    }
+    const q = this.waiting.get(canvasPath) ?? [];
+    q.push(msg);
+    if (q.length > MESSAGES_WAITING)
+      q.splice(0, q.length - MESSAGES_WAITING);
+    this.waiting.set(canvasPath, q);
+    return "queued";
+  }
+  /** - the canvas opened: what waited for it goes out, in the order it came */
+  flush(canvasPath, send2) {
+    const q = this.waiting.get(canvasPath) ?? [];
+    this.waiting.delete(canvasPath);
+    q.forEach(send2);
+    return q.length;
+  }
+  /** - an event a page sent; numbered across all canvases, so a number is never reused */
+  record(canvasPath, e, now = /* @__PURE__ */ new Date()) {
+    const event = { seq: ++this.seq, at: now.toISOString(), ...e };
+    const list = this.events.get(canvasPath) ?? [];
+    list.push(event);
+    if (list.length > EVENTS_KEPT)
+      list.splice(0, list.length - EVENTS_KEPT);
+    this.events.set(canvasPath, list);
+    return event;
+  }
+  /** - the events of a canvas after `since` (all of them without it), optionally of one node only */
+  read(canvasPath, since = 0, nodeId) {
+    const all = this.events.get(canvasPath) ?? [];
+    const events = all.filter((e) => e.seq > since && (nodeId === void 0 || e.nodeId === nodeId));
+    return { events, last: this.seq };
+  }
+};
+var IMAGE_URL = /^data:(image\/(?:png|jpeg|gif|webp));base64,([A-Za-z0-9+/]+={0,2})$/;
+function replaceImages(data, save) {
+  if (typeof data === "string") {
+    const m = IMAGE_URL.exec(data);
+    return m ? save(m[1], m[2]) : data;
+  }
+  if (Array.isArray(data))
+    return data.map((v) => replaceImages(v, save));
+  if (data !== null && typeof data === "object") {
+    return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, replaceImages(v, save)]));
+  }
+  return data;
+}
+var nodeChannel = new NodeChannel();
+
+// src/extension/mcp/vaultLookup.ts
+var fs4 = __toESM(require("fs"));
+var http2 = __toESM(require("http"));
+var path6 = __toESM(require("path"));
+var import_url = require("url");
+
+// src/extension/filePaths.ts
+var path5 = __toESM(require("path"));
+function vaultRoot(configured, home) {
+  const expanded = configured.startsWith("~") ? path5.join(home ?? "~", configured.slice(1)) : configured;
+  return path5.resolve(expanded);
+}
+
+// src/extension/mcp/vaultLookup.ts
+var RELAY_WAIT_MS = 500;
+var RELAY_CACHE_MS = 3e3;
+var EXTENSION = "the skena extension";
+var SETTINGS_LEVELS = 8;
+function normaliseVaults(list, home) {
+  const out = [];
+  for (const v of list) {
+    if (!v || typeof v !== "object")
+      continue;
+    const { name, path: p } = v;
+    if (typeof name !== "string" || typeof p !== "string")
+      continue;
+    out.push({ ...v, path: vaultRoot(p, home) });
+  }
+  return out;
+}
+var listNote = (vaults) => vaults.length ? `${vaults.length} vault(s): ${vaults.map((v) => v.name).join(", ")}` : "an empty skena.vaults";
+function requestRelayVaults(port, token, timeoutMs, home) {
+  return new Promise((resolve7) => {
+    let settled = false;
+    const done = (r) => {
+      if (settled)
+        return;
+      settled = true;
+      clearTimeout(timer);
+      resolve7(r);
+    };
+    const data = "{}";
+    const req = http2.request({
+      host: "127.0.0.1",
+      port,
+      path: "/vaults",
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": Buffer.byteLength(data), "x-skena-token": token }
+    }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => {
+        text += c;
+      });
+      res.on("error", (e) => done({ kind: "none", why: e.message }));
+      res.on("end", () => {
+        if (res.statusCode !== 200)
+          return done({ kind: "none", why: `refused (HTTP ${res.statusCode})` });
+        try {
+          const j = JSON.parse(text);
+          if (!Array.isArray(j.vaults))
+            return done({ kind: "none", why: "no vault list in its answer" });
+          done({ kind: "answer", vaults: normaliseVaults(j.vaults, home) });
+        } catch {
+          done({ kind: "none", why: "an answer that is not JSON" });
+        }
+      });
+    });
+    const timer = setTimeout(() => {
+      done({ kind: "none", why: `no answer within ${timeoutMs} ms` });
+      req.destroy();
+    }, timeoutMs);
+    req.on("error", (e) => done({ kind: "none", why: e.code === "ECONNREFUSED" ? "nothing listening at its port" : e.message }));
+    req.end(data);
+  });
+}
+async function chooseVaults(steps) {
+  const looked = [];
+  for (const step of steps) {
+    const s = await step();
+    looked.push(s);
+    if (s.vaults)
+      return { vaults: s.vaults, looked };
+  }
+  return { vaults: [], looked };
+}
+function parseWorkspaceFile(raw, file, home) {
+  const json = parseSettingsJson(raw);
+  const folders = [];
+  for (const f of Array.isArray(json.folders) ? json.folders : []) {
+    const { path: p, uri } = f ?? {};
+    if (typeof p === "string")
+      folders.push(path6.resolve(path6.dirname(file), p));
+    else if (typeof uri === "string" && uri.startsWith("file:"))
+      folders.push((0, import_url.fileURLToPath)(uri));
+  }
+  const settings = json.settings && typeof json.settings === "object" ? json.settings : {};
+  const list = settings["skena.vaults"];
+  return { folders, vaults: Array.isArray(list) ? normaliseVaults(list, home) : null };
+}
+function spellings(p) {
+  const abs = path6.resolve(p);
+  try {
+    const real = fs4.realpathSync(abs);
+    return real === abs ? [abs] : [abs, real];
+  } catch {
+    return [abs];
+  }
+}
+var inside = (file, folder) => file === folder || file.startsWith(folder + path6.sep);
+function canvasSpellings(canvasPath) {
+  const abs = path6.resolve(canvasPath);
+  const real = spellings(path6.dirname(abs)).map((d) => path6.join(d, path6.basename(abs)));
+  return [.../* @__PURE__ */ new Set([abs, ...real])];
+}
+function workspaceFilesIn(dir) {
+  try {
+    return fs4.readdirSync(dir).filter((n) => n.endsWith(".code-workspace")).sort().map((n) => path6.join(dir, n));
+  } catch {
+    return [];
+  }
+}
+function findWorkspaceFile(canvasPath, starts) {
+  const canvas = canvasSpellings(canvasPath);
+  const seen = /* @__PURE__ */ new Set();
+  for (const start of starts) {
+    let dir = path6.resolve(start);
+    for (; ; ) {
+      if (!seen.has(dir)) {
+        seen.add(dir);
+        for (const file of workspaceFilesIn(dir)) {
+          let folders;
+          try {
+            folders = parseWorkspaceFile(fs4.readFileSync(file, "utf-8"), file, void 0).folders;
+          } catch {
+            continue;
+          }
+          if (folders.some((f) => spellings(f).some((sp) => canvas.some((c) => inside(c, sp)))))
+            return file;
+        }
+      }
+      const parent = path6.dirname(dir);
+      if (parent === dir)
+        break;
+      dir = parent;
+    }
+  }
+  return null;
+}
+function readJson(file) {
+  try {
+    return parseSettingsJson(fs4.readFileSync(file, "utf-8"));
+  } catch {
+    return null;
+  }
+}
+function settingsFileSource(startDir, home) {
+  let dir = path6.resolve(startDir);
+  let top = dir;
+  for (let i = 0; i < SETTINGS_LEVELS; i++) {
+    top = dir;
+    const basePath = path6.join(dir, ".vscode", "settings.json");
+    const base = readJson(basePath);
+    if (base !== null) {
+      const localPath = path6.join(dir, ".vscode", "settings.local.json");
+      const local = readJson(localPath);
+      const fromLocal = Array.isArray(local?.["skena.vaults"]);
+      const list = fromLocal ? local["skena.vaults"] : base["skena.vaults"];
+      const vaults = Array.isArray(list) ? normaliseVaults(list, home) : null;
+      return { where: fromLocal ? localPath : basePath, vaults, note: vaults ? listNote(vaults) : "no skena.vaults" };
+    }
+    const parent = path6.dirname(dir);
+    if (parent === dir)
+      break;
+    dir = parent;
+  }
+  return { where: ".vscode/settings.json", vaults: null, note: `none in the folders from ${path6.resolve(startDir)} up to ${top}` };
+}
+function workspaceFileSource(canvasPath, cwd, home) {
+  const file = findWorkspaceFile(canvasPath, [path6.dirname(path6.resolve(canvasPath)), cwd]);
+  if (!file)
+    return { where: ".code-workspace", vaults: null, note: `no .code-workspace file above the canvas or ${cwd} lists a folder holding the canvas` };
+  try {
+    const { vaults } = parseWorkspaceFile(fs4.readFileSync(file, "utf-8"), file, home);
+    return { where: file, vaults, note: vaults ? listNote(vaults) : "no skena.vaults in its settings" };
+  } catch (e) {
+    return { where: file, vaults: null, note: `not readable: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+var relayCache = /* @__PURE__ */ new Map();
+async function relaySource(relay, now, waitMs, home) {
+  if (!relay)
+    return { where: EXTENSION, vaults: null, note: "no window for this workspace (no SKENA_RUN_IPC, no endpoint file)" };
+  const key = `${relay.port}:${relay.token}`;
+  let hit = relayCache.get(key);
+  if (!hit || now - hit.at > RELAY_CACHE_MS || now < hit.at) {
+    hit = { at: now, result: await requestRelayVaults(relay.port, relay.token, waitMs, home) };
+    relayCache.set(key, hit);
+  }
+  const where = `${EXTENSION} (relay at 127.0.0.1:${relay.port})`;
+  return hit.result.kind === "answer" ? { where, vaults: hit.result.vaults, note: listNote(hit.result.vaults) } : { where, vaults: null, note: hit.result.why };
+}
+async function loadVaults(canvasPath, opts) {
+  const now = opts.now ?? Date.now();
+  return chooseVaults([
+    () => relaySource(opts.relay, now, opts.waitMs ?? RELAY_WAIT_MS, opts.home),
+    () => settingsFileSource(path6.dirname(path6.resolve(canvasPath)), opts.home),
+    () => workspaceFileSource(canvasPath, opts.cwd, opts.home)
+  ]);
+}
+function notConfiguredText(name, lookup) {
+  return [
+    `(vault not configured \u2014 no "${name}" in skena.vaults. Looked at:`,
+    ...lookup.looked.map((s) => `  ${s.where}: ${s.note}`),
+    "Add it to skena.vaults in .vscode/settings.json, or in the settings of the .code-workspace file.)"
+  ].join("\n");
+}
+
+// src/extension/mcp/server.ts
+function parseRunIpc(raw) {
+  if (!raw)
+    return null;
+  const i = raw.lastIndexOf(":");
+  if (i <= 0)
+    return null;
+  const port = Number(raw.slice(0, i));
+  const token = raw.slice(i + 1);
+  return port && token ? { port, token } : null;
+}
+async function persistViaHost(ipc, canvasPath, payload) {
+  if (!ipc)
+    return { handled: false };
+  try {
+    const res = await fetch(`http://127.0.0.1:${ipc.port}/persist`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-skena-token": ipc.token },
+      body: JSON.stringify({ canvasPath, payload })
+    });
+    if (!res.ok)
+      return { handled: false };
+    return await res.json();
+  } catch {
+    return { handled: false };
+  }
+}
+function resolvePath(raw) {
+  const expanded = raw.startsWith("~/") ? path7.join(os4.homedir(), raw.slice(2)) : raw;
+  return path7.resolve(expanded);
+}
+function expandHome2(p) {
+  return p.startsWith("~/") ? path7.join(os4.homedir(), p.slice(2)) : p;
+}
+async function resolveVaultUri(uri, canvasPath) {
+  const rest = uri.slice("vault://".length);
+  const slash = rest.indexOf("/");
+  const name = slash === -1 ? rest : rest.slice(0, slash);
+  const rel = slash === -1 ? "" : rest.slice(slash + 1);
+  const lookup = await loadVaults(canvasPath, { relay: extensionRelay(canvasPath), cwd: process.cwd(), home: os4.homedir() });
+  const vault = lookup.vaults.find((v) => v.name === name);
+  return vault ? { fsPath: path7.join(vault.path, rel) } : { notConfigured: notConfiguredText(name, lookup) };
+}
+function normalizeFileUri(fileUri, canvasPath) {
+  if (!fileUri || fileUri.startsWith("vault://"))
+    return fileUri;
+  if (!path7.isAbsolute(fileUri))
+    return fileUri;
+  const canvasDir = path7.dirname(canvasPath);
+  const rel = path7.relative(canvasDir, fileUri).replace(/\\/g, "/");
+  if (rel.startsWith(".."))
+    return fileUri;
+  return rel.startsWith("./") ? rel : `./${rel}`;
+}
+function noderefCanvasPath(target, canvasPath) {
+  const abs = expandHome2(target);
+  if (!path7.isAbsolute(abs))
+    return target;
+  const root = workspaceDirAbove(path7.dirname(canvasPath));
+  const rel = root ? path7.relative(root, abs) : "";
+  return rel && !rel.startsWith("..") && !path7.isAbsolute(rel) ? rel.split(path7.sep).join("/") : abs;
+}
+var _fileLocks = /* @__PURE__ */ new Map();
+function withFileLock(fsPath, fn) {
+  const prev = _fileLocks.get(fsPath) ?? Promise.resolve();
+  const run = () => {
+    _lastText.delete(fsPath);
+    _lastOurs.delete(fsPath);
+    return fn();
+  };
+  const next = prev.then(run, run);
+  _fileLocks.set(fsPath, next.then(() => {
+  }, () => {
+  }));
+  return next;
+}
+var _lastText = /* @__PURE__ */ new Map();
+var _lastOurs = /* @__PURE__ */ new Map();
+async function readCanvas(fsPath) {
+  const raw = await fs5.readFile(fsPath, "utf-8");
+  const data = canvasFromText(raw);
+  _lastText.set(fsPath, raw);
+  _lastOurs.set(fsPath, raw);
+  return data;
+}
+function canvasFromText(raw) {
+  const parsed = JSON.parse(raw);
+  const data = {
+    ...parsed,
+    nodes: parsed.nodes ?? [],
+    edges: parsed.edges ?? []
+  };
+  data.nodes = ensureLabels(data.nodes);
+  data.edges = markKeepRowOnLoad(data.nodes, data.metadata?.sections ?? [], data.edges);
+  return data;
+}
+function holdSection(d, edge) {
+  return sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], edge.toNode) ?? toEngineNodes(d.nodes);
+}
+async function writeCanvas(fsPath, data) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await writeCanvasLocked(fsPath, data);
+    } catch (e) {
+      if (!lockWasLost(e) || attempt >= 3)
+        throw e;
+    }
+  }
+}
+async function writeCanvasLocked(fsPath, data) {
+  const out = await withCanvasLock(fsPath, "mcp", async (held) => {
+    let merged = data;
+    const lastText = _lastText.get(fsPath), lastOurs = _lastOurs.get(fsPath);
+    if (lastText !== void 0 && lastOurs !== void 0) {
+      try {
+        const ours = lastOurs === lastText ? data : merge3(canvasFromText(lastOurs), data, canvasFromText(lastText)).canvas;
+        const now = await fs5.readFile(fsPath, "utf-8").catch(() => null);
+        merged = now !== null && now !== lastText ? merge3(canvasFromText(lastText), ours, canvasFromText(now)).canvas : ours;
+      } catch {
+      }
+    }
+    const json = JSON.stringify(merged, null, 2);
+    await writeCanvasJson(fsPath, json, held);
+    _lastText.set(fsPath, json);
+    _lastOurs.set(fsPath, merged === data ? json : JSON.stringify(data, null, 2));
+    return merged;
+  });
+  if (out !== data) {
+    const written = new Map(out.nodes.map((n) => [n.id, n.nodeLabel]));
+    for (const n of data.nodes) {
+      const label = written.get(n.id);
+      if (label !== void 0 && label !== n.nodeLabel)
+        n.nodeLabel = label;
+    }
+  }
+}
+async function readCanvasOrEmpty(fsPath) {
+  try {
+    return await readCanvas(fsPath);
+  } catch (e) {
+    if (e.code === "ENOENT")
+      return { nodes: [], edges: [] };
+    throw e;
+  }
+}
+var ID_OVER_LABEL = "A label can pass to another node when another writer (the open editor) adds one at the same moment; an id never changes, so name a node this session created by the id its reply printed.";
+function findNode(data, ref) {
+  const labelled = data.nodes.filter((n) => n.nodeLabel === ref);
+  if (labelled.length > 1)
+    throw new Error(`${ref} is the label of ${labelled.length} nodes (ids ${labelled.map((n) => n.id).join(", ")}): name the node by its id`);
+  return labelled[0] ?? data.nodes.find((n) => n.id === ref);
+}
+function findEdge(data, ref) {
+  if (typeof ref === "string")
+    return data.edges.find((e) => e.id === ref);
+  if (ref && typeof ref === "object") {
+    const r = ref;
+    const fromId = r.from ? findNode(data, r.from)?.id : void 0;
+    const toId = r.to ? findNode(data, r.to)?.id : void 0;
+    if (fromId === void 0 && toId === void 0)
+      return void 0;
+    return data.edges.find((e) => (fromId === void 0 || e.fromNode === fromId) && (toId === void 0 || e.toNode === toId));
+  }
+  return void 0;
+}
+function nodeSnippet(node) {
+  switch (node.type) {
+    case "text":
+      return truncate(node.text.replace(/\n/g, " "), 80);
+    case "file":
+      return node.file;
+    case "link":
+      return node.url;
+    case "group":
+      return node.label ? `"${node.label}"` : "(unnamed group)";
+    case "cell":
+      return `${node.format}${node.interactive ? " interactive" : ""} (${node.content.length} chars)${node.state ? `, state: ${Object.keys(node.state).length} key(s)` : ""}`;
+    case "code":
+      return truncate((node.code ?? "").replace(/\n/g, " "), 80) || "(empty code cell)";
+    case "kernel":
+      return `kernel: ${node.displayName ?? node.server}${node.kernelId ? " (live)" : ""}`;
+    case "chat":
+      return `${node.agent}: ${node.title}`;
+    case "portal":
+      return `\u2192 ${node.canvas}`;
+    case "noderef":
+      return `\u2192 ${node.canvas}#${node.label}${isSectionLabel(node.label) ? " (section)" : ""}${node.title ? ` "${node.title}"` : ""}`;
+    case "knowledge":
+      return truncate(node.title, 80);
+    default:
+      return "(unknown)";
+  }
+}
+function typeLabel(node) {
+  if (node.type === "group")
+    return "group (not shown)";
+  if (node.type === "file") {
+    const f = node.file.toLowerCase();
+    if (f.endsWith(".ipynb"))
+      return "notebook";
+    if (f.endsWith(".md"))
+      return "markdown";
+    if (f.endsWith(".py"))
+      return "python";
+    if (f.endsWith(".yaml") || f.endsWith(".yml"))
+      return "yaml";
+    if (/\.(png|jpg|jpeg|gif|svg|webp)$/.test(f))
+      return "image";
+    return "file";
+  }
+  return node.type;
+}
+function truncate(s, n) {
+  return s.length <= n ? s : s.slice(0, n - 1) + "\u2026";
+}
+function nowLabel() {
+  const d = /* @__PURE__ */ new Date();
+  const yy = String(d.getFullYear()).slice(2);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${yy}-${mm}-${dd} ${hh}:${min}`;
+}
+function stampLabel(ms) {
+  const d = new Date(ms);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd} ${hh}:${min}`;
+}
+function uid() {
+  return `ai-${Date.now()}-${crypto.randomBytes(3).toString("hex")}`;
+}
+function autoPlace(all, w, h) {
+  const nodes = all.filter((n) => !isGroup(n));
+  if (nodes.length === 0)
+    return { x: 100, y: 100 };
+  const GAP = 60;
+  const rightmost = Math.max(...nodes.map((n) => n.x + n.width));
+  const midY = (Math.min(...nodes.map((n) => n.y)) + Math.max(...nodes.map((n) => n.y + n.height))) / 2;
+  return { x: Math.round(rightmost + GAP), y: Math.round(midY - h / 2) };
+}
+var CAPPED_NOTE = "some overlaps could not be resolved; run canvas_reflow_section";
+function applyEngine(d, movers, holes = [], report, anchor, inserted = []) {
+  const own = /* @__PURE__ */ new Map();
+  const lanes = d.metadata?.sections ?? [];
+  if (lanes.length === 0)
+    return own;
+  const derived = deriveLanes(d.nodes, lanes);
+  const home = anchor ? derived.find((l) => l.memberIds.includes(anchor.id)) : void 0;
+  const joined = new Set(home && anchor ? anchor.joining.filter((id) => !home.memberIds.includes(id)) : []);
+  const jobs = [];
+  const take = (laneId) => {
+    const lane = derived.find((l) => l.id === laneId);
+    if (!lane)
+      return null;
+    const ids = lane.memberIds.filter((id) => !joined.has(id));
+    if (lane.id === home?.id)
+      ids.push(...joined);
+    for (const id of ids)
+      own.set(id, lane.index);
+    return new Set(ids);
+  };
+  const byLane = /* @__PURE__ */ new Map();
+  for (const id of movers) {
+    const lane = joined.has(id) ? home : derived.find((l) => l.memberIds.includes(id));
+    if (!lane)
+      continue;
+    const list = byLane.get(lane.id);
+    if (list)
+      list.push(id);
+    else
+      byLane.set(lane.id, [id]);
+  }
+  for (const [laneId, moverIds] of byLane) {
+    const members = take(laneId);
+    if (members)
+      jobs.push({ members, moverIds });
+  }
+  for (const h of holes) {
+    const members = take(h.sectionId);
+    if (members)
+      jobs.push({ members, columnX: h.columnX });
+  }
+  for (const job of jobs) {
+    const members = toEngineNodes(d.nodes.filter((n) => job.members.has(n.id)));
+    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), report });
+    if (Object.keys(patches).length === 0)
+      continue;
+    d.nodes = applyPatchesToCanvas(d.nodes, patches);
+  }
+  return own;
+}
+function geomOf(d) {
+  return new Map(d.nodes.map((n) => [n.id, `${n.x},${n.y}`]));
+}
+function movedLabels(d, before, exclude = []) {
+  return d.nodes.filter((n) => !exclude.includes(n.id) && before.has(n.id) && before.get(n.id) !== `${n.x},${n.y}`).map((n) => n.nodeLabel ?? n.id);
+}
+var CELL_SIZE = { w: 480, h: 320 };
+var NODEREF_SIZE = { w: 200, h: 120 };
+var CODE_HEIGHT_RANGE = `${CODE_MIN_H} to ${CODE_MAX_H} px in ${CODE_H_STEP} px steps`;
+var KERNEL_SERVERS_TEXT = `Jupyter servers are looked up on every call, and the first non-empty list wins: SKENA_JUPYTER_KERNELS (set when the canvas AI companion starts this server); then skena.jupyter.kernels in .vscode/settings.local.json and then .vscode/settings.json of the nearest folder above the canvas that has a .vscode directory, then of the one above this server's working directory; then JUPYTER_SERVER_URL + JUPYTER_API_TOKEN from the environment, as a server named "default". An unknown server name is answered with the names found and where they came from, or with every place looked in.`;
+var ADD_NODE_TYPES = ["text", "code", "cell", "file", "link", "portal", "noderef"];
+function defaultDims(type, url) {
+  switch (type) {
+    case "code":
+      return NODE_SIZE.code;
+    case "cell":
+      return CELL_SIZE;
+    case "file":
+      return NODE_SIZE.file;
+    case "link":
+      return url && youtubeId(url) ? YOUTUBE_NODE : NODE_SIZE.link;
+    case "portal":
+      return NODE_SIZE.portal;
+    case "noderef":
+      return NODEREF_SIZE;
+    default:
+      return NODE_SIZE.text;
+  }
+}
+var BINARY_EXTS = /* @__PURE__ */ new Set([".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf", ".zip", ".7z", ...Object.keys(VIDEO_TYPES), ...Object.keys(AUDIO_TYPES)]);
+var MAX_READ_BYTES = 64 * 1024;
+async function readFileNodeContent(uri, canvasPath) {
+  let fsPath;
+  if (uri.startsWith("vault://")) {
+    const resolved = await resolveVaultUri(uri, canvasPath);
+    if ("notConfigured" in resolved)
+      return `vault URI: ${uri}
+${resolved.notConfigured}`;
+    fsPath = resolved.fsPath;
+  } else if (path7.isAbsolute(uri)) {
+    fsPath = uri;
+  } else {
+    fsPath = path7.resolve(path7.dirname(canvasPath), uri);
+  }
+  const header = `File: ${fsPath}`;
+  const ext = path7.extname(fsPath).toLowerCase();
+  if (BINARY_EXTS.has(ext)) {
+    return `${header}
+(binary file \u2014 content not shown)`;
+  }
+  try {
+    const stat3 = await fs5.stat(fsPath);
+    if (stat3.size > MAX_READ_BYTES) {
+      const buf = Buffer.alloc(MAX_READ_BYTES);
+      const fd = await fs5.open(fsPath, "r");
+      try {
+        const { bytesRead } = await fd.read(buf, 0, MAX_READ_BYTES, 0);
+        let text2 = buf.slice(0, bytesRead).toString("utf-8");
+        const lastNl = text2.lastIndexOf("\n");
+        if (lastNl > 0)
+          text2 = text2.slice(0, lastNl + 1);
+        return `${header}
+(truncated \u2014 showing first ${MAX_READ_BYTES / 1024} KB of ${Math.round(stat3.size / 1024)} KB)
+
+${text2}`;
+      } finally {
+        await fd.close();
+      }
+    }
+    const text = await fs5.readFile(fsPath, "utf-8");
+    return `${header}
+
+${text}`;
+  } catch (e) {
+    return `${header}
+(error reading file: ${e})`;
+  }
+}
+function outputLinks(d) {
+  const byId3 = new Map(d.nodes.map((n) => [n.id, n]));
+  const output = /* @__PURE__ */ new Map(), outputOf = /* @__PURE__ */ new Map();
+  for (const n of d.nodes) {
+    if (n.type !== "code")
+      continue;
+    const o = byId3.get(ownedOutputId(d.nodes, d.edges, n) ?? "");
+    if (!o)
+      continue;
+    output.set(n.id, o);
+    outputOf.set(o.id, n);
+  }
+  return { output, outputOf };
+}
+async function canvasList(args) {
+  const p = resolvePath(args.canvasPath);
+  const d = await readCanvas(p);
+  const lines = [
+    `Canvas: ${p}`,
+    `${d.nodes.length} node(s), ${d.edges.length} edge(s)`,
+    "",
+    "Nodes:"
+  ];
+  const links = outputLinks(d);
+  for (const n of d.nodes) {
+    const ext = n;
+    const aiMark = ext.createdBy === "ai" ? " \u{1F916}" : "";
+    const tags = ext.tags?.length ? `  [${ext.tags.join(", ")}]` : "";
+    const out = links.output.get(n.id), of = links.outputOf.get(n.id);
+    const link3 = out ? `  (output: ${out.nodeLabel ?? out.id})` : of ? `  (output of: ${of.nodeLabel ?? of.id})` : "";
+    lines.push(`  ${(n.nodeLabel ?? n.id).padEnd(4)}  ${typeLabel(n).padEnd(10)}  ${nodeSnippet(n)}${aiMark}${tags}${link3}`);
+  }
+  if (d.metadata?.sections?.length) {
+    lines.push("", "Sections:");
+    for (const l of deriveLanes(d.nodes, d.metadata.sections)) {
+      const kRec = l.kernelId ? kernelById(d, l.kernelId) : null;
+      const kernel = kRec ? kRec.displayName ?? kRec.nodeLabel ?? kRec.id : "-";
+      const title = l.title ? `"${l.title}"` : `(untitled, ${stampLabel(l.createdAt)})`;
+      const fold = l.folded ? " folded" : "";
+      lines.push(`  ${l.label.padEnd(4)}${`y=${l.top}`.padEnd(8)}${`kernel=${kernel}`.padEnd(11)}${title}${fold} nodes=${l.memberIds.length}`);
+    }
+  }
+  if (d.metadata?.kernels?.length) {
+    lines.push("", "Kernels:");
+    for (const k of d.metadata.kernels) {
+      const live = k.kernelId ? k.kernelId.slice(0, 8) : "-";
+      lines.push(`  ${k.id.padEnd(11)}${(k.displayName ?? "-").padEnd(12)}${`server=${k.server}`.padEnd(16)}live=${live}`);
+    }
+  }
+  if (d.edges.length > 0) {
+    lines.push("", "Edges:");
+    const labelMap = new Map(d.nodes.map((n) => [n.id, n.nodeLabel ?? n.id.slice(0, 8)]));
+    for (const e of d.edges) {
+      const from = labelMap.get(e.fromNode) ?? e.fromNode;
+      const to = labelMap.get(e.toNode) ?? e.toNode;
+      const lbl = e.label ? `  "${e.label}"` : "";
+      lines.push(`  ${from} \u2192 ${to}${lbl}`);
+    }
+  }
+  return lines.join("\n");
+}
+async function canvasRead(args) {
+  const p = resolvePath(args.canvasPath);
+  const d = await readCanvas(p);
+  const n = findNode(d, args.ref);
+  if (!n)
+    return `Node not found: ${args.ref}`;
+  const labelMap = new Map(d.nodes.map((nd) => [nd.id, nd.nodeLabel ?? nd.id.slice(0, 8)]));
+  const outgoing = d.edges.filter((e) => e.fromNode === n.id).map((e) => `\u2192 ${labelMap.get(e.toNode) ?? e.toNode}${e.label ? ` "${e.label}"` : ""}`);
+  const incoming = d.edges.filter((e) => e.toNode === n.id).map((e) => `\u2190 ${labelMap.get(e.fromNode) ?? e.fromNode}${e.label ? ` "${e.label}"` : ""}`);
+  const meta = [
+    `Node ${n.nodeLabel ?? "?"} (id: ${n.id})`,
+    `Type: ${typeLabel(n)}`
+  ];
+  const ext = n;
+  if (ext.createdBy)
+    meta.push(`Created by: ${ext.createdBy}`);
+  if (ext.tags?.length)
+    meta.push(`Tags: [${ext.tags.join(", ")}]`);
+  meta.push(`Position: (${n.x}, ${n.y})  Size: ${n.width}\xD7${n.height}`);
+  const lane = deriveLanes(d.nodes, d.metadata?.sections ?? []).find((l) => l.memberIds.includes(n.id));
+  if (lane)
+    meta.push(`Section: ${lane.label}${lane.folded?.includes(n.id) ? " hidden (folded)" : ""}`);
+  const links = outputLinks(d);
+  const out = links.output.get(n.id), of = links.outputOf.get(n.id);
+  if (out)
+    meta.push(`Output: ${out.nodeLabel ?? "?"} (id: ${out.id})`);
+  if (of)
+    meta.push(`Output of: ${of.nodeLabel ?? "?"} (id: ${of.id})`);
+  if (n.type === "cell" && n.interactive)
+    meta.push("Interactive: yes (its page runs its scripts in a sandboxed frame)");
+  if ((n.type === "cell" || n.type === "file") && n.state)
+    meta.push(`State: ${JSON.stringify(n.state)}`);
+  if (n.jumpTag)
+    meta.push(`Jump tag: ${n.jumpTag}`);
+  if (incoming.length || outgoing.length) {
+    meta.push(`Connections: ${[...incoming, ...outgoing].join("  ")}`);
+  }
+  let content = "";
+  switch (n.type) {
+    case "text":
+      content = n.text;
+      break;
+    case "file":
+      content = await readFileNodeContent(n.file, p);
+      break;
+    case "link":
+      content = `URL: ${n.url}`;
+      break;
+    case "group":
+      content = `Label: ${n.label ?? "(none)"}`;
+      break;
+    case "cell":
+      content = `Format: ${n.format}
+
+${n.content}`;
+      break;
+    case "code":
+      content = `Language: ${n.language ?? "python"}  Status: ${n.lastStatus ?? "never run"}
+
+${n.code ?? ""}`;
+      break;
+    case "kernel":
+      content = `Kernel: ${n.displayName ?? "kernel"}  Server: ${n.server}  ${n.kernelId ? `Live id: ${n.kernelId}` : "(not started)"}`;
+      break;
+    case "chat":
+      content = `Agent: ${n.agent}  Model: ${n.model ?? "default"}
+Title: ${n.title}`;
+      break;
+    case "portal":
+      content = `Sub-canvas: ${n.canvas}`;
+      break;
+    case "noderef":
+      content = `Reference: ${n.canvas}#${n.label}${isSectionLabel(n.label) ? " (section)" : ""}${n.title ? `
+Title: ${n.title}` : ""}`;
+      break;
+    case "knowledge":
+      content = `Format: knowledge
 Server: ${n.server}
 Source: ${n.uri}
-Fetched: ${n.fetchedAt}${n.error?`
-Last refresh failed: ${n.error}`:""}
+Fetched: ${n.fetchedAt}${n.error ? `
+Last refresh failed: ${n.error}` : ""}
 
-${n.text}`;break}return[...a,"","\u2500".repeat(60),g,"\u2500".repeat(60)].join(`
-`)}async function al(e){let t=F(e.canvasPath),r=await G(t),n=e.query.toLowerCase(),s=e.type,o=[];for(let a of r.nodes){if(s&&a.type!==s)continue;[a.nodeLabel??"",a.tags?.join(" ")??"",a.type==="text"?a.text:"",a.type==="file"?a.file:"",a.type==="link"?a.url:"",a.type==="group"?a.label??"":"",a.type==="cell"?a.content:"",a.type==="code"?a.code??"":"",a.type==="chat"?a.title:"",a.type==="portal"?a.canvas:"",a.type==="knowledge"?`${a.title} ${a.text}`:"",r.edges.filter(l=>l.fromNode===a.id||l.toNode===a.id).map(l=>l.label??"").join(" ")].join(" ").toLowerCase().includes(n)&&o.push(a)}if(o.length===0)return`No nodes match "${e.query}"`;let i=[`Found ${o.length} node(s) matching "${e.query}":`,""];for(let a of o)i.push(`  ${(a.nodeLabel??a.id).padEnd(4)}  ${Zr(a).padEnd(10)}  ${Xi(a)}`);return i.join(`
-`)}async function dl(e){let t=F(e.canvasPath),r=await G(t),n=ee(r,e.ref);if(!n)return`Node not found: ${e.ref}`;let s=new Map(r.nodes.map(d=>[d.id,d.nodeLabel??d.id.slice(0,8)])),o=[`Edges for ${n.nodeLabel??n.id}:`,""],i=r.edges.filter(d=>d.fromNode===n.id),a=r.edges.filter(d=>d.toNode===n.id);if(!i.length&&!a.length)return`No edges for ${n.nodeLabel??n.id}`;for(let d of a)o.push(`  \u2190  ${(s.get(d.fromNode)??d.fromNode).padEnd(6)}  ${d.label?`"${d.label}"`:"(no label)"}  [${d.fromSide??"?"} \u2192 ${d.toSide??"?"}]`);for(let d of i)o.push(`  \u2192  ${(s.get(d.toNode)??d.toNode).padEnd(6)}  ${d.label?`"${d.label}"`:"(no label)"}  [${d.fromSide??"?"} \u2192 ${d.toSide??"?"}]`);return o.join(`
-`)}async function cl(e){let t=F(e.canvasPath),r=await G(t),n=ee(r,e.ref);if(!n)return`Node not found: ${e.ref}`;if(n.type==="file"){if(n.file.startsWith("vault://")){let o=await Gr(n.file,t);return"notConfigured"in o?`Vault URI: ${n.file}
-${o.notConfigured}`:`File path: ${o.fsPath}
-Vault URI: ${n.file}`}return`File path: ${P.isAbsolute(n.file)?n.file:P.resolve(P.dirname(t),n.file)}`}if(n.type==="portal"){if(n.canvas.startsWith("vault://")){let o=await Gr(n.canvas,t);return"notConfigured"in o?`Vault URI: ${n.canvas}
-${o.notConfigured}`:`Sub-canvas path: ${o.fsPath}
-Vault URI: ${n.canvas}`}return`Sub-canvas path: ${P.isAbsolute(n.canvas)?n.canvas:P.resolve(P.dirname(t),n.canvas)}`}return n.type==="link"?`URL: ${n.url}`:`Node ${n.nodeLabel??n.id} (${n.type}) is not a file, portal, or link node`}async function ll(e){let t=F(e.canvasPath);if(e.type!==void 0&&!Jr.includes(e.type)){let n=e.type==="knowledge"?" (a knowledge node: canvas_add_knowledge)":e.type==="kernel"?" (a kernel: canvas_add_kernel adds a kernel record)":e.type==="group"?" (the canvas does not show groups; a section holds a set of nodes: canvas_add_section)":"";return`error: unknown node type "${String(e.type)}" \u2014 canvas_add_node makes ${Jr.join(", ")}${n}`}let r=e.type==="noderef"?Xs(e.label===void 0?String(e.canvas??""):`${String(e.canvas??"")}#${String(e.label)}`):null;return e.type==="noderef"&&!r?"error: a noderef needs canvas (a path ending in .canvas) and label (the target node's label, e.g. N3, or a section's label, e.g. S3), or canvas as path.canvas#N3":te(t,async()=>{let n=await Yr(t),s=e.after??e.forkOf,o=s!==void 0?ee(n,s):void 0;if(s!==void 0&&!o)return`Node not found: ${s}`;let i=e.type??(o?.type==="code"?"code":"text"),a=nl(i,e.url),d=e.width!==void 0?_(e.width):a.w,c=i==="code"&&e.height===void 0&&typeof e.content=="string"?Kn(Jn(e.content)):e.height!==void 0?_(e.height):a.h,u=null;if(o){if(e.forkOf!==void 0&&o.type!=="code")return"forkOf must be a code cell";let E=Ue(n.nodes,n.metadata?.sections??[],o.id)??Te(n.nodes);if(u=e.after!==void 0?Yn(E,o.id):Cs(E,o.id,e.side??"right",d),!u)return"a left fork does not fit before the origin"}let f=u??(e.x!==void 0&&e.y!==void 0?{x:e.x,y:e.y}:Qr(n.nodes,d,c)),g=Tt(_(f.x),u?f.y:_(f.y)),p={id:rt(),type:i,x:g.x,y:g.y,width:d,height:c,createdBy:"ai",...e.color?{color:e.color}:{},...e.tags?{tags:e.tags}:{}},h;switch(i){case"text":h={...p,type:"text",text:e.content??""};break;case"cell":{let E=e.interactive===!0,X=E?"html":e.format??"markdown";if(E&&e.format!==void 0&&e.format!=="html")return`interactive needs format html, not ${String(e.format)}`;h={...p,type:"cell",format:X,content:e.content??"",...E?{interactive:!0}:{}};break}case"code":h={...p,type:"code",code:e.content??"",language:"python"};break;case"file":{let E=e.file??"",X=Yc(E,t);h={...p,type:"file",file:X};break}case"link":h={...p,type:"link",url:e.url??""};break;case"portal":h={...p,type:"portal",canvas:e.canvas??""};break;case"noderef":h={...p,type:"noderef",canvas:Zc(r.canvas,t),label:r.label,...e.title?{title:e.title}:{}};break;default:h={...p,type:"text",text:e.content??""}}let m=St(h,n.nodes),b=Ce(n);n.nodes.push(m),o&&n.metadata?.sections&&(n.metadata={...n.metadata,sections:Lt(n.metadata.sections,o.id,m.id)});let R={},w=Me(n,[m.id],[],R,o?{id:o.id,joining:[m.id]}:void 0,o&&e.after!==void 0?[m.id]:[]);Object.assign(n,oe(n,Date.now(),w));let N=je(n,b,[m.id]);await Q(t,n);let $=n.nodes.find(E=>E.id===m.id)??m,O=[`Created node ${m.nodeLabel} (id: ${m.id})`,`Type: ${i}`,`Position: (${$.x}, ${$.y})  Size: ${$.width}\xD7${$.height}`];return o&&(e.x!==void 0||e.y!==void 0)&&O.push(`x/y ignored: placed ${e.after!==void 0?"after":"as a fork of"} ${o.nodeLabel??o.id}`),N.length&&O.push(`Moved: ${N.join(", ")}`),R.capped&&O.push($e),O.push(`Canvas: ${t}`),O.join(`
-`)})}async function ul(e){if(Object.keys(e).filter(n=>n!=="canvasPath"&&n!=="ref").length===0)return`Nothing changed: canvas_update_node got no field to change (${ta("canvas_update_node")})`;let r=F(e.canvasPath);return te(r,async()=>{let n=await G(r),s=ee(n,e.ref);if(!s)return`Node not found: ${e.ref}`;if(e.content!==void 0&&s.type!=="text"&&s.type!=="cell"&&s.type!=="code"&&s.type!=="knowledge")return`Nothing changed: a ${s.type} node has no content to set`;let o=n.nodes.indexOf(s),i={...s};if(e.content!==void 0){if(s.type==="knowledge")return"content is not settable on a knowledge node \u2014 use canvas_add_knowledge";s.type==="text"&&(i.text=e.content),s.type==="cell"&&(i.content=e.content),s.type==="code"&&(i.code=e.content)}if(e.interactive!==void 0){if(s.type!=="cell"||s.format!=="html")return"interactive is settable on an html cell only";e.interactive===!0?i.interactive=!0:delete i.interactive}if(e.state!==void 0){if(s.type!=="cell"&&s.type!=="file")return"state is settable on an html cell or an .html file node only";if(e.state===null)delete i.state;else if(ss(e.state)){if(JSON.stringify(e.state).length>262144)return`state is over ${262144/1024} KB`;i.state=e.state}else return"state must be an object of string values (key \u2192 string), or null"}e.tags!==void 0&&(i.tags=e.tags),e.color!==void 0&&(i.color=e.color),e.label!==void 0&&(i.nodeLabel=e.label);let a=Tt(e.x!==void 0?_(e.x):i.x,e.y!==void 0?_(e.y):i.y);e.x!==void 0&&(i.x=a.x),e.y!==void 0&&(i.y=a.y),e.width!==void 0&&(i.width=_(e.width)),e.height!==void 0&&(i.height=_(e.height));let d=!1;s.type==="code"&&e.height===void 0&&e.content!==void 0&&e.content!==s.code&&(i.height=Kn(Jn(e.content)),d=i.height!==s.height);let l=n.nodes.some(m=>m.type==="code"&&m.outputNodeId===s.id),c=[];l&&i.width>Nt&&(i.width=Nt,c.push(`width to ${Nt}`)),l&&i.height>ot&&(i.height=ot,c.push(`height to ${ot}`));let u=Ce(n);n.nodes[o]=i;let f=e.x!==void 0||e.y!==void 0||e.width!==void 0||e.height!==void 0||d,g={},p=f?Me(n,[i.id],[],g):new Map;Object.assign(n,oe(n,Date.now(),p));let h=f?je(n,u,[i.id]):[];return await Q(r,n),`Updated node ${i.nodeLabel??i.id}`+(c.length?` \u2014 output cell clamped: ${c.join(", ")}`:"")+(h.length?` \u2014 moved ${h.join(", ")}`:"")+(g.capped?` \u2014 ${$e}`:"")})}async function fl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await Yr(t),n=e.after,s=n!==void 0?ee(r,n):void 0;if(n!==void 0&&!s)return`Node not found: ${n}`;let o=W.knowledge.w,i=W.knowledge.h,a=e.server??"",d=e.uri??"",l=null;if(s){let N=Ue(r.nodes,r.metadata?.sections??[],s.id)??Te(r.nodes);l=Yn(N,s.id)}let c=l??(e.x!==void 0&&e.y!==void 0?{x:e.x,y:e.y}:Qr(r.nodes,o,i)),u=Tt(_(c.x),l?c.y:_(c.y)),f={id:rt(),type:"knowledge",x:u.x,y:u.y,width:o,height:i,server:a,uri:d,title:e.title??"",text:e.text??"",fetchedAt:new Date().toISOString(),createdBy:"ai"},g=St(f,r.nodes),p=Ce(r);r.nodes.push(g),s&&r.metadata?.sections&&(r.metadata={...r.metadata,sections:Lt(r.metadata.sections,s.id,g.id)});let h={},m=Me(r,[g.id],[],h,s?{id:s.id,joining:[g.id]}:void 0,s?[g.id]:[]);Object.assign(r,oe(r,Date.now(),m));let b=je(r,p,[g.id]);await Q(t,r);let R=r.nodes.find(N=>N.id===g.id)??g,w=[`Created node ${g.nodeLabel} (id: ${g.id})`,"Type: knowledge",`Source: ${a} ${d}`,`Position: (${R.x}, ${R.y})  Size: ${R.width}\xD7${R.height}`];return s&&(e.x!==void 0||e.y!==void 0)&&w.push(`x/y ignored: placed after ${s.nodeLabel??s.id}`),b.length&&w.push(`Moved: ${b.join(", ")}`),h.capped&&w.push($e),w.push(`Canvas: ${t}`),w.join(`
-`)})}var pl="1970-01-01T00:00:00.000Z";async function hl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=ee(r,e.ref);return n?n.type!=="knowledge"?`Node ${n.nodeLabel??n.id} is not a knowledge node`:(n.fetchedAt=pl,await Q(t,r),`Marked ${n.nodeLabel??n.id} for refresh on the next open`):`Node not found: ${e.ref}`})}async function gl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=Array.isArray(e.ref)?e.ref:[e.ref],s=new Set,o=[];for(let u of n){let f=ee(r,u);f&&(s.add(f.id),o.push(f.nodeLabel??f.id))}if(s.size===0)return`No nodes found for: ${n.join(", ")}`;let i=Us(r.nodes,r.metadata?.sections??[],s),a=Ce(r);r.nodes=r.nodes.filter(u=>!s.has(u.id)),r.edges=r.edges.filter(u=>!s.has(u.fromNode)&&!s.has(u.toNode)),r.metadata?.sections&&(r.metadata={...r.metadata,sections:Wn(r.metadata.sections,s)});let d={},l=Me(r,[],i,d);Object.assign(r,oe(r,Date.now(),l));let c=je(r,a);return await Q(t,r),`Removed ${s.size} node(s): ${o.join(", ")}`+(c.length?` \u2014 moved ${c.join(", ")}`:"")+(d.capped?` \u2014 ${$e}`:"")})}async function ml(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=ee(r,e.from),s=ee(r,e.to);if(!n)return`Source node not found: ${e.from}`;if(!s)return`Target node not found: ${e.to}`;let o={id:`edge-${rt()}`,fromNode:n.id,fromSide:e.fromSide??"right",toNode:s.id,toSide:e.toSide??"left",toEnd:"arrow",...e.label?{label:e.label}:{},...e.color?{color:e.color}:{}};return r.edges.push({...o,keepRow:an(Ji(r,o),r.edges,o)}),await Q(t,r),`Connected ${n.nodeLabel??n.id} \u2192 ${s.nodeLabel??s.id}  (edge id: ${o.id})`})}async function yl(e){if(Object.keys(e).every(r=>r==="canvasPath"||r==="ref"))return`Nothing changed: canvas_update_edge got no field to change (${ta("canvas_update_edge")})`;let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=zi(r,e.ref);if(!n)return`Edge not found: ${JSON.stringify(e.ref)}`;let s=Ji(r,n),o=Ee(s,[n]).has(n.toNode),i=e.fromSide!==void 0&&e.fromSide!==(n.fromSide??"right")||e.toSide!==void 0&&e.toSide!==(n.toSide??"left");e.label!==void 0&&(n.label=e.label),e.color!==void 0&&(n.color=e.color),e.fromSide!==void 0&&(n.fromSide=e.fromSide),e.toSide!==void 0&&(n.toSide=e.toSide),i&&(n.keepRow=an(s,r.edges,n));let a=Ce(r),d={};o&&!Ee(s,[n]).has(n.toNode)&&Object.assign(r,oe(r,Date.now(),Me(r,[n.toNode],[],d)));let l=je(r,a);return await Q(t,r),`Updated edge ${n.id}`+(l.length?` \u2014 moved ${l.join(", ")}`:"")+(d.capped?` \u2014 ${$e}`:"")})}async function wl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=zi(r,e.ref);if(!n)return`Edge not found: ${JSON.stringify(e.ref)}`;let s=Ue(r.nodes,r.metadata?.sections??[],n.toNode)??Te(r.nodes),o=Ee(s,[n]).has(n.toNode);r.edges=r.edges.filter(l=>l.id!==n.id);let i=Ce(r),a={};o&&Object.assign(r,oe(r,Date.now(),Me(r,[n.toNode],[],a)));let d=je(r,i);return await Q(t,r),`Removed edge ${n.id}`+(d.length?` \u2014 moved ${d.join(", ")}`:"")+(a.capped?` \u2014 ${$e}`:"")})}async function bl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=Array.isArray(e.nodes)?e.nodes:[],s=[],o=[],i=[],a=Ce(r);for(let c of n){let u=ee(r,c.ref);if(!u){o.push(String(c.ref));continue}let f=Tt(c.x!==void 0?_(c.x):u.x,c.y!==void 0?_(c.y):u.y);c.x!==void 0&&(u.x=f.x),c.y!==void 0&&(u.y=f.y),c.width!==void 0&&(u.width=_(c.width)),c.height!==void 0&&(u.height=_(c.height)),(c.x!==void 0||c.y!==void 0||c.width!==void 0||c.height!==void 0)&&i.push(u.id),s.push(u.nodeLabel??u.id)}let d={};Object.assign(r,oe(r,Date.now(),Me(r,i,[],d)));let l=je(r,a,i);return await Q(t,r),`Laid out ${s.length} node(s): ${s.join(", ")}`+(l.length?` \u2014 moved ${l.join(", ")}`:"")+(o.length?` \u2014 not found: ${o.join(", ")}`:"")+(d.capped?` \u2014 ${$e}`:"")})}async function vl(e){let t=F(e.canvasPath);return te(t,async()=>{await de.mkdir(P.dirname(t),{recursive:!0});try{await lr(t,"mcp",()=>ao(t,JSON.stringify({nodes:[],edges:[]},null,2)))}catch(r){if(r instanceof jt)return`Canvas already exists: ${t}`;throw r}return`Created empty canvas: ${t}`})}async function kl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=e.format??"html",s=e.content??"",o=nt.w,i=nt.h,a={x:0,y:0,width:o,height:i},d;if(e.sourceRef&&(d=ee(r,e.sourceRef),d)){let w=d.type==="code"&&!Mt(r.nodes,r.edges,d)?Ue(r.nodes,r.metadata?.sections??[],d.id):null;a=(w&&Zn(w,d.id))??{...Vn(r.metadata?.sections??[],d,60),width:o,height:i}}d||(a={...Qr(r.nodes,o,i),width:o,height:i});let l={id:rt(),type:"cell",...a,format:n,content:s,createdBy:"ai",...e.tags?{tags:e.tags}:{}},c=St(l,r.nodes),u=Ce(r);r.nodes.push(c);let f="",g;if(d){let w={id:`edge-pin-${rt()}`,fromNode:d.id,fromSide:"right",toNode:c.id,toSide:"left",toEnd:"arrow",label:e.edgeLabel??el()};f=w.id,g=w}let p=d?.type==="code"&&!Mt(r.nodes,r.edges,d);p&&(d.outputNodeId=c.id),d&&r.metadata?.sections&&(r.metadata={...r.metadata,sections:Lt(r.metadata.sections,d.id,c.id)}),g&&r.edges.push({...g,keepRow:an(Ue(r.nodes,r.metadata?.sections??[],d.id,[c.id])??Te(r.nodes),r.edges,g)});let h={},m=Me(r,[p||!d?c.id:d.id],[],h,d?{id:d.id,joining:[c.id]}:void 0);Object.assign(r,oe(r,Date.now(),m));let b=je(r,u,[c.id]);await Q(t,r);let R=[`Pinned output as cell node ${c.nodeLabel} (id: ${c.id})`];return d&&R.push(`Connected from ${d.nodeLabel??d.id} with edge "${r.edges.find(w=>w.id===f)?.label}"`),b.length&&R.push(`Moved: ${b.join(", ")}`),h.capped&&R.push($e),R.push(`Canvas: ${t}`),R.join(`
-`)})}function es(e){let t=[At(P.dirname(e)),At(process.cwd())].filter((n,s,o)=>n!==null&&o.indexOf(n)===s),r=t.length?t.flatMap(n=>["settings.local.json","settings.json"].map(s=>zs(P.join(n,".vscode",s)))):[{file:".vscode settings",problem:`no .vscode folder at or above ${P.dirname(e)} or ${process.cwd()}`}];return Bs(process.env.SKENA_JUPYTER_KERNELS,r,process.env)}async function zr(e,t,r,n,s,o,i){let a=await Vr(i,o,{phase:"start",cellNodeId:t.id,kernelNodeId:r.id,kernelId:n}),d=a.handled,l=Mt(e.nodes,e.edges,t),c=d?a.outputNodeId??l??rt():l??rt();d||(t.lastStatus="running",await Q(o,e));let u=Ue(e.nodes,e.metadata?.sections??[],t.id),f=e.nodes.find(M=>M.id===c&&M.type==="cell"),g=(u&&Zn(u,t.id,f?{w:f.width,h:f.height}:void 0))??Vn(e.metadata?.sections??[],t),p={id:`e-${c}`,fromNode:t.id,fromSide:"right",toNode:c,toSide:"left",toEnd:"arrow"},h=0,m=M=>{if(!i||!Ur(M))return;let{format:Y,content:k}=Br(M),I={type:"runOutput",codeNodeId:t.id,lastStatus:"running",kernelNodeId:r.id,kernelId:n,source:"mcp",outputNode:{id:c,type:"cell",format:Y,content:k,...g,createdBy:"ai"},edge:p};fetch(`http://127.0.0.1:${i.port}/delta`,{method:"POST",headers:{"content-type":"application/json","x-skena-token":i.token},body:JSON.stringify({canvasPath:o,message:I})}).catch(()=>{})},b=M=>{let Y=Date.now();Y-h>=350&&(h=Y,m(M))},R={msgId:Kt.randomUUID(),session:Kt.randomUUID(),date:new Date().toISOString()},w;try{w=await bi(s,n,t.code,R,b)}catch(M){return d?await Vr(i,o,{phase:"done",cellNodeId:t.id,kernelNodeId:r.id,kernelId:n,outputNodeId:c,status:"error",output:null}):(t.lastStatus="error",t.lastRun=Date.now(),await Q(o,e)),{status:"error",outLabel:"(error)",streamText:"",moved:[],capped:!1,error:M instanceof Error?M.message:String(M)}}let{format:N,content:$}=Br(w),O=Ur(w),E="(no output)",X=[],D={};if(d)await Vr(i,o,{phase:"done",cellNodeId:t.id,kernelNodeId:r.id,kernelId:n,outputNodeId:c,status:w.status==="error"?"error":"ok",output:O?{format:N,content:$}:null}),t.lastStatus=w.status==="error"?"error":"ok",t.lastRun=Date.now(),O&&(t.outputNodeId=c),E=O?c:"(no output)";else{t.lastStatus=w.status==="error"?"error":"ok",t.lastRun=Date.now();let M=Ce(e),Y=new Map;if(O){let k=e.nodes.find(I=>I.id===c&&I.type==="cell");if(k)k.format=N,k.content=$,e.edges.some(I=>I.fromNode===t.id&&I.toNode===c)||e.edges.push(p),E=k.nodeLabel??k.id;else{let I={id:c,type:"cell",format:N,content:$,...g,createdBy:"ai"},x=St(I,e.nodes);e.nodes.push(x),e.edges.push(p),t.outputNodeId=c,e.metadata?.sections&&(e.metadata={...e.metadata,sections:Lt(e.metadata.sections,t.id,c)}),Y=Me(e,[c],[],D,{id:t.id,joining:[c]}),E=x.nodeLabel??x.id}}if(Object.assign(e,oe(e,Date.now(),Y)),X=je(e,M),await Q(o,e),i){let k=O?{type:"runOutput",codeNodeId:t.id,lastStatus:t.lastStatus,kernelNodeId:r.id,kernelId:n,source:"mcp",outputNode:{id:c,type:"cell",format:N,content:$,...g,createdBy:"ai"},edge:p}:{type:"runOutput",codeNodeId:t.id,lastStatus:t.lastStatus,kernelNodeId:r.id,kernelId:n,source:"mcp"};fetch(`http://127.0.0.1:${i.port}/delta`,{method:"POST",headers:{"content-type":"application/json","x-skena-token":i.token},body:JSON.stringify({canvasPath:o,message:k})}).catch(()=>{})}}return{status:t.lastStatus,outLabel:E,moved:X,capped:D.capped===!0,streamText:w.streamText,error:w.error}}function Zi(e,t){let r=ee(e,t);return at(e,t)??e.metadata?.kernels?.find(n=>n.displayName===t)??null??(r?.type==="kernel"?at(e,r.id):null)}function Qi(e,t,r,n){let s=n?Zi(e,n):null;if(n&&!s)return`error: no kernel matches "${n}" \u2014 a record id or display name, or a kernel node label/id`;if(!s){let a=ks(r.id,rn(e));s=a?at(e,a):null}if(!s)return"error: no kernel bound to this cell \u2014 connect it to a kernel node, or bind a kernel to its section from the rail";let o=es(t),i=o.servers.find(a=>a.name===s.server);return i?s.kernelId?{kernel:s,kernelId:s.kernelId,server:i,ipc:jn(t)}:"error: kernel has no live kernelId (open the canvas so Skena starts it)":er(s.server,o)}async function xl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=ee(r,e.cellRef);if(!n||n.type!=="code")return`error: ${e.cellRef} is not a code node`;let s=Qi(r,t,n,e.kernelRef);if(typeof s=="string")return s;let{kernel:o,kernelId:i,server:a,ipc:d}=s,l=_s(n.id,rn(r)),c=[];for(let h of l){let m=r.nodes.find(R=>R.id===h&&R.type==="code");if(!m||m.lastStatus==="ok")continue;let b=await zr(r,m,o,i,a,t,d);if(c.push(`${m.nodeLabel??m.id}:${b.status}`),b.status==="error")return`error: upstream ${m.nodeLabel??m.id} failed \u2014 ${b.error??""} (ran ${c.join(", ")})`}let u=r.nodes.find(h=>h.id===n.id),f=at(r,o.id);if(!u||!f)return"error: cell or kernel vanished during the upstream run";let g=await zr(r,u,f,i,a,t,d);return`${c.length?`(upstream ${c.join(", ")}) `:""}ran ${u.nodeLabel??u.id} on ${f.server} \u2192 ${g.outLabel}: ${g.status}${g.moved.length?` \u2014 moved ${g.moved.join(", ")}`:""}${g.capped?` \u2014 ${$e}`:""}${g.error?" \u2014 "+g.error:""}
-${g.streamText.slice(0,500)}`})}async function _l(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await Yr(t),n=r.metadata?.sections??[],s=Date.now(),o;if(e.y!==void 0){let d=e.y;if(o=qn(n,d,s),o===n)return d<0?"error: y must be \u2265 0":`error: a section already starts at y=${_(d)}`}else{let d=se(r.nodes,n).at(-1),l=0;if(d){let c=new Set(d.folded??[]),u=r.nodes.filter(f=>d.memberIds.includes(f.id)&&!c.has(f.id));l=d.top+nn(d,u)}if(o=qn(n,l,s),o===n)return`error: a section already starts at y=${_(l)}`}let i=o.find(d=>!n.includes(d));i&&typeof e.title=="string"&&e.title&&(i.title=e.title),r.metadata={...r.metadata,sections:o},Object.assign(r,oe(r,s)),await Q(t,r);let a=se(r.nodes,r.metadata?.sections??[]).find(d=>d.id===i?.id);return`Created section ${a?.label??"S?"} (id ${i?.id}) at y=${a?.top??i?.y}`})}async function Sl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=r.metadata?.sections??[],s=it(n,e.ref);if(!s)return`error: no section matches ${e.ref}`;let o=se(r.nodes,n).find(l=>l.id===s.id),i=o?.label??s.id,a=new Set(o?.memberIds??[]);r.nodes=r.nodes.filter(l=>!a.has(l.id)),r.edges=r.edges.filter(l=>!a.has(l.fromNode)&&!a.has(l.toNode));let d=ws(Wn(n.filter(l=>l.id!==s.id),a));if(d.length)r.metadata={...r.metadata,sections:d};else{let{sections:l,...c}=r.metadata??{};r.metadata=c}return Object.assign(r,oe(r,Date.now())),await Q(t,r),`Removed section ${i} and ${a.size} node(s)`})}async function El(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=r.metadata?.sections??[],s=it(n,e.ref);if(!s)return`error: no section matches ${e.ref}`;let o=se(r.nodes,n).find(d=>d.id===s.id)?.label??s.id,i=[];if(typeof e.title=="string"){let d=e.title;n=n.map(l=>{if(l.id!==s.id)return l;let{title:c,...u}=l;return d?{...u,title:d}:u}),i.push(d?`title "${d}"`:"title cleared")}if(e.kernelRef!==void 0)if(e.kernelRef===null)n=n.map(d=>{if(d.id!==s.id)return d;let{kernelId:l,...c}=d;return c}),i.push("kernel unbound");else{let d=Zi(r,e.kernelRef);if(!d)return`error: no kernel matches "${e.kernelRef}" \u2014 a record id or display name, or a kernel node label/id`;n=n.map(l=>l.id===s.id?{...l,kernelId:d.id}:l),i.push(`kernel ${d.displayName??d.id}`)}let a=!1;if(e.folded!==void 0)if(e.folded){let d=ys(n,r.nodes,s.id);a=d===n,i.push(a?"already folded":`folded (${d.find(l=>l.id===s.id)?.folded?.length??0} node(s) hidden)`),n=d}else{let d=ms(n,r.nodes,s.id);a=d.lanes===n,a?i.push("already unfolded"):(r.nodes=r.nodes.map(l=>d.nodeShifts[l.id]?{...l,y:l.y+d.nodeShifts[l.id]}:l),n=d.lanes,i.push("unfolded"))}return i.length===0?"error: nothing to update \u2014 supply title, kernelRef or folded":a&&i.length===1?`Section ${o}: ${i[0]}`:(r.metadata={...r.metadata,sections:n},Object.assign(r,oe(r,Date.now())),await Q(t,r),`Updated section ${o}: ${i.join(", ")}`)})}async function Nl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=r.metadata?.sections??[],s=it(n,e.ref);if(!s)return`error: no section matches ${e.ref}`;let o=se(r.nodes,n).find(f=>f.id===s.id),i=o?.label??s.id,a=new Set(o?.memberIds??[]),d=Te(r.nodes.filter(f=>a.has(f.id))),l=Ms(d,{riders:Ee(d,r.edges)}),c=Object.keys(l).length;if(c===0)return`Reflowed ${i}: nothing moved`;let u=Ds(r.nodes,n,{sectionId:s.id});return r.nodes=Qn(r.nodes,l),Object.assign(r,oe(r,Date.now(),u)),await Q(t,r),`Reflowed ${i}: ${c} node(s) moved`})}async function Tl(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=r.metadata?.sections??[],s=it(n,e.ref);if(!s)return`error: no section matches ${e.ref}`;let o=se(r.nodes,n).find(c=>c.id===s.id)?.label??s.id,i=bs(r.nodes,n,s.id);if(i.length===0)return`error: no code cells in ${o}`;let a=[],d=[],l=!1;for(let c of i){let u=r.nodes.find(p=>p.id===c&&p.type==="code");if(!u)continue;let f=Qi(r,t,u);if(typeof f=="string")return`${f}${a.length?` (ran ${a.join(", ")})`:""}`;let g=await zr(r,u,f.kernel,f.kernelId,f.server,t,f.ipc);a.push(`${u.nodeLabel??u.id}:${g.status}`);for(let p of g.moved)d.includes(p)||d.push(p);if(l||=g.capped,g.status==="error")return`error: ${u.nodeLabel??u.id} failed \u2014 ${g.error??""} (ran ${a.join(", ")})`}return`ran ${a.join(", ")}`+(d.length?` \u2014 moved ${d.join(", ")}`:"")+(l?` \u2014 ${$e}`:"")})}async function Ol(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=es(t),s=n.servers.find(u=>u.name===e.server);if(!s)return er(String(e.server),n);let o=e.spec,i;if(e.start!==!1)try{i=(await yi(s,o??"python3")).id}catch(u){return`error: failed to start kernel on ${s.name}: ${u instanceof Error?u.message:String(u)}`}let a=(r.metadata?.kernels?.length??0)+r.nodes.filter(u=>u.type==="kernel").length,d={id:`k-${Date.now().toString(36)}`,server:s.name,...o?{spec:o}:{},displayName:e.displayName??o??"kernel",...i?{kernelId:i}:{},colorIndex:as(a)},l="",c=r.metadata?.sections;if(e.bindSection!==void 0){let u=it(c??[],e.bindSection);if(!u)return`error: no section matches ${e.bindSection}`;c=(c??[]).map(f=>f.id===u.id?{...f,kernelId:d.id}:f),l=`, bound to ${se(r.nodes,c).find(f=>f.id===u.id)?.label??u.id}`}return r.metadata={...r.metadata,kernels:[...r.metadata?.kernels??[],d],...c?{sections:c}:{}},Object.assign(r,oe(r,Date.now())),await Q(t,r),`Added kernel ${d.id} (${d.displayName}) on ${s.name}, live id ${i??"(not started)"}${l}`})}async function $l(e){let t=F(e.canvasPath);return te(t,async()=>{let r=await G(t),n=e.ref,s=r.metadata?.kernels?.find(a=>a.id===n||a.displayName===n);if(!s)return ee(r,n)?.type==="kernel"?`error: ${n} is a kernel node; remove it with canvas_remove_node`:`error: no kernel record matches ${n} \u2014 a record id or display name`;let o=es(t).servers.find(a=>a.name===s.server);if(o&&s.kernelId)try{await wi(o,s.kernelId)}catch{}let i=new Set(xs(s.id,rn(r)));for(let a of r.nodes)a.type==="code"&&i.has(a.id)&&(a.lastStatus=void 0);return r.metadata={...r.metadata,kernels:r.metadata?.kernels?.filter(a=>a.id!==s.id),sections:r.metadata?.sections?.map(a=>{if(a.kernelId!==s.id)return a;let{kernelId:d,...l}=a;return l})},Object.assign(r,oe(r,Date.now())),await Q(t,r),`Removed kernel ${s.id} (${s.displayName??"kernel"}); ${i.size} cell(s) un-run`})}var Wi="no running skena extension found for this workspace. The page is rendered by the extension, which has Typst, the code theme setting and the knowledge server token: open the workspace in VS Code, open any .canvas in it once (that starts skena), and call this again.";function jn(e){let t=Ui(process.env.SKENA_RUN_IPC);if(t)return t;let r=[At(P.dirname(e)),process.cwd()].filter(n=>!!n);for(let n of r){let s=Ui(to(n)??void 0);if(s)return s}return null}var qi=30*6e4,Vi="no running skena extension found for this workspace. Messages and events go through the extension of the VS Code window that has this workspace open: open it there (any .canvas starts skena) and call this again.";async function ea(e,t,r){let n=jn(e);if(!n)throw new Error(Vi);let s;try{s=await fetch(`http://127.0.0.1:${n.port}${t}`,{method:"POST",headers:{"content-type":"application/json","x-skena-token":n.token},body:JSON.stringify({canvasPath:e,...r}),signal:AbortSignal.timeout(1e4)})}catch{throw new Error(Vi)}if(!s.ok)throw new Error(`the skena extension of this window refused the request (${s.status}); it may be older than this MCP server: install the skena VSIX this server came with and reload the window`);return s.json()}function Ll(e){return e.type==="cell"&&e.format==="html"&&e.interactive===!0||e.type==="file"&&/\.html?$/i.test(e.file)}async function Il(e){let t=F(e.canvasPath),r=await G(t),n=ee(r,e.ref);if(!n)return`Node not found: ${e.ref}`;if(!Ll(n))return`Nothing sent: ${n.nodeLabel??n.id} has no live page \u2014 only an interactive html cell or an .html file node takes messages`;if(e.data===void 0)return"Nothing sent: data is required";let s=await ea(t,"/node-message",{nodeId:n.id,data:e.data});if(s.error)throw new Error(s.error);return s.state==="delivered"?`Sent to ${n.nodeLabel??n.id}: the canvas is open; its page gets it now, or as soon as it is drawn and ready`:`Queued for ${n.nodeLabel??n.id}: the canvas is not open; its page gets it when the canvas opens`}async function Rl(e){let t=F(e.canvasPath),r=typeof e.since=="number"?e.since:0,n;if(e.ref!==void 0){let a=ee(await G(t),e.ref);if(!a)return`Node not found: ${e.ref}`;n=a.id}let s=await ea(t,"/node-events",{since:r,...n?{nodeId:n}:{}}),o=[],i=s.events.map(a=>{let d=0,l=Ln(a.data,(c,u)=>{let f=P.join(Hi,`${P.basename(t,".canvas")}-${a.seq}-${++d}.${c.slice(6)}`);return o.push(de.mkdir(Hi,{recursive:!0}).then(()=>de.writeFile(f,Buffer.from(u,"base64")))),`(image file: ${f})`});return JSON.stringify({seq:a.seq,at:a.at,node:a.label??a.nodeId,data:l})});return await Promise.all(o),[`${s.events.length} event(s) after ${r}; next since: ${s.last}`,...i].join(`
-`)}var Hi=P.join(qe.tmpdir(),`skena-images-${qe.userInfo().username}`);async function Pl(e){let t=F(String(e.canvasPath??""));if(!t.endsWith(".canvas"))throw new Error(`not a .canvas file: ${t}`);await de.access(t);let r=typeof e.outPath=="string"&&e.outPath.trim()?P.resolve(P.dirname(t),Ki(e.outPath.trim())):void 0;if(r===t)throw new Error(`not writing the page to ${r}: it is the canvas being exported`);if(r&&/\.canvas$/i.test(r))throw new Error(`not writing the page to ${r}: that is a .canvas file`);let n=jn(t);if(!n)throw new Error(Wi);let s=await Ti(n.port,n.token,{canvasPath:t,outPath:r},qi);if(s.kind==="unreachable")throw new Error(Wi);if(s.kind==="closed")throw new Error(`the skena extension closed the connection before it answered (${s.message}): was the VS Code window closed or reloaded? Call this again once it is open.`);if(s.kind==="timeout"){let a=r??P.join(P.dirname(t),`${P.basename(t,".canvas")}.html`);throw new Error(`the export is still running in VS Code (no answer after ${qi/6e4} min); the page appears at ${a} when it is done.`)}if(s.status===403)throw new Error("the skena extension of this workspace refused the export: it may be older than this MCP script; reload the VS Code window");if(s.status!==200)throw new Error(`the skena extension answered HTTP ${s.status}`);let o=JSON.parse(s.body);if(!o.ok)throw new Error(o.error);let i=o.missing.length?`
-${o.missing.length} images could not be read and show their address instead:
-${o.missing.slice(0,20).join(`
-`)}`:"";return`Exported ${o.nodes} nodes and ${o.edges} edges to ${o.outPath} (${(o.bytes/1e6).toFixed(1)} MB).${i}`}function ta(e){let t=ts.find(r=>r.name===e);return Object.keys(t?.inputSchema?.properties??{}).filter(r=>r!=="canvasPath"&&r!=="ref").join(", ")}function Xr(e,t,r){let n=t.properties??{},s=[];for(let[o,i]of Object.entries(e)){let a=n[o];if(!a){s.push(`${r}${o}`);continue}a.properties&&i&&typeof i=="object"&&!Array.isArray(i)&&s.push(...Xr(i,a,`${r}${o}.`)),a.items?.properties&&Array.isArray(i)&&i.forEach((d,l)=>{d&&typeof d=="object"&&s.push(...Xr(d,a.items,`${r}${o}[${l}].`))})}return s}function Al(e,t){let r=ts.find(o=>o.name===e);if(!r)return;let n=r.inputSchema,s=Xr(t,n,"");if(s.length!==0)throw new Error(`${e} does not take ${s.join(", ")} \u2014 nothing was changed. It takes: ${Object.keys(n.properties??{}).join(", ")}`)}var ts=[{name:"canvas_list",description:'List all nodes and edges on a canvas. Returns node labels (N1, J3, etc.), types, and content previews. Use these labels to reference nodes in other tools. A code cell that has an output ends its line with "(output: C5)", and that output cell with "(output of: E6)". Lists the sections (S1\u2026, their y, kernel and title) when the canvas has any. Lists the kernel records (id, name, server, live id) when the canvas has any. A group entry in the file is listed as "group (not shown)", by its id when it has no label: the canvas keeps it but does not show it, lay it out or count it in a section.',inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Absolute, workspace-relative, or ~/... path to the .canvas file"}},required:["canvasPath"]}},{name:"canvas_read",description:'Read the full content and metadata of a canvas node by its label (e.g. N1, J3) or node ID. A code cell that has an output gets an "Output: C5 (id: \u2026)" line naming that output cell; an output cell gets an "Output of: E6 (id: \u2026)" line naming its code cell. An edge alone does not say which cell is an output.',inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{type:"string",description:"Node label (N1, J3, etc.) or full node ID"}},required:["canvasPath","ref"]}},{name:"canvas_search",description:"Search for canvas nodes whose labels, content, filenames, tags, or the labels of their edges contain a query string (case-insensitive).",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},query:{type:"string",description:"Search string (case-insensitive)"},type:{type:"string",description:"Optional: filter by node type (text, file, cell, link, portal, etc.)"}},required:["canvasPath","query"]}},{name:"canvas_edges",description:"List all edges (connections) going to or from a specific node.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{type:"string",description:"Node label or ID"}},required:["canvasPath","ref"]}},{name:"canvas_follow",description:"Resolve a file or portal node to its filesystem path so you can read its contents. File nodes return their absolute path; portal nodes return the sub-canvas path; link nodes return their URL.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{type:"string",description:"Node label or ID of a file, portal, or link node"}},required:["canvasPath","ref"]}},{name:"canvas_add_node",description:`Add a new node to the canvas: text (default), code, cell, file, link, portal or noderef; any other type is refused with an error (a group too: the canvas does not show groups, a section does that job). The node is marked as AI-created (\u{1F916} badge) and assigned a label. Default sizes are the ones the canvas UI gives a new node: text ${W.text.w}\xD7${W.text.h}, code ${W.code.w}\xD7${W.code.h} (a code cell with content is as tall as its lines need, ${Rn}), cell ${nt.w}\xD7${nt.h}, file ${W.file.w}\xD7${W.file.h}, link ${W.link.w}\xD7${W.link.h} (a link to a YouTube video ${un.w}\xD7${un.h}, room for its thumbnail), portal ${W.portal.w}\xD7${W.portal.h}, noderef ${Kr.w}\xD7${Kr.h}; a supplied width or height is snapped to the grid. A noderef points at a node or a section in another canvas: canvas (the target .canvas file) and label (the target node's label, e.g. N3, or a section's label, e.g. S3 \u2014 S followed by digits always names a section), or canvas alone as path.canvas#N3, plus an optional title. Opening a section reference unfolds that section and focuses its first node. Position defaults to the right of all existing nodes. after puts the new node under any node, in that node's own column (the type defaults to code under a code cell, else to a text note); forkOf names a code cell: on side right the new node goes on that cell's row in the nearest column past its output column that holds a code cell (under the cell's own output when it would overlap it), else it starts a new column pair right of the cell's pair; on side left it starts a new column pair left of the cell's column; both ignore x/y. Whatever the placement, the layout engine then packs the column the node landed in and pushes the column pairs to its right and the notes it covers out of the way \u2014 never across a section boundary. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates are snapped to the grid and clamped to the canvas origin.`,inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},type:{type:"string",description:`Node type: ${Jr.join(", ")}; text is the default (code under a code cell)`},content:{type:"string",description:"Text of a text note or a cell, or the code of a code node"},format:{type:"string",description:"Cell format: markdown (default), html, image"},interactive:{type:"boolean",description:"cell only: an html page whose <script>s run, in a sandboxed frame (no access to the canvas, other nodes or VS Code); scripts may load from cdnjs, jsdelivr and unpkg. Its localStorage is kept in the node and shown by canvas_read as State. Implies format html"},file:{type:"string",description:"File path for file nodes (vault:// URI, or a path; an absolute one under the canvas folder is stored relative to it)"},url:{type:"string",description:"URL for link nodes"},canvas:{type:"string",description:"portal: path of the target canvas relative to this canvas's folder, stored as given. noderef: the target .canvas \u2014 absolute (stored relative to the workspace folder, as Copy node reference writes it) or relative to the workspace folder \u2014 or the whole reference path.canvas#N3"},label:{type:"string",description:"noderef: the target node's label (N3, E10) or a section's label (S3)"},title:{type:"string",description:"noderef: optional text shown under the reference"},tags:{type:"array",items:{type:"string"},description:"Optional tags for search/organisation"},color:{type:"string",description:"Node accent color: 1=red, 2=orange, 3=yellow, 4=green, 5=cyan, 6=purple"},x:{type:"number",description:"X position (auto-placed if omitted; ignored with after/forkOf)"},y:{type:"number",description:"Y position (auto-placed if omitted; ignored with after/forkOf)"},width:{type:"number",description:"Width in canvas units, snapped to the grid (default: the UI size for the type)"},height:{type:"number",description:`Height in canvas units, snapped to the grid (default: the UI size for the type; a code cell with content is sized to the lines it holds, ${Rn})`},after:{type:"string",description:"Label or id of any node: place the new node one gap below it in the same column (type defaults to code under a code cell, else text)"},forkOf:{type:"string",description:"Label or id of a code cell: the new node goes on its row beside it (see the tool description; type defaults to code)"},side:{type:"string",description:"forkOf side: right (default) or left; a left fork that would start before the canvas origin is refused"}},required:["canvasPath"]}},{name:"canvas_update_node",description:`Update an existing node: content, tags, color, label, and/or move/resize it. Partial \u2014 only supplied fields change. content sets the text of a text note, the content of a cell or the code of a code cell; other types ignore it and a knowledge node refuses it. Code content that CHANGES the cell's text, with no explicit height, re-sizes it to the lines it now holds (grows or shrinks, ${Rn}) and counts as a resize; re-sending the same text re-sizes nothing, so a height set by hand is kept. Move/resize uses absolute canvas coordinates and runs the layout engine: the node's column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. An output cell is clamped to ${Nt} wide by ${ot} high so it cannot overlap the pair to its right. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates and sizes are snapped to the grid; coordinates are clamped to the canvas origin.`,inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{type:"string",description:`Node label or ID to update. ${In}`},content:{type:"string",description:"New text of a text note or a cell, or new code of a code cell"},tags:{type:"array",items:{type:"string"},description:"Replace tags list"},color:{type:"string",description:"New accent color (1-6)"},label:{type:"string",description:"Override the node label (e.g. rename N5 to N1); not checked against the labels already in use"},interactive:{type:"boolean",description:"html cell only: true runs its page's scripts in a sandboxed frame, false shows it as plain html again"},state:{type:["object","null"],additionalProperties:{type:"string"},description:"html cell or .html file node: replace what its page keeps in localStorage (key \u2192 string); null clears it. The open page starts again with it"},x:{type:"number",description:"Move: absolute x (left)"},y:{type:"number",description:"Move: absolute y (top)"},width:{type:"number",description:"Resize: width"},height:{type:"number",description:`Resize: height (omit it and code content that CHANGES the text re-sizes the cell to the lines it now holds, ${Rn})`}},required:["canvasPath","ref"]}},{name:"canvas_add_knowledge",description:"Put a result you read from a knowledge server on the canvas as a knowledge node: the server name, the source URI, the title and the text you read, cached in the node so it reads offline. This server holds no knowledge-server token and never calls one \u2014 search the knowledge server yourself and pass the text you got back. The node is marked AI-created and assigned a W label; the canvas refreshes it from its server on a later open. Placement and the layout engine work as in canvas_add_node: `after` puts the node one gap below any node in that node's column and ignores x/y, otherwise x/y (snapped and clamped to the canvas origin) or a free slot right of everything; the column then packs, the pairs to its right are pushed clear, and the sections grow or shrink to fit.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},server:{type:"string",description:"Name of the knowledge server the result came from (a skena.knowledge.servers entry, e.g. crtx)"},uri:{type:"string",description:"Source URI as the server gave it (e.g. crtx://crtx/projects/skena.md#state); the canvas refreshes the node from it"},title:{type:"string",description:"Title shown in the node header"},text:{type:"string",description:"The markdown text you read from the server, cached in the node"},after:{type:"string",description:"Label or id of any node: place the new node one gap below it in the same column"},x:{type:"number",description:"X position (auto-placed if omitted; ignored with after)"},y:{type:"number",description:"Y position (auto-placed if omitted; ignored with after)"}},required:["canvasPath","server","uri","title","text"]}},{name:"canvas_refresh_knowledge",description:"Mark a knowledge node stale so the canvas fetches its text again the next time it is opened. This server has no knowledge-server token, so it cannot fetch the text itself \u2014 it only dates the node back. To replace the text now, read the source yourself and add a new node with canvas_add_knowledge.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{type:"string",description:"Label (W1, W2\u2026) or id of the knowledge node"}},required:["canvasPath","ref"]}},{name:"canvas_create",description:"Create a new empty .canvas file (with parent directories). No-op if it already exists.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file to create"}},required:["canvasPath"]}},{name:"canvas_layout",description:"Batch move/resize many nodes in one file write. Each item: { ref, x?, y?, width?, height? } (partial, absolute coordinates). Every moved node runs the layout engine over its section: its column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates are snapped to the grid and clamped to the canvas origin.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},nodes:{type:"array",description:"Nodes to position",items:{type:"object",properties:{ref:{type:"string",description:"Node label or ID"},x:{type:"number"},y:{type:"number"},width:{type:"number"},height:{type:"number"}},required:["ref"]}}},required:["canvasPath","nodes"]}},{name:"canvas_update_edge",description:"Update an existing edge: label, color, and/or handle sides. Partial. ref is an edge id, or { from, to } node labels/ids (either optional).",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{oneOf:[{type:"string"},{type:"object",properties:{from:{type:"string"},to:{type:"string"}}}],description:"Edge id, or { from, to } node refs"},label:{type:"string",description:"New edge label"},color:{type:"string",description:"Edge color (1-6)"},fromSide:{type:"string",description:"Source handle: top, right, bottom, left"},toSide:{type:"string",description:"Target handle: top, left, bottom, right"}},required:["canvasPath","ref"]}},{name:"canvas_remove_edge",description:"Delete an edge. ref is an edge id, or { from, to } node labels/ids (either optional).",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{oneOf:[{type:"string"},{type:"object",properties:{from:{type:"string"},to:{type:"string"}}}],description:"Edge id, or { from, to } node refs"}},required:["canvasPath","ref"]}},{name:"canvas_remove_node",description:"Delete one or more nodes from the canvas (also removes their connected edges). The column each deleted node sat in closes the hole it left (a deleted output counts for its code cell's column). A code cell's output is deleted only when it is named too; deleting a kernel node does not shut its kernel down. Sections fit their content.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{oneOf:[{type:"string"},{type:"array",items:{type:"string"}}],description:`Node label, node ID, or array of labels/IDs to delete. ${In}`}},required:["canvasPath","ref"]}},{name:"canvas_add_edge",description:"Connect two canvas nodes with a directed edge.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},from:{type:"string",description:"Source node label or ID"},to:{type:"string",description:"Target node label or ID"},label:{type:"string",description:"Optional edge label text"},fromSide:{type:"string",description:"Source handle: top, right (default), bottom, left"},toSide:{type:"string",description:"Target handle: top, left (default), bottom, right"},color:{type:"string",description:"Edge color (1-6)"}},required:["canvasPath","from","to"]}},{name:"canvas_pin_output",description:`Pin a content snippet (analysis result, notebook output, HTML table, image) as a cell node on the canvas. With sourceRef it is connected from that node by an edge labelled with the date and time (or edgeLabel). Pinned onto a code cell that has no output yet, it becomes that cell's output: it is placed in the pair's output column, and the column below and the pairs to the right may move. Pinned onto any other node, or a code cell that already has an output, it is a ${nt.w}\xD7${nt.h} cell beside the source; with no source, right of all existing nodes.`,inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},content:{type:"string",description:"Content to pin (markdown text, HTML string, or base64 image data URI)"},format:{type:"string",description:"Content format: html (default), markdown, image"},sourceRef:{type:"string",description:"Optional: label/ID of the node this output came from (notebook, analysis). Creates an edge."},edgeLabel:{type:"string",description:"Label for the connecting edge (defaults to current timestamp yy-mm-dd hh:mm)"},tags:{type:"array",items:{type:"string"},description:"Optional tags"}},required:["canvasPath","content"]}},{name:"canvas_run_section",description:"Run every code cell of a section in run order (top to bottom, then left to right), each on its own resolved kernel, whether it has run before or not, stopping at the first error. Needs a live kernel on a server this process can find, as canvas_run_cell does. A new output is placed in its pair's output column; the column below and the pairs to the right may move.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"absolute path to the .canvas file"},ref:{type:"string",description:"S1, S2 \u2026 as printed by canvas_list, or the section id"}},required:["canvasPath","ref"]}},{name:"canvas_add_kernel",description:`Add a kernel record to the canvas (the kind a section binds, not a kernel node). By default it starts the kernel on the Jupyter server at once, as the rail's "New kernel\u2026" does, so cells can run on it immediately. ${Fi}`,inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"absolute path to the .canvas file"},server:{type:"string",description:"name of a Jupyter server this process can find (see the tool description), e.g. a skena.jupyter.kernels[].name"},spec:{type:"string",description:"optional: kernelspec to launch, default python3; remembered so a restart reuses the same environment"},displayName:{type:"string",description:"optional: name shown in the rail; defaults to the spec"},bindSection:{type:"string",description:"optional: section to bind it to (S1, S2 \u2026 or the section id)"},start:{type:"boolean",description:"optional: start the kernel now, default true"}},required:["canvasPath","server"]}},{name:"canvas_remove_kernel",description:"Remove a kernel record: shut it down if it is live and its server can be found, unbind every section that named it, and un-run the cells that ran on it (its namespace is gone with it). A kernel NODE is removed with canvas_remove_node instead.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"absolute path to the .canvas file"},ref:{type:"string",description:"kernel record id or display name"}},required:["canvasPath","ref"]}},{name:"canvas_add_section",description:"Add a section (a horizontal lane; a node belongs to the lane whose range holds its top edge). Without y it goes under the last section's fitted range, as the rail's + does; with y it is snapped to the grid and inserted there, splitting the lane it lands in \u2014 nodes stay where they are and membership follows y. The section is fitted like every other write: a y inside the empty part of the section above is pulled up to that section's content, and the nodes below move with it; the returned y is the final one.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"absolute path to the .canvas file"},title:{type:"string",description:"optional: section title; without one the rail shows the creation datetime"},y:{type:"number",description:"optional: canvas y where the section starts (snapped to the grid, must be \u2265 0); default is under the last section"}},required:["canvasPath"]}},{name:"canvas_remove_section",description:"Delete a section: the nodes and edges of the section are deleted with it (including the ones a fold hides). The topmost remaining section re-parks at the canvas origin, fold lists drop the removed ids, and sections fit their content.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"absolute path to the .canvas file"},ref:{type:"string",description:"S1, S2 \u2026 as printed by canvas_list, or the section id"}},required:["canvasPath","ref"]}},{name:"canvas_update_section",description:"Rename a section, bind or unbind its kernel, or fold it. Folding hides its nodes (they stay in the file, pinned to the section); unfolding grows the section back before releasing them, so the section below cannot adopt one. Sections then fit their content.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"absolute path to the .canvas file"},ref:{type:"string",description:"S1, S2 \u2026 as printed by canvas_list, or the section id"},title:{type:"string",description:"optional: new title; an empty string clears it"},kernelRef:{type:["string","null"],description:"optional: a kernel record id or display name, or a kernel node label/id; null unbinds"},folded:{type:"boolean",description:"optional: true folds the section, false unfolds it"}},required:["canvasPath","ref"]}},{name:"canvas_reflow_section",description:"Lay out a whole section again: the only write that moves more than the column it touches. Every node is put on a column, left to right \u2014 the code cells decide where the columns are, then every other node joins the nearest column that reaches it or starts its own (an output cell goes back to its pair's output slot; a kernel node stays where it is). Every column is packed (a node an edge holds on another node's row keeps that row), the columns are moved tight left to right one gap apart (the output slot is kept only after a column that has an output), and the columns are packed again. Sizes do not change; nothing is written when nothing moves. Sections fit their content afterwards.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"absolute path to the .canvas file"},ref:{type:"string",description:"S1, S2 \u2026 as printed by canvas_list, or the section id"}},required:["canvasPath","ref"]}},{name:"canvas_run_cell",description:`Run a code cell node on a Jupyter kernel and write its output to a linked cell node. Resolves the kernel from kernelRef, else the code node's bound-kernel edge, else the kernel bound to the node's section; the kernel must be live. First runs, in order, the cells upstream of it that have not run successfully yet; a failed one stops the chain. The reply ends with the first 500 characters of the stream output. A new output is placed in its pair's output column; the column below and the pairs to the right may move. ${Fi}`,inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"absolute path to the .canvas file"},cellRef:{type:"string",description:`label or id of the code node to run. ${In}`},kernelRef:{type:"string",description:"optional: a kernel record id or display name, or a kernel node label/id; defaults to the resolved one"}},required:["canvasPath","cellRef"]}},{name:"canvas_export_html",description:"Write the canvas as one self-contained HTML page that loads nothing from the network: every node at its canvas position and size with its label, sections as frames (folded ones drawn unfolded), edges with their labels, math (KaTeX, Typst), code cells in the skena.code.theme colours, output cells (html, images, plotly), knowledge nodes and markdown files in full, all fonts and images inlined. Read-only on the .canvas file. The page is rendered by the skena extension of the running VS Code window of this workspace; without one this tool says so.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},outPath:{type:"string",description:"Where to write the page: absolute, ~/..., or relative to the canvas's folder; default: next to the canvas, same name, .html. An existing file is overwritten; a .canvas file never is."}},required:["canvasPath"]}},{name:"canvas_post_message",description:'Send a message to the running page of an interactive html cell or an .html file node, without reloading it. The page receives it with skena.onMessage(fn) as fn(data) (messages that came before it called onMessage are handed to its first handler), or as a window message event whose data is { skena: "message", data } from its parent. While the canvas is not open the message waits in the skena extension of the VS Code window that has this workspace open, and goes to the page when the canvas opens; a window reload drops what waits. Needs that window running; without it this tool says so. Read-only on the .canvas file. The whiteboard of the block palette (an interactive html cell running Excalidraw) takes { type: "draw", elements: [Excalidraw element skeletons, or { type: "formula", x, y, latex }] }, { type: "clear" } and { type: "snapshot" }; it answers a snapshot with the event { type: "snapshot", image } (a PNG of everything on the board, white background), read with canvas_events a moment later, so freehand strokes can be seen. Its state key summary lists each element (type, position, size, text) for canvas_read.',inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},ref:{type:"string",description:`Label or id of an interactive html cell or an .html file node. ${In}`},data:{description:"The message: any JSON value, at most 256 KB as JSON"}},required:["canvasPath","ref","data"]}},{name:"canvas_events",description:"Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. A string in an event that is a base64 data: URL of an image (png, jpeg, gif, webp) is written to a file under the temp folder and shown as (image file: <path>): open that path with Read to see the picture. Read-only on the .canvas file.",inputSchema:{type:"object",properties:{canvasPath:{type:"string",description:"Path to the .canvas file"},since:{type:"number",description:"Only events numbered after this (default 0: all that are kept)"},ref:{type:"string",description:"Only the events of this node (label or id)"}},required:["canvasPath"]}}];function ns(e){process.stdout.write(JSON.stringify(e)+`
-`)}function An(e,t){ns({jsonrpc:"2.0",id:e??null,result:t})}function Ml(e,t,r){ns({jsonrpc:"2.0",id:e??null,error:{code:t,message:r}})}async function Cl(e){let{id:t,method:r,params:n}=e;if(r==="initialize"){An(t,{protocolVersion:"2024-11-05",capabilities:{tools:{}},serverInfo:{name:"skena",version:"1.0.0"}});return}if(r!=="notifications/initialized"){if(r==="tools/list"){An(t,{tools:ts});return}if(r==="tools/call"){let s=n?.name??"",o=n?.arguments??{};try{Al(s,o);let i;switch(s){case"canvas_list":i=await ol(o);break;case"canvas_read":i=await il(o);break;case"canvas_search":i=await al(o);break;case"canvas_edges":i=await dl(o);break;case"canvas_follow":i=await cl(o);break;case"canvas_add_node":i=await ll(o);break;case"canvas_update_node":i=await ul(o);break;case"canvas_add_knowledge":i=await fl(o);break;case"canvas_refresh_knowledge":i=await hl(o);break;case"canvas_remove_node":i=await gl(o);break;case"canvas_add_edge":i=await ml(o);break;case"canvas_update_edge":i=await yl(o);break;case"canvas_remove_edge":i=await wl(o);break;case"canvas_layout":i=await bl(o);break;case"canvas_create":i=await vl(o);break;case"canvas_pin_output":i=await kl(o);break;case"canvas_run_cell":i=await xl(o);break;case"canvas_add_section":i=await _l(o);break;case"canvas_remove_section":i=await Sl(o);break;case"canvas_update_section":i=await El(o);break;case"canvas_run_section":i=await Tl(o);break;case"canvas_reflow_section":i=await Nl(o);break;case"canvas_add_kernel":i=await Ol(o);break;case"canvas_remove_kernel":i=await $l(o);break;case"canvas_export_html":i=await Pl(o);break;case"canvas_post_message":i=await Il(o);break;case"canvas_events":i=await Rl(o);break;default:throw new Error(`Unknown tool: ${s}`)}An(t,{content:[{type:"text",text:i}]})}catch(i){let a=i instanceof Error?i.message:String(i);An(t,{content:[{type:"text",text:`Error: ${a}`}],isError:!0})}return}Ml(t,-32601,`Method not found: ${r}`)}}var na=Gi.createInterface({input:process.stdin,terminal:!1});na.on("line",e=>{let t=e.trim();if(!t)return;let r;try{r=JSON.parse(t)}catch{ns({jsonrpc:"2.0",id:null,error:{code:-32700,message:"Parse error"}});return}Cl(r).catch(n=>{process.stderr.write(`Skena MCP: unhandled error: ${n}
-`)})});na.on("close",()=>process.exit(0));process.stdin.resume();
+${n.text}`;
+      break;
+  }
+  return [
+    ...meta,
+    "",
+    "\u2500".repeat(60),
+    content,
+    "\u2500".repeat(60)
+  ].join("\n");
+}
+async function canvasSearch(args) {
+  const p = resolvePath(args.canvasPath);
+  const d = await readCanvas(p);
+  const query = args.query.toLowerCase();
+  const type = args.type;
+  const results = [];
+  for (const n of d.nodes) {
+    if (type && n.type !== type)
+      continue;
+    const haystack = [
+      n.nodeLabel ?? "",
+      n.tags?.join(" ") ?? "",
+      n.type === "text" ? n.text : "",
+      n.type === "file" ? n.file : "",
+      n.type === "link" ? n.url : "",
+      n.type === "group" ? n.label ?? "" : "",
+      n.type === "cell" ? n.content : "",
+      n.type === "code" ? n.code ?? "" : "",
+      n.type === "chat" ? n.title : "",
+      n.type === "portal" ? n.canvas : "",
+      n.type === "knowledge" ? `${n.title} ${n.text}` : "",
+      d.edges.filter((e) => e.fromNode === n.id || e.toNode === n.id).map((e) => e.label ?? "").join(" ")
+    ].join(" ").toLowerCase();
+    if (haystack.includes(query))
+      results.push(n);
+  }
+  if (results.length === 0)
+    return `No nodes match "${args.query}"`;
+  const lines = [`Found ${results.length} node(s) matching "${args.query}":`, ""];
+  for (const n of results) {
+    lines.push(`  ${(n.nodeLabel ?? n.id).padEnd(4)}  ${typeLabel(n).padEnd(10)}  ${nodeSnippet(n)}`);
+  }
+  return lines.join("\n");
+}
+async function canvasEdges(args) {
+  const p = resolvePath(args.canvasPath);
+  const d = await readCanvas(p);
+  const n = findNode(d, args.ref);
+  if (!n)
+    return `Node not found: ${args.ref}`;
+  const labelMap = new Map(d.nodes.map((nd) => [nd.id, nd.nodeLabel ?? nd.id.slice(0, 8)]));
+  const lines = [`Edges for ${n.nodeLabel ?? n.id}:`, ""];
+  const out = d.edges.filter((e) => e.fromNode === n.id);
+  const inn = d.edges.filter((e) => e.toNode === n.id);
+  if (!out.length && !inn.length)
+    return `No edges for ${n.nodeLabel ?? n.id}`;
+  for (const e of inn)
+    lines.push(`  \u2190  ${(labelMap.get(e.fromNode) ?? e.fromNode).padEnd(6)}  ${e.label ? `"${e.label}"` : "(no label)"}  [${e.fromSide ?? "?"} \u2192 ${e.toSide ?? "?"}]`);
+  for (const e of out)
+    lines.push(`  \u2192  ${(labelMap.get(e.toNode) ?? e.toNode).padEnd(6)}  ${e.label ? `"${e.label}"` : "(no label)"}  [${e.fromSide ?? "?"} \u2192 ${e.toSide ?? "?"}]`);
+  return lines.join("\n");
+}
+async function canvasFollow(args) {
+  const p = resolvePath(args.canvasPath);
+  const d = await readCanvas(p);
+  const n = findNode(d, args.ref);
+  if (!n)
+    return `Node not found: ${args.ref}`;
+  if (n.type === "file") {
+    if (n.file.startsWith("vault://")) {
+      const resolved = await resolveVaultUri(n.file, p);
+      if ("notConfigured" in resolved)
+        return `Vault URI: ${n.file}
+${resolved.notConfigured}`;
+      return `File path: ${resolved.fsPath}
+Vault URI: ${n.file}`;
+    }
+    const abs = path7.isAbsolute(n.file) ? n.file : path7.resolve(path7.dirname(p), n.file);
+    return `File path: ${abs}`;
+  }
+  if (n.type === "portal") {
+    if (n.canvas.startsWith("vault://")) {
+      const resolved = await resolveVaultUri(n.canvas, p);
+      if ("notConfigured" in resolved)
+        return `Vault URI: ${n.canvas}
+${resolved.notConfigured}`;
+      return `Sub-canvas path: ${resolved.fsPath}
+Vault URI: ${n.canvas}`;
+    }
+    const abs = path7.isAbsolute(n.canvas) ? n.canvas : path7.resolve(path7.dirname(p), n.canvas);
+    return `Sub-canvas path: ${abs}`;
+  }
+  if (n.type === "link") {
+    return `URL: ${n.url}`;
+  }
+  return `Node ${n.nodeLabel ?? n.id} (${n.type}) is not a file, portal, or link node`;
+}
+async function canvasAddNode(args) {
+  const p = resolvePath(args.canvasPath);
+  if (args.type !== void 0 && !ADD_NODE_TYPES.includes(args.type)) {
+    const elsewhere = args.type === "knowledge" ? " (a knowledge node: canvas_add_knowledge)" : args.type === "kernel" ? " (a kernel: canvas_add_kernel adds a kernel record)" : args.type === "group" ? " (the canvas does not show groups; a section holds a set of nodes: canvas_add_section)" : "";
+    return `error: unknown node type "${String(args.type)}" \u2014 canvas_add_node makes ${ADD_NODE_TYPES.join(", ")}${elsewhere}`;
+  }
+  const ref = args.type === "noderef" ? parseNodeRef(args.label === void 0 ? String(args.canvas ?? "") : `${String(args.canvas ?? "")}#${String(args.label)}`) : null;
+  if (args.type === "noderef" && !ref)
+    return "error: a noderef needs canvas (a path ending in .canvas) and label (the target node's label, e.g. N3, or a section's label, e.g. S3), or canvas as path.canvas#N3";
+  return withFileLock(p, async () => {
+    const d = await readCanvasOrEmpty(p);
+    const anchorRef = args.after ?? args.forkOf;
+    const anchor = anchorRef !== void 0 ? findNode(d, anchorRef) : void 0;
+    if (anchorRef !== void 0 && !anchor)
+      return `Node not found: ${anchorRef}`;
+    const type = args.type ?? (anchor?.type === "code" ? "code" : "text");
+    const dims = defaultDims(type, args.url);
+    const w = args.width !== void 0 ? snapGrid(args.width) : dims.w;
+    const sized = type === "code" && args.height === void 0 && typeof args.content === "string";
+    const h = sized ? codeCellHeight(estimateCodeNeedPx(args.content)) : args.height !== void 0 ? snapGrid(args.height) : dims.h;
+    let placed = null;
+    if (anchor) {
+      if (args.forkOf !== void 0 && anchor.type !== "code")
+        return "forkOf must be a code cell";
+      const around = sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], anchor.id) ?? toEngineNodes(d.nodes);
+      placed = args.after !== void 0 ? insertAfter(around, anchor.id) : forkOf(around, anchor.id, args.side ?? "right", w);
+      if (!placed)
+        return "a left fork does not fit before the origin";
+    }
+    const pos = placed ?? (args.x !== void 0 && args.y !== void 0 ? { x: args.x, y: args.y } : autoPlace(d.nodes, w, h));
+    const at = clampToOrigin(snapGrid(pos.x), placed ? pos.y : snapGrid(pos.y));
+    const base = {
+      id: uid(),
+      type,
+      x: at.x,
+      y: at.y,
+      width: w,
+      height: h,
+      createdBy: "ai",
+      ...args.color ? { color: args.color } : {},
+      ...args.tags ? { tags: args.tags } : {}
+    };
+    let newNode;
+    switch (type) {
+      case "text":
+        newNode = { ...base, type: "text", text: args.content ?? "" };
+        break;
+      case "cell": {
+        const interactive = args.interactive === true;
+        const format2 = interactive ? "html" : args.format ?? "markdown";
+        if (interactive && args.format !== void 0 && args.format !== "html")
+          return `interactive needs format html, not ${String(args.format)}`;
+        newNode = { ...base, type: "cell", format: format2, content: args.content ?? "", ...interactive ? { interactive: true } : {} };
+        break;
+      }
+      case "code":
+        newNode = { ...base, type: "code", code: args.content ?? "", language: "python" };
+        break;
+      case "file": {
+        const rawFile = args.file ?? "";
+        const fileUri = normalizeFileUri(rawFile, p);
+        newNode = { ...base, type: "file", file: fileUri };
+        break;
+      }
+      case "link":
+        newNode = { ...base, type: "link", url: args.url ?? "" };
+        break;
+      case "portal":
+        newNode = { ...base, type: "portal", canvas: args.canvas ?? "" };
+        break;
+      case "noderef":
+        newNode = { ...base, type: "noderef", canvas: noderefCanvasPath(ref.canvas, p), label: ref.label, ...args.title ? { title: args.title } : {} };
+        break;
+      default:
+        newNode = { ...base, type: "text", text: args.content ?? "" };
+    }
+    const labeled = assignLabel(newNode, d.nodes);
+    const before = geomOf(d);
+    d.nodes.push(labeled);
+    if (anchor && d.metadata?.sections)
+      d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, anchor.id, labeled.id) };
+    const report = {};
+    const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : void 0, anchor && args.after !== void 0 ? [labeled.id] : []);
+    Object.assign(d, applyLaneFit(d, Date.now(), own));
+    const moved = movedLabels(d, before, [labeled.id]);
+    await writeCanvas(p, d);
+    const final = d.nodes.find((n) => n.id === labeled.id) ?? labeled;
+    const lines = [
+      `Created node ${labeled.nodeLabel} (id: ${labeled.id})`,
+      `Type: ${type}`,
+      `Position: (${final.x}, ${final.y})  Size: ${final.width}\xD7${final.height}`
+    ];
+    if (anchor && (args.x !== void 0 || args.y !== void 0))
+      lines.push(`x/y ignored: placed ${args.after !== void 0 ? "after" : "as a fork of"} ${anchor.nodeLabel ?? anchor.id}`);
+    if (moved.length)
+      lines.push(`Moved: ${moved.join(", ")}`);
+    if (report.capped)
+      lines.push(CAPPED_NOTE);
+    lines.push(`Canvas: ${p}`);
+    return lines.join("\n");
+  });
+}
+async function canvasUpdateNode(args) {
+  const fields = Object.keys(args).filter((k) => k !== "canvasPath" && k !== "ref");
+  if (fields.length === 0)
+    return `Nothing changed: canvas_update_node got no field to change (${changeFields("canvas_update_node")})`;
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const n = findNode(d, args.ref);
+    if (!n)
+      return `Node not found: ${args.ref}`;
+    if (args.content !== void 0 && n.type !== "text" && n.type !== "cell" && n.type !== "code" && n.type !== "knowledge") {
+      return `Nothing changed: a ${n.type} node has no content to set`;
+    }
+    const idx = d.nodes.indexOf(n);
+    const updated = { ...n };
+    if (args.content !== void 0) {
+      if (n.type === "knowledge")
+        return "content is not settable on a knowledge node \u2014 use canvas_add_knowledge";
+      if (n.type === "text")
+        updated.text = args.content;
+      if (n.type === "cell")
+        updated.content = args.content;
+      if (n.type === "code")
+        updated.code = args.content;
+    }
+    if (args.interactive !== void 0) {
+      if (n.type !== "cell" || n.format !== "html")
+        return "interactive is settable on an html cell only";
+      if (args.interactive === true)
+        updated.interactive = true;
+      else
+        delete updated.interactive;
+    }
+    if (args.state !== void 0) {
+      if (n.type !== "cell" && n.type !== "file")
+        return "state is settable on an html cell or an .html file node only";
+      if (args.state === null)
+        delete updated.state;
+      else if (!isFrameState(args.state))
+        return "state must be an object of string values (key \u2192 string), or null";
+      else if (JSON.stringify(args.state).length > FRAME_STATE_LIMIT)
+        return `state is over ${FRAME_STATE_LIMIT / 1024} KB`;
+      else
+        updated.state = args.state;
+    }
+    if (args.tags !== void 0)
+      updated.tags = args.tags;
+    if (args.color !== void 0)
+      updated.color = args.color;
+    if (args.label !== void 0)
+      updated.nodeLabel = args.label;
+    const at = clampToOrigin(
+      args.x !== void 0 ? snapGrid(args.x) : updated.x,
+      args.y !== void 0 ? snapGrid(args.y) : updated.y
+    );
+    if (args.x !== void 0)
+      updated.x = at.x;
+    if (args.y !== void 0)
+      updated.y = at.y;
+    if (args.width !== void 0)
+      updated.width = snapGrid(args.width);
+    if (args.height !== void 0)
+      updated.height = snapGrid(args.height);
+    let resized = false;
+    if (n.type === "code" && args.height === void 0 && args.content !== void 0 && args.content !== n.code) {
+      updated.height = codeCellHeight(estimateCodeNeedPx(args.content));
+      resized = updated.height !== n.height;
+    }
+    const isOutput = d.nodes.some((o) => o.type === "code" && o.outputNodeId === n.id);
+    const clamped = [];
+    if (isOutput && updated.width > OUTPUT_MAX_W) {
+      updated.width = OUTPUT_MAX_W;
+      clamped.push(`width to ${OUTPUT_MAX_W}`);
+    }
+    if (isOutput && updated.height > OUTPUT_MAX_H) {
+      updated.height = OUTPUT_MAX_H;
+      clamped.push(`height to ${OUTPUT_MAX_H}`);
+    }
+    const before = geomOf(d);
+    d.nodes[idx] = updated;
+    const geom = args.x !== void 0 || args.y !== void 0 || args.width !== void 0 || args.height !== void 0 || resized;
+    const report = {};
+    const own = geom ? applyEngine(d, [updated.id], [], report) : /* @__PURE__ */ new Map();
+    Object.assign(d, applyLaneFit(d, Date.now(), own));
+    const moved = geom ? movedLabels(d, before, [updated.id]) : [];
+    await writeCanvas(p, d);
+    return `Updated node ${updated.nodeLabel ?? updated.id}` + (clamped.length ? ` \u2014 output cell clamped: ${clamped.join(", ")}` : "") + (moved.length ? ` \u2014 moved ${moved.join(", ")}` : "") + (report.capped ? ` \u2014 ${CAPPED_NOTE}` : "");
+  });
+}
+async function canvasAddKnowledge(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvasOrEmpty(p);
+    const anchorRef = args.after;
+    const anchor = anchorRef !== void 0 ? findNode(d, anchorRef) : void 0;
+    if (anchorRef !== void 0 && !anchor)
+      return `Node not found: ${anchorRef}`;
+    const w = NODE_SIZE.knowledge.w;
+    const h = NODE_SIZE.knowledge.h;
+    const server = args.server ?? "";
+    const uri = args.uri ?? "";
+    let placed = null;
+    if (anchor) {
+      const around = sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], anchor.id) ?? toEngineNodes(d.nodes);
+      placed = insertAfter(around, anchor.id);
+    }
+    const pos = placed ?? (args.x !== void 0 && args.y !== void 0 ? { x: args.x, y: args.y } : autoPlace(d.nodes, w, h));
+    const at = clampToOrigin(snapGrid(pos.x), placed ? pos.y : snapGrid(pos.y));
+    const node = {
+      id: uid(),
+      type: "knowledge",
+      x: at.x,
+      y: at.y,
+      width: w,
+      height: h,
+      server,
+      uri,
+      title: args.title ?? "",
+      text: args.text ?? "",
+      fetchedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      createdBy: "ai"
+    };
+    const labeled = assignLabel(node, d.nodes);
+    const before = geomOf(d);
+    d.nodes.push(labeled);
+    if (anchor && d.metadata?.sections)
+      d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, anchor.id, labeled.id) };
+    const report = {};
+    const own = applyEngine(d, [labeled.id], [], report, anchor ? { id: anchor.id, joining: [labeled.id] } : void 0, anchor ? [labeled.id] : []);
+    Object.assign(d, applyLaneFit(d, Date.now(), own));
+    const moved = movedLabels(d, before, [labeled.id]);
+    await writeCanvas(p, d);
+    const final = d.nodes.find((n) => n.id === labeled.id) ?? labeled;
+    const lines = [
+      `Created node ${labeled.nodeLabel} (id: ${labeled.id})`,
+      "Type: knowledge",
+      `Source: ${server} ${uri}`,
+      `Position: (${final.x}, ${final.y})  Size: ${final.width}\xD7${final.height}`
+    ];
+    if (anchor && (args.x !== void 0 || args.y !== void 0))
+      lines.push(`x/y ignored: placed after ${anchor.nodeLabel ?? anchor.id}`);
+    if (moved.length)
+      lines.push(`Moved: ${moved.join(", ")}`);
+    if (report.capped)
+      lines.push(CAPPED_NOTE);
+    lines.push(`Canvas: ${p}`);
+    return lines.join("\n");
+  });
+}
+var KNOWLEDGE_EPOCH = "1970-01-01T00:00:00.000Z";
+async function canvasRefreshKnowledge(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const n = findNode(d, args.ref);
+    if (!n)
+      return `Node not found: ${args.ref}`;
+    if (n.type !== "knowledge")
+      return `Node ${n.nodeLabel ?? n.id} is not a knowledge node`;
+    n.fetchedAt = KNOWLEDGE_EPOCH;
+    await writeCanvas(p, d);
+    return `Marked ${n.nodeLabel ?? n.id} for refresh on the next open`;
+  });
+}
+async function canvasRemoveNode(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const refs = Array.isArray(args.ref) ? args.ref : [args.ref];
+    const toRemove = /* @__PURE__ */ new Set();
+    const labels = [];
+    for (const ref of refs) {
+      const n = findNode(d, ref);
+      if (n) {
+        toRemove.add(n.id);
+        labels.push(n.nodeLabel ?? n.id);
+      }
+    }
+    if (toRemove.size === 0)
+      return `No nodes found for: ${refs.join(", ")}`;
+    const holes = columnsOfDeleted(d.nodes, d.metadata?.sections ?? [], toRemove);
+    const before = geomOf(d);
+    d.nodes = d.nodes.filter((n) => !toRemove.has(n.id));
+    d.edges = d.edges.filter((e) => !toRemove.has(e.fromNode) && !toRemove.has(e.toNode));
+    if (d.metadata?.sections)
+      d.metadata = { ...d.metadata, sections: pruneFoldedIds(d.metadata.sections, toRemove) };
+    const report = {};
+    const own = applyEngine(d, [], holes, report);
+    Object.assign(d, applyLaneFit(d, Date.now(), own));
+    const moved = movedLabels(d, before);
+    await writeCanvas(p, d);
+    return `Removed ${toRemove.size} node(s): ${labels.join(", ")}` + (moved.length ? ` \u2014 moved ${moved.join(", ")}` : "") + (report.capped ? ` \u2014 ${CAPPED_NOTE}` : "");
+  });
+}
+async function canvasAddEdge(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const fn = findNode(d, args.from);
+    const tn = findNode(d, args.to);
+    if (!fn)
+      return `Source node not found: ${args.from}`;
+    if (!tn)
+      return `Target node not found: ${args.to}`;
+    const edge = {
+      id: `edge-${uid()}`,
+      fromNode: fn.id,
+      fromSide: args.fromSide ?? "right",
+      toNode: tn.id,
+      toSide: args.toSide ?? "left",
+      toEnd: "arrow",
+      ...args.label ? { label: args.label } : {},
+      ...args.color ? { color: args.color } : {}
+    };
+    d.edges.push({ ...edge, keepRow: keepRowOf(holdSection(d, edge), d.edges, edge) });
+    await writeCanvas(p, d);
+    return `Connected ${fn.nodeLabel ?? fn.id} \u2192 ${tn.nodeLabel ?? tn.id}  (edge id: ${edge.id})`;
+  });
+}
+async function canvasUpdateEdge(args) {
+  if (Object.keys(args).every((k) => k === "canvasPath" || k === "ref"))
+    return `Nothing changed: canvas_update_edge got no field to change (${changeFields("canvas_update_edge")})`;
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const e = findEdge(d, args.ref);
+    if (!e)
+      return `Edge not found: ${JSON.stringify(args.ref)}`;
+    const around = holdSection(d, e);
+    const was = ridersOf(around, [e]).has(e.toNode);
+    const newSides = args.fromSide !== void 0 && args.fromSide !== (e.fromSide ?? "right") || args.toSide !== void 0 && args.toSide !== (e.toSide ?? "left");
+    if (args.label !== void 0)
+      e.label = args.label;
+    if (args.color !== void 0)
+      e.color = args.color;
+    if (args.fromSide !== void 0)
+      e.fromSide = args.fromSide;
+    if (args.toSide !== void 0)
+      e.toSide = args.toSide;
+    if (newSides)
+      e.keepRow = keepRowOf(around, d.edges, e);
+    const before = geomOf(d);
+    const report = {};
+    if (was && !ridersOf(around, [e]).has(e.toNode)) {
+      Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, [e.toNode], [], report)));
+    }
+    const moved = movedLabels(d, before);
+    await writeCanvas(p, d);
+    return `Updated edge ${e.id}` + (moved.length ? ` \u2014 moved ${moved.join(", ")}` : "") + (report.capped ? ` \u2014 ${CAPPED_NOTE}` : "");
+  });
+}
+async function canvasRemoveEdge(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const e = findEdge(d, args.ref);
+    if (!e)
+      return `Edge not found: ${JSON.stringify(args.ref)}`;
+    const around = sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], e.toNode) ?? toEngineNodes(d.nodes);
+    const released = ridersOf(around, [e]).has(e.toNode);
+    d.edges = d.edges.filter((x) => x.id !== e.id);
+    const before = geomOf(d);
+    const report = {};
+    if (released)
+      Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, [e.toNode], [], report)));
+    const moved = movedLabels(d, before);
+    await writeCanvas(p, d);
+    return `Removed edge ${e.id}` + (moved.length ? ` \u2014 moved ${moved.join(", ")}` : "") + (report.capped ? ` \u2014 ${CAPPED_NOTE}` : "");
+  });
+}
+async function canvasLayout(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const items = Array.isArray(args.nodes) ? args.nodes : [];
+    const done = [];
+    const missing = [];
+    const movers = [];
+    const before = geomOf(d);
+    for (const it of items) {
+      const n = findNode(d, it.ref);
+      if (!n) {
+        missing.push(String(it.ref));
+        continue;
+      }
+      const at = clampToOrigin(
+        it.x !== void 0 ? snapGrid(it.x) : n.x,
+        it.y !== void 0 ? snapGrid(it.y) : n.y
+      );
+      if (it.x !== void 0)
+        n.x = at.x;
+      if (it.y !== void 0)
+        n.y = at.y;
+      if (it.width !== void 0)
+        n.width = snapGrid(it.width);
+      if (it.height !== void 0)
+        n.height = snapGrid(it.height);
+      if (it.x !== void 0 || it.y !== void 0 || it.width !== void 0 || it.height !== void 0)
+        movers.push(n.id);
+      done.push(n.nodeLabel ?? n.id);
+    }
+    const report = {};
+    Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, movers, [], report)));
+    const moved = movedLabels(d, before, movers);
+    await writeCanvas(p, d);
+    return `Laid out ${done.length} node(s): ${done.join(", ")}` + (moved.length ? ` \u2014 moved ${moved.join(", ")}` : "") + (missing.length ? ` \u2014 not found: ${missing.join(", ")}` : "") + (report.capped ? ` \u2014 ${CAPPED_NOTE}` : "");
+  });
+}
+async function canvasCreate(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    await fs5.mkdir(path7.dirname(p), { recursive: true });
+    try {
+      await withCanvasLock(p, "mcp", () => createCanvasJson(p, JSON.stringify({ nodes: [], edges: [] }, null, 2)));
+    } catch (e) {
+      if (e instanceof CanvasExists)
+        return `Canvas already exists: ${p}`;
+      throw e;
+    }
+    return `Created empty canvas: ${p}`;
+  });
+}
+async function canvasPinOutput(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const format2 = args.format ?? "html";
+    const content = args.content ?? "";
+    const W = CELL_SIZE.w, H = CELL_SIZE.h;
+    let geom = { x: 0, y: 0, width: W, height: H };
+    let sourceNode;
+    if (args.sourceRef) {
+      sourceNode = findNode(d, args.sourceRef);
+      if (sourceNode) {
+        const around = sourceNode.type === "code" && !ownedOutputId(d.nodes, d.edges, sourceNode) ? sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], sourceNode.id) : null;
+        const slot = around && placeOutput(around, sourceNode.id);
+        geom = slot ?? { ...outputCellGeom(d.metadata?.sections ?? [], sourceNode, 60), width: W, height: H };
+      }
+    }
+    if (!sourceNode)
+      geom = { ...autoPlace(d.nodes, W, H), width: W, height: H };
+    const cell = {
+      id: uid(),
+      type: "cell",
+      ...geom,
+      format: format2,
+      content,
+      createdBy: "ai",
+      ...args.tags ? { tags: args.tags } : {}
+    };
+    const labeled = assignLabel(cell, d.nodes);
+    const before = geomOf(d);
+    d.nodes.push(labeled);
+    let edgeId = "";
+    let pinEdge;
+    if (sourceNode) {
+      const edge = {
+        id: `edge-pin-${uid()}`,
+        fromNode: sourceNode.id,
+        fromSide: "right",
+        toNode: labeled.id,
+        toSide: "left",
+        toEnd: "arrow",
+        label: args.edgeLabel ?? nowLabel()
+      };
+      edgeId = edge.id;
+      pinEdge = edge;
+    }
+    const adopted = sourceNode?.type === "code" && !ownedOutputId(d.nodes, d.edges, sourceNode);
+    if (adopted)
+      sourceNode.outputNodeId = labeled.id;
+    if (sourceNode && d.metadata?.sections)
+      d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, sourceNode.id, labeled.id) };
+    if (pinEdge)
+      d.edges.push({ ...pinEdge, keepRow: keepRowOf(sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], sourceNode.id, [labeled.id]) ?? toEngineNodes(d.nodes), d.edges, pinEdge) });
+    const report = {};
+    const own = applyEngine(d, [adopted || !sourceNode ? labeled.id : sourceNode.id], [], report, sourceNode ? { id: sourceNode.id, joining: [labeled.id] } : void 0);
+    Object.assign(d, applyLaneFit(d, Date.now(), own));
+    const moved = movedLabels(d, before, [labeled.id]);
+    await writeCanvas(p, d);
+    const lines = [`Pinned output as cell node ${labeled.nodeLabel} (id: ${labeled.id})`];
+    if (sourceNode)
+      lines.push(`Connected from ${sourceNode.nodeLabel ?? sourceNode.id} with edge "${d.edges.find((e) => e.id === edgeId)?.label}"`);
+    if (moved.length)
+      lines.push(`Moved: ${moved.join(", ")}`);
+    if (report.capped)
+      lines.push(CAPPED_NOTE);
+    lines.push(`Canvas: ${p}`);
+    return lines.join("\n");
+  });
+}
+function loadKernelServers(canvasPath) {
+  const dirs = [workspaceDirAbove(path7.dirname(canvasPath)), workspaceDirAbove(process.cwd())].filter((d, i, all) => d !== null && all.indexOf(d) === i);
+  const settings = dirs.length ? dirs.flatMap((d) => ["settings.local.json", "settings.json"].map((f) => readSettingsSync(path7.join(d, ".vscode", f)))) : [{ file: ".vscode settings", problem: `no .vscode folder at or above ${path7.dirname(canvasPath)} or ${process.cwd()}` }];
+  return pickKernelServers(process.env.SKENA_JUPYTER_KERNELS, settings, process.env);
+}
+async function runCellCore(d, cell, kernel, kernelId, server, p, ipc) {
+  const startRes = await persistViaHost(ipc, p, { phase: "start", cellNodeId: cell.id, kernelNodeId: kernel.id, kernelId });
+  const hostOwns = startRes.handled;
+  const owned = ownedOutputId(d.nodes, d.edges, cell);
+  const outId = hostOwns ? startRes.outputNodeId ?? owned ?? uid() : owned ?? uid();
+  if (!hostOwns) {
+    cell.lastStatus = "running";
+    await writeCanvas(p, d);
+  }
+  const around = sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], cell.id);
+  const outPrev = d.nodes.find((n) => n.id === outId && n.type === "cell");
+  const outGeom = (around && placeOutput(around, cell.id, outPrev ? { w: outPrev.width, h: outPrev.height } : void 0)) ?? outputCellGeom(d.metadata?.sections ?? [], cell);
+  const outEdge = { id: `e-${outId}`, fromNode: cell.id, fromSide: "right", toNode: outId, toSide: "left", toEnd: "arrow" };
+  let lastPost = 0;
+  const postFrame = (partial) => {
+    if (!ipc)
+      return;
+    if (!hasVisibleOutput(partial))
+      return;
+    const { format: format3, content: content2 } = renderOutput(partial);
+    const message = {
+      type: "runOutput",
+      codeNodeId: cell.id,
+      lastStatus: "running",
+      kernelNodeId: kernel.id,
+      kernelId,
+      source: "mcp",
+      outputNode: { id: outId, type: "cell", format: format3, content: content2, ...outGeom, createdBy: "ai" },
+      edge: outEdge
+    };
+    void fetch(`http://127.0.0.1:${ipc.port}/delta`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-skena-token": ipc.token },
+      body: JSON.stringify({ canvasPath: p, message })
+    }).catch(() => {
+    });
+  };
+  const onDelta = (partial) => {
+    const now = Date.now();
+    if (now - lastPost >= 350) {
+      lastPost = now;
+      postFrame(partial);
+    }
+  };
+  const ids = { msgId: crypto.randomUUID(), session: crypto.randomUUID(), date: (/* @__PURE__ */ new Date()).toISOString() };
+  let out;
+  try {
+    out = await executeCell(server, kernelId, cell.code, ids, onDelta);
+  } catch (e) {
+    if (hostOwns) {
+      await persistViaHost(ipc, p, { phase: "done", cellNodeId: cell.id, kernelNodeId: kernel.id, kernelId, outputNodeId: outId, status: "error", output: null });
+    } else {
+      cell.lastStatus = "error";
+      cell.lastRun = Date.now();
+      await writeCanvas(p, d);
+    }
+    return { status: "error", outLabel: "(error)", streamText: "", moved: [], capped: false, error: e instanceof Error ? e.message : String(e) };
+  }
+  const { format: format2, content } = renderOutput(out);
+  const hasOutput = hasVisibleOutput(out);
+  let outLabel = "(no output)";
+  let moved = [];
+  const report = {};
+  if (hostOwns) {
+    await persistViaHost(ipc, p, {
+      phase: "done",
+      cellNodeId: cell.id,
+      kernelNodeId: kernel.id,
+      kernelId,
+      outputNodeId: outId,
+      status: out.status === "error" ? "error" : "ok",
+      output: hasOutput ? { format: format2, content } : null
+    });
+    cell.lastStatus = out.status === "error" ? "error" : "ok";
+    cell.lastRun = Date.now();
+    if (hasOutput)
+      cell.outputNodeId = outId;
+    outLabel = hasOutput ? outId : "(no output)";
+  } else {
+    cell.lastStatus = out.status === "error" ? "error" : "ok";
+    cell.lastRun = Date.now();
+    const before = geomOf(d);
+    let own = /* @__PURE__ */ new Map();
+    if (hasOutput) {
+      const existing = d.nodes.find((n) => n.id === outId && n.type === "cell");
+      if (existing) {
+        existing.format = format2;
+        existing.content = content;
+        if (!d.edges.some((e) => e.fromNode === cell.id && e.toNode === outId))
+          d.edges.push(outEdge);
+        outLabel = existing.nodeLabel ?? existing.id;
+      } else {
+        const outNode = { id: outId, type: "cell", format: format2, content, ...outGeom, createdBy: "ai" };
+        const labeled = assignLabel(outNode, d.nodes);
+        d.nodes.push(labeled);
+        d.edges.push(outEdge);
+        cell.outputNodeId = outId;
+        if (d.metadata?.sections)
+          d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, cell.id, outId) };
+        own = applyEngine(d, [outId], [], report, { id: cell.id, joining: [outId] });
+        outLabel = labeled.nodeLabel ?? labeled.id;
+      }
+    }
+    Object.assign(d, applyLaneFit(d, Date.now(), own));
+    moved = movedLabels(d, before);
+    await writeCanvas(p, d);
+    if (ipc) {
+      const message = hasOutput ? { type: "runOutput", codeNodeId: cell.id, lastStatus: cell.lastStatus, kernelNodeId: kernel.id, kernelId, source: "mcp", outputNode: { id: outId, type: "cell", format: format2, content, ...outGeom, createdBy: "ai" }, edge: outEdge } : { type: "runOutput", codeNodeId: cell.id, lastStatus: cell.lastStatus, kernelNodeId: kernel.id, kernelId, source: "mcp" };
+      void fetch(`http://127.0.0.1:${ipc.port}/delta`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-skena-token": ipc.token },
+        body: JSON.stringify({ canvasPath: p, message })
+      }).catch(() => {
+      });
+    }
+  }
+  return { status: cell.lastStatus, outLabel, moved, capped: report.capped === true, streamText: out.streamText, error: out.error };
+}
+function kernelByRef(d, ref) {
+  const n = findNode(d, ref);
+  return kernelById(d, ref) ?? (d.metadata?.kernels?.find((k) => k.displayName === ref) ?? null) ?? (n?.type === "kernel" ? kernelById(d, n.id) : null);
+}
+function prepareRun(d, p, cell, kernelRef) {
+  let kernel = kernelRef ? kernelByRef(d, kernelRef) : null;
+  if (kernelRef && !kernel)
+    return `error: no kernel matches "${kernelRef}" \u2014 a record id or display name, or a kernel node label/id`;
+  if (!kernel) {
+    const kid = resolveCellKernel(cell.id, cellKernelView(d));
+    kernel = kid ? kernelById(d, kid) : null;
+  }
+  if (!kernel)
+    return "error: no kernel bound to this cell \u2014 connect it to a kernel node, or bind a kernel to its section from the rail";
+  const lookup = loadKernelServers(p);
+  const server = lookup.servers.find((s) => s.name === kernel.server);
+  if (!server)
+    return unknownServerText(kernel.server, lookup);
+  if (!kernel.kernelId)
+    return "error: kernel has no live kernelId (open the canvas so Skena starts it)";
+  return { kernel, kernelId: kernel.kernelId, server, ipc: extensionRelay(p) };
+}
+async function canvasRunCell(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const cell = findNode(d, args.cellRef);
+    if (!cell || cell.type !== "code")
+      return `error: ${args.cellRef} is not a code node`;
+    const prep = prepareRun(d, p, cell, args.kernelRef);
+    if (typeof prep === "string")
+      return prep;
+    const { kernel, kernelId, server, ipc } = prep;
+    const upstream = upstreamCellsForRun(cell.id, cellKernelView(d));
+    const ran = [];
+    for (const upId of upstream) {
+      const up = d.nodes.find((n) => n.id === upId && n.type === "code");
+      if (!up || up.lastStatus === "ok")
+        continue;
+      const r = await runCellCore(d, up, kernel, kernelId, server, p, ipc);
+      ran.push(`${up.nodeLabel ?? up.id}:${r.status}`);
+      if (r.status === "error") {
+        return `error: upstream ${up.nodeLabel ?? up.id} failed \u2014 ${r.error ?? ""} (ran ${ran.join(", ")})`;
+      }
+    }
+    const cellNow = d.nodes.find((n) => n.id === cell.id);
+    const kernelNow = kernelById(d, kernel.id);
+    if (!cellNow || !kernelNow)
+      return "error: cell or kernel vanished during the upstream run";
+    const res = await runCellCore(d, cellNow, kernelNow, kernelId, server, p, ipc);
+    const prefix = ran.length ? `(upstream ${ran.join(", ")}) ` : "";
+    return `${prefix}ran ${cellNow.nodeLabel ?? cellNow.id} on ${kernelNow.server} \u2192 ${res.outLabel}: ${res.status}${res.moved.length ? ` \u2014 moved ${res.moved.join(", ")}` : ""}${res.capped ? ` \u2014 ${CAPPED_NOTE}` : ""}${res.error ? " \u2014 " + res.error : ""}
+${res.streamText.slice(0, 500)}`;
+  });
+}
+async function canvasAddSection(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvasOrEmpty(p);
+    const lanes = d.metadata?.sections ?? [];
+    const now = Date.now();
+    let next;
+    if (args.y !== void 0) {
+      const y = args.y;
+      next = insertLaneAt(lanes, y, now);
+      if (next === lanes) {
+        return y < 0 ? "error: y must be \u2265 0" : `error: a section already starts at y=${snapGrid(y)}`;
+      }
+    } else {
+      const last = deriveLanes(d.nodes, lanes).at(-1);
+      let y = 0;
+      if (last) {
+        const hidden = new Set(last.folded ?? []);
+        const visible = d.nodes.filter((n) => last.memberIds.includes(n.id) && !hidden.has(n.id));
+        y = last.top + sectionTargetHeight(last, visible);
+      }
+      next = insertLaneAt(lanes, y, now);
+      if (next === lanes)
+        return `error: a section already starts at y=${snapGrid(y)}`;
+    }
+    const created = next.find((l) => !lanes.includes(l));
+    if (created && typeof args.title === "string" && args.title)
+      created.title = args.title;
+    d.metadata = { ...d.metadata, sections: next };
+    Object.assign(d, applyLaneFit(d, now));
+    await writeCanvas(p, d);
+    const shown = deriveLanes(d.nodes, d.metadata?.sections ?? []).find((l) => l.id === created?.id);
+    return `Created section ${shown?.label ?? "S?"} (id ${created?.id}) at y=${shown?.top ?? created?.y}`;
+  });
+}
+async function canvasRemoveSection(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const lanes = d.metadata?.sections ?? [];
+    const lane = sectionByRef(lanes, args.ref);
+    if (!lane)
+      return `error: no section matches ${args.ref}`;
+    const derived = deriveLanes(d.nodes, lanes).find((l) => l.id === lane.id);
+    const label = derived?.label ?? lane.id;
+    const doomed = new Set(derived?.memberIds ?? []);
+    d.nodes = d.nodes.filter((n) => !doomed.has(n.id));
+    d.edges = d.edges.filter((e) => !doomed.has(e.fromNode) && !doomed.has(e.toNode));
+    const kept = parkFirstLaneAtOrigin(pruneFoldedIds(lanes.filter((l) => l.id !== lane.id), doomed));
+    if (kept.length)
+      d.metadata = { ...d.metadata, sections: kept };
+    else {
+      const { sections: _none, ...rest } = d.metadata ?? {};
+      d.metadata = rest;
+    }
+    Object.assign(d, applyLaneFit(d, Date.now()));
+    await writeCanvas(p, d);
+    return `Removed section ${label} and ${doomed.size} node(s)`;
+  });
+}
+async function canvasUpdateSection(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    let lanes = d.metadata?.sections ?? [];
+    const lane = sectionByRef(lanes, args.ref);
+    if (!lane)
+      return `error: no section matches ${args.ref}`;
+    const label = deriveLanes(d.nodes, lanes).find((l) => l.id === lane.id)?.label ?? lane.id;
+    const changed = [];
+    if (typeof args.title === "string") {
+      const t = args.title;
+      lanes = lanes.map((l) => {
+        if (l.id !== lane.id)
+          return l;
+        const { title: _drop, ...rest } = l;
+        return t ? { ...rest, title: t } : rest;
+      });
+      changed.push(t ? `title "${t}"` : "title cleared");
+    }
+    if (args.kernelRef !== void 0) {
+      if (args.kernelRef === null) {
+        lanes = lanes.map((l) => {
+          if (l.id !== lane.id)
+            return l;
+          const { kernelId: _unbound, ...rest } = l;
+          return rest;
+        });
+        changed.push("kernel unbound");
+      } else {
+        const k = kernelByRef(d, args.kernelRef);
+        if (!k)
+          return `error: no kernel matches "${args.kernelRef}" \u2014 a record id or display name, or a kernel node label/id`;
+        lanes = lanes.map((l) => l.id === lane.id ? { ...l, kernelId: k.id } : l);
+        changed.push(`kernel ${k.displayName ?? k.id}`);
+      }
+    }
+    let foldNoop = false;
+    if (args.folded !== void 0) {
+      if (args.folded) {
+        const next = foldLane(lanes, d.nodes, lane.id);
+        foldNoop = next === lanes;
+        changed.push(foldNoop ? "already folded" : `folded (${next.find((l) => l.id === lane.id)?.folded?.length ?? 0} node(s) hidden)`);
+        lanes = next;
+      } else {
+        const u = unfoldLane(lanes, d.nodes, lane.id);
+        foldNoop = u.lanes === lanes;
+        if (foldNoop)
+          changed.push("already unfolded");
+        else {
+          d.nodes = d.nodes.map((n) => u.nodeShifts[n.id] ? { ...n, y: n.y + u.nodeShifts[n.id] } : n);
+          lanes = u.lanes;
+          changed.push("unfolded");
+        }
+      }
+    }
+    if (changed.length === 0)
+      return "error: nothing to update \u2014 supply title, kernelRef or folded";
+    if (foldNoop && changed.length === 1)
+      return `Section ${label}: ${changed[0]}`;
+    d.metadata = { ...d.metadata, sections: lanes };
+    Object.assign(d, applyLaneFit(d, Date.now()));
+    await writeCanvas(p, d);
+    return `Updated section ${label}: ${changed.join(", ")}`;
+  });
+}
+async function canvasReflowSection(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const lanes = d.metadata?.sections ?? [];
+    const lane = sectionByRef(lanes, args.ref);
+    if (!lane)
+      return `error: no section matches ${args.ref}`;
+    const derived = deriveLanes(d.nodes, lanes).find((l) => l.id === lane.id);
+    const label = derived?.label ?? lane.id;
+    const members = new Set(derived?.memberIds ?? []);
+    const around = toEngineNodes(d.nodes.filter((n) => members.has(n.id)));
+    const patches = reflowSection(around, { riders: ridersOf(around, d.edges) });
+    const count = Object.keys(patches).length;
+    if (count === 0)
+      return `Reflowed ${label}: nothing moved`;
+    const own = sectionMembership(d.nodes, lanes, { sectionId: lane.id });
+    d.nodes = applyPatchesToCanvas(d.nodes, patches);
+    Object.assign(d, applyLaneFit(d, Date.now(), own));
+    await writeCanvas(p, d);
+    return `Reflowed ${label}: ${count} node(s) moved`;
+  });
+}
+async function canvasRunSection(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const lanes = d.metadata?.sections ?? [];
+    const lane = sectionByRef(lanes, args.ref);
+    if (!lane)
+      return `error: no section matches ${args.ref}`;
+    const label = deriveLanes(d.nodes, lanes).find((l) => l.id === lane.id)?.label ?? lane.id;
+    const order = memberCodeCellsInRunOrder(d.nodes, lanes, lane.id);
+    if (order.length === 0)
+      return `error: no code cells in ${label}`;
+    const ran = [];
+    const moved = [];
+    let capped = false;
+    for (const cellId of order) {
+      const cell = d.nodes.find((n) => n.id === cellId && n.type === "code");
+      if (!cell)
+        continue;
+      const prep = prepareRun(d, p, cell);
+      if (typeof prep === "string")
+        return `${prep}${ran.length ? ` (ran ${ran.join(", ")})` : ""}`;
+      const r = await runCellCore(d, cell, prep.kernel, prep.kernelId, prep.server, p, prep.ipc);
+      ran.push(`${cell.nodeLabel ?? cell.id}:${r.status}`);
+      for (const m of r.moved)
+        if (!moved.includes(m))
+          moved.push(m);
+      capped ||= r.capped;
+      if (r.status === "error")
+        return `error: ${cell.nodeLabel ?? cell.id} failed \u2014 ${r.error ?? ""} (ran ${ran.join(", ")})`;
+    }
+    return `ran ${ran.join(", ")}` + (moved.length ? ` \u2014 moved ${moved.join(", ")}` : "") + (capped ? ` \u2014 ${CAPPED_NOTE}` : "");
+  });
+}
+async function canvasAddKernel(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const lookup = loadKernelServers(p);
+    const server = lookup.servers.find((s) => s.name === args.server);
+    if (!server)
+      return unknownServerText(String(args.server), lookup);
+    const spec = args.spec;
+    let kernelId;
+    if (args.start !== false) {
+      try {
+        kernelId = (await startKernel(server, spec ?? "python3")).id;
+      } catch (e) {
+        return `error: failed to start kernel on ${server.name}: ${e instanceof Error ? e.message : String(e)}`;
+      }
+    }
+    const existing = (d.metadata?.kernels?.length ?? 0) + d.nodes.filter((n) => n.type === "kernel").length;
+    const record = {
+      id: `k-${Date.now().toString(36)}`,
+      server: server.name,
+      ...spec ? { spec } : {},
+      displayName: args.displayName ?? spec ?? "kernel",
+      ...kernelId ? { kernelId } : {},
+      colorIndex: nextKernelColorIndex(existing)
+    };
+    let bound = "";
+    let sections = d.metadata?.sections;
+    if (args.bindSection !== void 0) {
+      const lane = sectionByRef(sections ?? [], args.bindSection);
+      if (!lane)
+        return `error: no section matches ${args.bindSection}`;
+      sections = (sections ?? []).map((l) => l.id === lane.id ? { ...l, kernelId: record.id } : l);
+      bound = `, bound to ${deriveLanes(d.nodes, sections).find((l) => l.id === lane.id)?.label ?? lane.id}`;
+    }
+    d.metadata = { ...d.metadata, kernels: [...d.metadata?.kernels ?? [], record], ...sections ? { sections } : {} };
+    Object.assign(d, applyLaneFit(d, Date.now()));
+    await writeCanvas(p, d);
+    return `Added kernel ${record.id} (${record.displayName}) on ${server.name}, live id ${kernelId ?? "(not started)"}${bound}`;
+  });
+}
+async function canvasRemoveKernel(args) {
+  const p = resolvePath(args.canvasPath);
+  return withFileLock(p, async () => {
+    const d = await readCanvas(p);
+    const ref = args.ref;
+    const rec = d.metadata?.kernels?.find((k) => k.id === ref || k.displayName === ref);
+    if (!rec) {
+      const n = findNode(d, ref);
+      if (n?.type === "kernel")
+        return `error: ${ref} is a kernel node; remove it with canvas_remove_node`;
+      return `error: no kernel record matches ${ref} \u2014 a record id or display name`;
+    }
+    const server = loadKernelServers(p).servers.find((s) => s.name === rec.server);
+    if (server && rec.kernelId) {
+      try {
+        await shutdownKernel(server, rec.kernelId);
+      } catch {
+      }
+    }
+    const bound = new Set(resolveKernelCellsInCanvas(rec.id, cellKernelView(d)));
+    for (const n of d.nodes) {
+      if (n.type === "code" && bound.has(n.id))
+        n.lastStatus = void 0;
+    }
+    d.metadata = {
+      ...d.metadata,
+      kernels: d.metadata?.kernels?.filter((k) => k.id !== rec.id),
+      // - drop the key rather than persisting `kernelId: undefined` on the lane
+      sections: d.metadata?.sections?.map((l) => {
+        if (l.kernelId !== rec.id)
+          return l;
+        const { kernelId: _unbound, ...rest } = l;
+        return rest;
+      })
+    };
+    Object.assign(d, applyLaneFit(d, Date.now()));
+    await writeCanvas(p, d);
+    return `Removed kernel ${rec.id} (${rec.displayName ?? "kernel"}); ${bound.size} cell(s) un-run`;
+  });
+}
+var NO_EXPORT_HOST = "no running skena extension found for this workspace. The page is rendered by the extension, which has Typst, the code theme setting and the knowledge server token: open the workspace in VS Code, open any .canvas in it once (that starts skena), and call this again.";
+function extensionRelay(canvasPath) {
+  const fromEnv = parseRunIpc(process.env.SKENA_RUN_IPC);
+  if (fromEnv)
+    return fromEnv;
+  const dirs = [workspaceDirAbove(path7.dirname(canvasPath)), process.cwd()].filter((d) => !!d);
+  for (const dir of dirs) {
+    const ipc = parseRunIpc(readEndpoint(dir) ?? void 0);
+    if (ipc)
+      return ipc;
+  }
+  return null;
+}
+var EXPORT_WAIT_MS = 30 * 6e4;
+var NO_CHANNEL_HOST = "no running skena extension found for this workspace. Messages and events go through the extension of the VS Code window that has this workspace open: open it there (any .canvas starts skena) and call this again.";
+async function channelCall(canvasPath, route, body) {
+  const relay = extensionRelay(canvasPath);
+  if (!relay)
+    throw new Error(NO_CHANNEL_HOST);
+  let res;
+  try {
+    res = await fetch(`http://127.0.0.1:${relay.port}${route}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-skena-token": relay.token },
+      body: JSON.stringify({ canvasPath, ...body }),
+      signal: AbortSignal.timeout(1e4)
+    });
+  } catch {
+    throw new Error(NO_CHANNEL_HOST);
+  }
+  if (!res.ok)
+    throw new Error(`the skena extension of this window refused the request (${res.status}); it may be older than this MCP server: install the skena VSIX this server came with and reload the window`);
+  return res.json();
+}
+function hasLivePage(n) {
+  return n.type === "cell" && n.format === "html" && n.interactive === true || n.type === "file" && /\.html?$/i.test(n.file);
+}
+async function canvasPostMessage(args) {
+  const p = resolvePath(args.canvasPath);
+  const d = await readCanvas(p);
+  const n = findNode(d, args.ref);
+  if (!n)
+    return `Node not found: ${args.ref}`;
+  if (!hasLivePage(n))
+    return `Nothing sent: ${n.nodeLabel ?? n.id} has no live page \u2014 only an interactive html cell or an .html file node takes messages`;
+  if (args.data === void 0)
+    return "Nothing sent: data is required";
+  const r = await channelCall(p, "/node-message", { nodeId: n.id, data: args.data });
+  if (r.error)
+    throw new Error(r.error);
+  return r.state === "delivered" ? `Sent to ${n.nodeLabel ?? n.id}: the canvas is open; its page gets it now, or as soon as it is drawn and ready` : `Queued for ${n.nodeLabel ?? n.id}: the canvas is not open; its page gets it when the canvas opens`;
+}
+async function canvasEvents(args) {
+  const p = resolvePath(args.canvasPath);
+  const since = typeof args.since === "number" ? args.since : 0;
+  let nodeId;
+  if (args.ref !== void 0) {
+    const n = findNode(await readCanvas(p), args.ref);
+    if (!n)
+      return `Node not found: ${args.ref}`;
+    nodeId = n.id;
+  }
+  const r = await channelCall(p, "/node-events", { since, ...nodeId ? { nodeId } : {} });
+  const writes = [];
+  const lines = r.events.map((e) => {
+    let k = 0;
+    const data = replaceImages(e.data, (mimeType, base64) => {
+      const file = path7.join(EVENT_IMAGE_DIR, `${path7.basename(p, ".canvas")}-${e.seq}-${++k}.${mimeType.slice("image/".length)}`);
+      writes.push(fs5.mkdir(EVENT_IMAGE_DIR, { recursive: true }).then(() => fs5.writeFile(file, Buffer.from(base64, "base64"))));
+      return `(image file: ${file})`;
+    });
+    return JSON.stringify({ seq: e.seq, at: e.at, node: e.label ?? e.nodeId, data });
+  });
+  await Promise.all(writes);
+  return [`${r.events.length} event(s) after ${since}; next since: ${r.last}`, ...lines].join("\n");
+}
+var EVENT_IMAGE_DIR = path7.join(os4.tmpdir(), `skena-images-${os4.userInfo().username}`);
+async function canvasExportHtml(args) {
+  const canvasPath = resolvePath(String(args.canvasPath ?? ""));
+  if (!canvasPath.endsWith(".canvas"))
+    throw new Error(`not a .canvas file: ${canvasPath}`);
+  await fs5.access(canvasPath);
+  const outPath = typeof args.outPath === "string" && args.outPath.trim() ? path7.resolve(path7.dirname(canvasPath), expandHome2(args.outPath.trim())) : void 0;
+  if (outPath === canvasPath)
+    throw new Error(`not writing the page to ${outPath}: it is the canvas being exported`);
+  if (outPath && /\.canvas$/i.test(outPath))
+    throw new Error(`not writing the page to ${outPath}: that is a .canvas file`);
+  const ipc = extensionRelay(canvasPath);
+  if (!ipc)
+    throw new Error(NO_EXPORT_HOST);
+  const res = await postExport(ipc.port, ipc.token, { canvasPath, outPath }, EXPORT_WAIT_MS);
+  if (res.kind === "unreachable")
+    throw new Error(NO_EXPORT_HOST);
+  if (res.kind === "closed")
+    throw new Error(`the skena extension closed the connection before it answered (${res.message}): was the VS Code window closed or reloaded? Call this again once it is open.`);
+  if (res.kind === "timeout") {
+    const target = outPath ?? path7.join(path7.dirname(canvasPath), `${path7.basename(canvasPath, ".canvas")}.html`);
+    throw new Error(`the export is still running in VS Code (no answer after ${EXPORT_WAIT_MS / 6e4} min); the page appears at ${target} when it is done.`);
+  }
+  if (res.status === 403)
+    throw new Error("the skena extension of this workspace refused the export: it may be older than this MCP script; reload the VS Code window");
+  if (res.status !== 200)
+    throw new Error(`the skena extension answered HTTP ${res.status}`);
+  const reply = JSON.parse(res.body);
+  if (!reply.ok)
+    throw new Error(reply.error);
+  const missing = reply.missing.length ? `
+${reply.missing.length} images could not be read and show their address instead:
+${reply.missing.slice(0, 20).join("\n")}` : "";
+  return `Exported ${reply.nodes} nodes and ${reply.edges} edges to ${reply.outPath} (${(reply.bytes / 1e6).toFixed(1)} MB).${missing}`;
+}
+function changeFields(name) {
+  const tool = TOOLS.find((t) => t.name === name);
+  return Object.keys(tool?.inputSchema?.properties ?? {}).filter((k) => k !== "canvasPath" && k !== "ref").join(", ");
+}
+function unknownKeys(value, schema, at) {
+  const known = schema.properties ?? {};
+  const out = [];
+  for (const [k, v] of Object.entries(value)) {
+    const sub = known[k];
+    if (!sub) {
+      out.push(`${at}${k}`);
+      continue;
+    }
+    if (sub.properties && v && typeof v === "object" && !Array.isArray(v))
+      out.push(...unknownKeys(v, sub, `${at}${k}.`));
+    if (sub.items?.properties && Array.isArray(v))
+      v.forEach((item, i) => {
+        if (item && typeof item === "object")
+          out.push(...unknownKeys(item, sub.items, `${at}${k}[${i}].`));
+      });
+  }
+  return out;
+}
+function checkArgs(name, args) {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool)
+    return;
+  const schema = tool.inputSchema;
+  const bad = unknownKeys(args, schema, "");
+  if (bad.length === 0)
+    return;
+  throw new Error(`${name} does not take ${bad.join(", ")} \u2014 nothing was changed. It takes: ${Object.keys(schema.properties ?? {}).join(", ")}`);
+}
+var TOOLS = [
+  {
+    name: "canvas_list",
+    description: 'List all nodes and edges on a canvas. Returns node labels (N1, J3, etc.), types, and content previews. Use these labels to reference nodes in other tools. A code cell that has an output ends its line with "(output: C5)", and that output cell with "(output of: E6)". Lists the sections (S1\u2026, their y, kernel and title) when the canvas has any. Lists the kernel records (id, name, server, live id) when the canvas has any. A group entry in the file is listed as "group (not shown)", by its id when it has no label: the canvas keeps it but does not show it, lay it out or count it in a section.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Absolute, workspace-relative, or ~/... path to the .canvas file" }
+      },
+      required: ["canvasPath"]
+    }
+  },
+  {
+    name: "canvas_read",
+    description: 'Read the full content and metadata of a canvas node by its label (e.g. N1, J3) or node ID. A code cell that has an output gets an "Output: C5 (id: \u2026)" line naming that output cell; an output cell gets an "Output of: E6 (id: \u2026)" line naming its code cell. An edge alone does not say which cell is an output.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { type: "string", description: "Node label (N1, J3, etc.) or full node ID" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_search",
+    description: "Search for canvas nodes whose labels, content, filenames, tags, or the labels of their edges contain a query string (case-insensitive).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        query: { type: "string", description: "Search string (case-insensitive)" },
+        type: { type: "string", description: "Optional: filter by node type (text, file, cell, link, portal, etc.)" }
+      },
+      required: ["canvasPath", "query"]
+    }
+  },
+  {
+    name: "canvas_edges",
+    description: "List all edges (connections) going to or from a specific node.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { type: "string", description: "Node label or ID" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_follow",
+    description: "Resolve a file or portal node to its filesystem path so you can read its contents. File nodes return their absolute path; portal nodes return the sub-canvas path; link nodes return their URL.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { type: "string", description: "Node label or ID of a file, portal, or link node" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_add_node",
+    description: `Add a new node to the canvas: text (default), code, cell, file, link, portal or noderef; any other type is refused with an error (a group too: the canvas does not show groups, a section does that job). The node is marked as AI-created (\u{1F916} badge) and assigned a label. Default sizes are the ones the canvas UI gives a new node: text ${NODE_SIZE.text.w}\xD7${NODE_SIZE.text.h}, code ${NODE_SIZE.code.w}\xD7${NODE_SIZE.code.h} (a code cell with content is as tall as its lines need, ${CODE_HEIGHT_RANGE}), cell ${CELL_SIZE.w}\xD7${CELL_SIZE.h}, file ${NODE_SIZE.file.w}\xD7${NODE_SIZE.file.h}, link ${NODE_SIZE.link.w}\xD7${NODE_SIZE.link.h} (a link to a YouTube video ${YOUTUBE_NODE.w}\xD7${YOUTUBE_NODE.h}, room for its thumbnail), portal ${NODE_SIZE.portal.w}\xD7${NODE_SIZE.portal.h}, noderef ${NODEREF_SIZE.w}\xD7${NODEREF_SIZE.h}; a supplied width or height is snapped to the grid. A noderef points at a node or a section in another canvas: canvas (the target .canvas file) and label (the target node's label, e.g. N3, or a section's label, e.g. S3 \u2014 S followed by digits always names a section), or canvas alone as path.canvas#N3, plus an optional title. Opening a section reference unfolds that section and focuses its first node. Position defaults to the right of all existing nodes. after puts the new node under any node, in that node's own column (the type defaults to code under a code cell, else to a text note); forkOf names a code cell: on side right the new node goes on that cell's row in the nearest column past its output column that holds a code cell (under the cell's own output when it would overlap it), else it starts a new column pair right of the cell's pair; on side left it starts a new column pair left of the cell's column; both ignore x/y. Whatever the placement, the layout engine then packs the column the node landed in and pushes the column pairs to its right and the notes it covers out of the way \u2014 never across a section boundary. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates are snapped to the grid and clamped to the canvas origin.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        type: { type: "string", description: `Node type: ${ADD_NODE_TYPES.join(", ")}; text is the default (code under a code cell)` },
+        content: { type: "string", description: "Text of a text note or a cell, or the code of a code node" },
+        format: { type: "string", description: "Cell format: markdown (default), html, image" },
+        interactive: { type: "boolean", description: "cell only: an html page whose <script>s run, in a sandboxed frame (no access to the canvas, other nodes or VS Code); scripts may load from cdnjs, jsdelivr and unpkg. Its localStorage is kept in the node and shown by canvas_read as State. Implies format html" },
+        file: { type: "string", description: "File path for file nodes (vault:// URI, or a path; an absolute one under the canvas folder is stored relative to it)" },
+        url: { type: "string", description: "URL for link nodes" },
+        canvas: { type: "string", description: "portal: path of the target canvas relative to this canvas's folder, stored as given. noderef: the target .canvas \u2014 absolute (stored relative to the workspace folder, as Copy node reference writes it) or relative to the workspace folder \u2014 or the whole reference path.canvas#N3" },
+        label: { type: "string", description: "noderef: the target node's label (N3, E10) or a section's label (S3)" },
+        title: { type: "string", description: "noderef: optional text shown under the reference" },
+        tags: { type: "array", items: { type: "string" }, description: "Optional tags for search/organisation" },
+        color: { type: "string", description: "Node accent color: 1=red, 2=orange, 3=yellow, 4=green, 5=cyan, 6=purple" },
+        x: { type: "number", description: "X position (auto-placed if omitted; ignored with after/forkOf)" },
+        y: { type: "number", description: "Y position (auto-placed if omitted; ignored with after/forkOf)" },
+        width: { type: "number", description: "Width in canvas units, snapped to the grid (default: the UI size for the type)" },
+        height: { type: "number", description: `Height in canvas units, snapped to the grid (default: the UI size for the type; a code cell with content is sized to the lines it holds, ${CODE_HEIGHT_RANGE})` },
+        after: { type: "string", description: "Label or id of any node: place the new node one gap below it in the same column (type defaults to code under a code cell, else text)" },
+        forkOf: { type: "string", description: "Label or id of a code cell: the new node goes on its row beside it (see the tool description; type defaults to code)" },
+        side: { type: "string", description: "forkOf side: right (default) or left; a left fork that would start before the canvas origin is refused" }
+      },
+      required: ["canvasPath"]
+    }
+  },
+  {
+    name: "canvas_update_node",
+    description: `Update an existing node: content, tags, color, label, and/or move/resize it. Partial \u2014 only supplied fields change. content sets the text of a text note, the content of a cell or the code of a code cell; other types ignore it and a knowledge node refuses it. Code content that CHANGES the cell's text, with no explicit height, re-sizes it to the lines it now holds (grows or shrinks, ${CODE_HEIGHT_RANGE}) and counts as a resize; re-sending the same text re-sizes nothing, so a height set by hand is kept. Move/resize uses absolute canvas coordinates and runs the layout engine: the node's column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. An output cell is clamped to ${OUTPUT_MAX_W} wide by ${OUTPUT_MAX_H} high so it cannot overlap the pair to its right. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates and sizes are snapped to the grid; coordinates are clamped to the canvas origin.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { type: "string", description: `Node label or ID to update. ${ID_OVER_LABEL}` },
+        content: { type: "string", description: "New text of a text note or a cell, or new code of a code cell" },
+        tags: { type: "array", items: { type: "string" }, description: "Replace tags list" },
+        color: { type: "string", description: "New accent color (1-6)" },
+        label: { type: "string", description: "Override the node label (e.g. rename N5 to N1); not checked against the labels already in use" },
+        interactive: { type: "boolean", description: "html cell only: true runs its page's scripts in a sandboxed frame, false shows it as plain html again" },
+        state: { type: ["object", "null"], additionalProperties: { type: "string" }, description: "html cell or .html file node: replace what its page keeps in localStorage (key \u2192 string); null clears it. The open page starts again with it" },
+        x: { type: "number", description: "Move: absolute x (left)" },
+        y: { type: "number", description: "Move: absolute y (top)" },
+        width: { type: "number", description: "Resize: width" },
+        height: { type: "number", description: `Resize: height (omit it and code content that CHANGES the text re-sizes the cell to the lines it now holds, ${CODE_HEIGHT_RANGE})` }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_add_knowledge",
+    description: "Put a result you read from a knowledge server on the canvas as a knowledge node: the server name, the source URI, the title and the text you read, cached in the node so it reads offline. This server holds no knowledge-server token and never calls one \u2014 search the knowledge server yourself and pass the text you got back. The node is marked AI-created and assigned a W label; the canvas refreshes it from its server on a later open. Placement and the layout engine work as in canvas_add_node: `after` puts the node one gap below any node in that node's column and ignores x/y, otherwise x/y (snapped and clamped to the canvas origin) or a free slot right of everything; the column then packs, the pairs to its right are pushed clear, and the sections grow or shrink to fit.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        server: { type: "string", description: "Name of the knowledge server the result came from (a skena.knowledge.servers entry, e.g. crtx)" },
+        uri: { type: "string", description: "Source URI as the server gave it (e.g. crtx://crtx/projects/skena.md#state); the canvas refreshes the node from it" },
+        title: { type: "string", description: "Title shown in the node header" },
+        text: { type: "string", description: "The markdown text you read from the server, cached in the node" },
+        after: { type: "string", description: "Label or id of any node: place the new node one gap below it in the same column" },
+        x: { type: "number", description: "X position (auto-placed if omitted; ignored with after)" },
+        y: { type: "number", description: "Y position (auto-placed if omitted; ignored with after)" }
+      },
+      required: ["canvasPath", "server", "uri", "title", "text"]
+    }
+  },
+  {
+    name: "canvas_refresh_knowledge",
+    description: "Mark a knowledge node stale so the canvas fetches its text again the next time it is opened. This server has no knowledge-server token, so it cannot fetch the text itself \u2014 it only dates the node back. To replace the text now, read the source yourself and add a new node with canvas_add_knowledge.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { type: "string", description: "Label (W1, W2\u2026) or id of the knowledge node" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_create",
+    description: "Create a new empty .canvas file (with parent directories). No-op if it already exists.",
+    inputSchema: {
+      type: "object",
+      properties: { canvasPath: { type: "string", description: "Path to the .canvas file to create" } },
+      required: ["canvasPath"]
+    }
+  },
+  {
+    name: "canvas_layout",
+    description: "Batch move/resize many nodes in one file write. Each item: { ref, x?, y?, width?, height? } (partial, absolute coordinates). Every moved node runs the layout engine over its section: its column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates are snapped to the grid and clamped to the canvas origin.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        nodes: {
+          type: "array",
+          description: "Nodes to position",
+          items: {
+            type: "object",
+            properties: {
+              ref: { type: "string", description: "Node label or ID" },
+              x: { type: "number" },
+              y: { type: "number" },
+              width: { type: "number" },
+              height: { type: "number" }
+            },
+            required: ["ref"]
+          }
+        }
+      },
+      required: ["canvasPath", "nodes"]
+    }
+  },
+  {
+    name: "canvas_update_edge",
+    description: "Update an existing edge: label, color, and/or handle sides. Partial. ref is an edge id, or { from, to } node labels/ids (either optional).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { oneOf: [{ type: "string" }, { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } }], description: "Edge id, or { from, to } node refs" },
+        label: { type: "string", description: "New edge label" },
+        color: { type: "string", description: "Edge color (1-6)" },
+        fromSide: { type: "string", description: "Source handle: top, right, bottom, left" },
+        toSide: { type: "string", description: "Target handle: top, left, bottom, right" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_remove_edge",
+    description: "Delete an edge. ref is an edge id, or { from, to } node labels/ids (either optional).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { oneOf: [{ type: "string" }, { type: "object", properties: { from: { type: "string" }, to: { type: "string" } } }], description: "Edge id, or { from, to } node refs" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_remove_node",
+    description: "Delete one or more nodes from the canvas (also removes their connected edges). The column each deleted node sat in closes the hole it left (a deleted output counts for its code cell's column). A code cell's output is deleted only when it is named too; deleting a kernel node does not shut its kernel down. Sections fit their content.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }], description: `Node label, node ID, or array of labels/IDs to delete. ${ID_OVER_LABEL}` }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_add_edge",
+    description: "Connect two canvas nodes with a directed edge.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        from: { type: "string", description: "Source node label or ID" },
+        to: { type: "string", description: "Target node label or ID" },
+        label: { type: "string", description: "Optional edge label text" },
+        fromSide: { type: "string", description: "Source handle: top, right (default), bottom, left" },
+        toSide: { type: "string", description: "Target handle: top, left (default), bottom, right" },
+        color: { type: "string", description: "Edge color (1-6)" }
+      },
+      required: ["canvasPath", "from", "to"]
+    }
+  },
+  {
+    name: "canvas_pin_output",
+    description: `Pin a content snippet (analysis result, notebook output, HTML table, image) as a cell node on the canvas. With sourceRef it is connected from that node by an edge labelled with the date and time (or edgeLabel). Pinned onto a code cell that has no output yet, it becomes that cell's output: it is placed in the pair's output column, and the column below and the pairs to the right may move. Pinned onto any other node, or a code cell that already has an output, it is a ${CELL_SIZE.w}\xD7${CELL_SIZE.h} cell beside the source; with no source, right of all existing nodes.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        content: { type: "string", description: "Content to pin (markdown text, HTML string, or base64 image data URI)" },
+        format: { type: "string", description: "Content format: html (default), markdown, image" },
+        sourceRef: { type: "string", description: "Optional: label/ID of the node this output came from (notebook, analysis). Creates an edge." },
+        edgeLabel: { type: "string", description: "Label for the connecting edge (defaults to current timestamp yy-mm-dd hh:mm)" },
+        tags: { type: "array", items: { type: "string" }, description: "Optional tags" }
+      },
+      required: ["canvasPath", "content"]
+    }
+  },
+  {
+    name: "canvas_run_section",
+    description: "Run every code cell of a section in run order (top to bottom, then left to right), each on its own resolved kernel, whether it has run before or not, stopping at the first error. Needs a live kernel on a server this process can find, as canvas_run_cell does. A new output is placed in its pair's output column; the column below and the pairs to the right may move.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "absolute path to the .canvas file" },
+        ref: { type: "string", description: "S1, S2 \u2026 as printed by canvas_list, or the section id" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_add_kernel",
+    description: `Add a kernel record to the canvas (the kind a section binds, not a kernel node). By default it starts the kernel on the Jupyter server at once, as the rail's "New kernel\u2026" does, so cells can run on it immediately. ${KERNEL_SERVERS_TEXT}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "absolute path to the .canvas file" },
+        server: { type: "string", description: "name of a Jupyter server this process can find (see the tool description), e.g. a skena.jupyter.kernels[].name" },
+        spec: { type: "string", description: "optional: kernelspec to launch, default python3; remembered so a restart reuses the same environment" },
+        displayName: { type: "string", description: "optional: name shown in the rail; defaults to the spec" },
+        bindSection: { type: "string", description: "optional: section to bind it to (S1, S2 \u2026 or the section id)" },
+        start: { type: "boolean", description: "optional: start the kernel now, default true" }
+      },
+      required: ["canvasPath", "server"]
+    }
+  },
+  {
+    name: "canvas_remove_kernel",
+    description: "Remove a kernel record: shut it down if it is live and its server can be found, unbind every section that named it, and un-run the cells that ran on it (its namespace is gone with it). A kernel NODE is removed with canvas_remove_node instead.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "absolute path to the .canvas file" },
+        ref: { type: "string", description: "kernel record id or display name" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_add_section",
+    description: "Add a section (a horizontal lane; a node belongs to the lane whose range holds its top edge). Without y it goes under the last section's fitted range, as the rail's + does; with y it is snapped to the grid and inserted there, splitting the lane it lands in \u2014 nodes stay where they are and membership follows y. The section is fitted like every other write: a y inside the empty part of the section above is pulled up to that section's content, and the nodes below move with it; the returned y is the final one.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "absolute path to the .canvas file" },
+        title: { type: "string", description: "optional: section title; without one the rail shows the creation datetime" },
+        y: { type: "number", description: "optional: canvas y where the section starts (snapped to the grid, must be \u2265 0); default is under the last section" }
+      },
+      required: ["canvasPath"]
+    }
+  },
+  {
+    name: "canvas_remove_section",
+    description: "Delete a section: the nodes and edges of the section are deleted with it (including the ones a fold hides). The topmost remaining section re-parks at the canvas origin, fold lists drop the removed ids, and sections fit their content.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "absolute path to the .canvas file" },
+        ref: { type: "string", description: "S1, S2 \u2026 as printed by canvas_list, or the section id" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_update_section",
+    description: "Rename a section, bind or unbind its kernel, or fold it. Folding hides its nodes (they stay in the file, pinned to the section); unfolding grows the section back before releasing them, so the section below cannot adopt one. Sections then fit their content.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "absolute path to the .canvas file" },
+        ref: { type: "string", description: "S1, S2 \u2026 as printed by canvas_list, or the section id" },
+        title: { type: "string", description: "optional: new title; an empty string clears it" },
+        kernelRef: { type: ["string", "null"], description: "optional: a kernel record id or display name, or a kernel node label/id; null unbinds" },
+        folded: { type: "boolean", description: "optional: true folds the section, false unfolds it" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_reflow_section",
+    description: "Lay out a whole section again: the only write that moves more than the column it touches. Every node is put on a column, left to right \u2014 the code cells decide where the columns are, then every other node joins the nearest column that reaches it or starts its own (an output cell goes back to its pair's output slot; a kernel node stays where it is). Every column is packed (a node an edge holds on another node's row keeps that row), the columns are moved tight left to right one gap apart (the output slot is kept only after a column that has an output), and the columns are packed again. Sizes do not change; nothing is written when nothing moves. Sections fit their content afterwards.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "absolute path to the .canvas file" },
+        ref: { type: "string", description: "S1, S2 \u2026 as printed by canvas_list, or the section id" }
+      },
+      required: ["canvasPath", "ref"]
+    }
+  },
+  {
+    name: "canvas_run_cell",
+    description: `Run a code cell node on a Jupyter kernel and write its output to a linked cell node. Resolves the kernel from kernelRef, else the code node's bound-kernel edge, else the kernel bound to the node's section; the kernel must be live. First runs, in order, the cells upstream of it that have not run successfully yet; a failed one stops the chain. The reply ends with the first 500 characters of the stream output. A new output is placed in its pair's output column; the column below and the pairs to the right may move. ${KERNEL_SERVERS_TEXT}`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "absolute path to the .canvas file" },
+        cellRef: { type: "string", description: `label or id of the code node to run. ${ID_OVER_LABEL}` },
+        kernelRef: { type: "string", description: "optional: a kernel record id or display name, or a kernel node label/id; defaults to the resolved one" }
+      },
+      required: ["canvasPath", "cellRef"]
+    }
+  },
+  {
+    name: "canvas_export_html",
+    description: "Write the canvas as one self-contained HTML page that loads nothing from the network: every node at its canvas position and size with its label, sections as frames (folded ones drawn unfolded), edges with their labels, math (KaTeX, Typst), code cells in the skena.code.theme colours, output cells (html, images, plotly), knowledge nodes and markdown files in full, all fonts and images inlined. Read-only on the .canvas file. The page is rendered by the skena extension of the running VS Code window of this workspace; without one this tool says so.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        outPath: { type: "string", description: "Where to write the page: absolute, ~/..., or relative to the canvas's folder; default: next to the canvas, same name, .html. An existing file is overwritten; a .canvas file never is." }
+      },
+      required: ["canvasPath"]
+    }
+  },
+  {
+    name: "canvas_post_message",
+    description: 'Send a message to the running page of an interactive html cell or an .html file node, without reloading it. The page receives it with skena.onMessage(fn) as fn(data) (messages that came before it called onMessage are handed to its first handler), or as a window message event whose data is { skena: "message", data } from its parent. While the canvas is not open the message waits in the skena extension of the VS Code window that has this workspace open, and goes to the page when the canvas opens; a window reload drops what waits. Needs that window running; without it this tool says so. Read-only on the .canvas file. The whiteboard of the block palette (an interactive html cell running Excalidraw) takes { type: "draw", elements: [Excalidraw element skeletons, or { type: "formula", x, y, latex }] }, { type: "clear" } and { type: "snapshot" }; it answers a snapshot with the event { type: "snapshot", image } (a PNG of everything on the board, white background), read with canvas_events a moment later, so freehand strokes can be seen. Its state key summary lists each element (type, position, size, text) for canvas_read.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        ref: { type: "string", description: `Label or id of an interactive html cell or an .html file node. ${ID_OVER_LABEL}` },
+        data: { description: "The message: any JSON value, at most 256 KB as JSON" }
+      },
+      required: ["canvasPath", "ref", "data"]
+    }
+  },
+  {
+    name: "canvas_events",
+    description: "Read the events the pages of a canvas sent with skena.send(data) (interactive html cells, .html file nodes): one JSON line per event, {seq, at, node, data}, oldest first, after the number given as since. The first line gives the number to pass as since next time, so polling returns only new events. The skena extension of the VS Code window that has this workspace open keeps the last 1000 per canvas, in memory: a window reload drops them. A string in an event that is a base64 data: URL of an image (png, jpeg, gif, webp) is written to a file under the temp folder and shown as (image file: <path>): open that path with Read to see the picture. Read-only on the .canvas file.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        canvasPath: { type: "string", description: "Path to the .canvas file" },
+        since: { type: "number", description: "Only events numbered after this (default 0: all that are kept)" },
+        ref: { type: "string", description: "Only the events of this node (label or id)" }
+      },
+      required: ["canvasPath"]
+    }
+  }
+];
+function send(msg) {
+  process.stdout.write(JSON.stringify(msg) + "\n");
+}
+function ok(id, result) {
+  send({ jsonrpc: "2.0", id: id ?? null, result });
+}
+function err(id, code, message) {
+  send({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
+}
+async function dispatch(msg) {
+  const { id, method, params } = msg;
+  if (method === "initialize") {
+    ok(id, {
+      protocolVersion: "2024-11-05",
+      capabilities: { tools: {} },
+      serverInfo: { name: "skena", version: "1.0.0" }
+    });
+    return;
+  }
+  if (method === "notifications/initialized")
+    return;
+  if (method === "tools/list") {
+    ok(id, { tools: TOOLS });
+    return;
+  }
+  if (method === "tools/call") {
+    const name = params?.name ?? "";
+    const args = params?.arguments ?? {};
+    try {
+      checkArgs(name, args);
+      let text;
+      switch (name) {
+        case "canvas_list":
+          text = await canvasList(args);
+          break;
+        case "canvas_read":
+          text = await canvasRead(args);
+          break;
+        case "canvas_search":
+          text = await canvasSearch(args);
+          break;
+        case "canvas_edges":
+          text = await canvasEdges(args);
+          break;
+        case "canvas_follow":
+          text = await canvasFollow(args);
+          break;
+        case "canvas_add_node":
+          text = await canvasAddNode(args);
+          break;
+        case "canvas_update_node":
+          text = await canvasUpdateNode(args);
+          break;
+        case "canvas_add_knowledge":
+          text = await canvasAddKnowledge(args);
+          break;
+        case "canvas_refresh_knowledge":
+          text = await canvasRefreshKnowledge(args);
+          break;
+        case "canvas_remove_node":
+          text = await canvasRemoveNode(args);
+          break;
+        case "canvas_add_edge":
+          text = await canvasAddEdge(args);
+          break;
+        case "canvas_update_edge":
+          text = await canvasUpdateEdge(args);
+          break;
+        case "canvas_remove_edge":
+          text = await canvasRemoveEdge(args);
+          break;
+        case "canvas_layout":
+          text = await canvasLayout(args);
+          break;
+        case "canvas_create":
+          text = await canvasCreate(args);
+          break;
+        case "canvas_pin_output":
+          text = await canvasPinOutput(args);
+          break;
+        case "canvas_run_cell":
+          text = await canvasRunCell(args);
+          break;
+        case "canvas_add_section":
+          text = await canvasAddSection(args);
+          break;
+        case "canvas_remove_section":
+          text = await canvasRemoveSection(args);
+          break;
+        case "canvas_update_section":
+          text = await canvasUpdateSection(args);
+          break;
+        case "canvas_run_section":
+          text = await canvasRunSection(args);
+          break;
+        case "canvas_reflow_section":
+          text = await canvasReflowSection(args);
+          break;
+        case "canvas_add_kernel":
+          text = await canvasAddKernel(args);
+          break;
+        case "canvas_remove_kernel":
+          text = await canvasRemoveKernel(args);
+          break;
+        case "canvas_export_html":
+          text = await canvasExportHtml(args);
+          break;
+        case "canvas_post_message":
+          text = await canvasPostMessage(args);
+          break;
+        case "canvas_events":
+          text = await canvasEvents(args);
+          break;
+        default:
+          throw new Error(`Unknown tool: ${name}`);
+      }
+      ok(id, { content: [{ type: "text", text }] });
+    } catch (e) {
+      const msg2 = e instanceof Error ? e.message : String(e);
+      ok(id, { content: [{ type: "text", text: `Error: ${msg2}` }], isError: true });
+    }
+    return;
+  }
+  err(id, -32601, `Method not found: ${method}`);
+}
+var rl = readline.createInterface({ input: process.stdin, terminal: false });
+rl.on("line", (line) => {
+  const trimmed = line.trim();
+  if (!trimmed)
+    return;
+  let msg;
+  try {
+    msg = JSON.parse(trimmed);
+  } catch {
+    send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+    return;
+  }
+  dispatch(msg).catch((e) => {
+    process.stderr.write(`Skena MCP: unhandled error: ${e}
+`);
+  });
+});
+rl.on("close", () => process.exit(0));
+process.stdin.resume();
+//# sourceMappingURL=mcp-server.js.map
