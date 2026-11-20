@@ -533,6 +533,7 @@ export interface MsgNodeEvent { type: 'nodeEvent'; nodeId: string; data: unknown
 
 export type HostToWebview =
   | MsgNodeMessage
+  | MsgLookingGlassConfig
   | MsgTimingLogConfig
   | MsgNodePicturesConfig
   | MsgCanvasLoaded
@@ -1140,6 +1141,15 @@ export interface MsgCodeConfig {
 export interface MsgTimingLogConfig {
   type: 'timingLogConfig';
   on:   boolean;
+}
+
+/** - skena.lookingGlass.*: the looking glass's band width, least start scale and least marker size */
+export interface LookingGlassConfig { band: number; startScale: number; minMarker: number }
+
+/** - Host → Webview: skena.lookingGlass.* (glassSettings.ts) */
+export interface MsgLookingGlassConfig {
+  type:   'lookingGlassConfig';
+  config: LookingGlassConfig;
 }
 
 /** - Host → Webview: skena.nodePictures, on or off (nodePictures.ts) */

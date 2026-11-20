@@ -27,7 +27,7 @@ import { VaultIndexer } from './vault-indexer';
 import { FileWatcher } from './file-watcher';
 import { parseNotebook } from './notebook-parser';
 import { renderMarkdownToHtml } from './markdown-html';
-import { getVaults, getKnowledgeServers, getKnowledgeRefreshAfterHours, getVimConfig, getCodeConfig, getMarkdownConfig } from './settings';
+import { getVaults, getKnowledgeServers, getKnowledgeRefreshAfterHours, getVimConfig, getCodeConfig, getMarkdownConfig, getLookingGlassConfig } from './settings';
 import { channelData, nodeChannel } from './nodeChannel';
 import { KnowledgeService } from './knowledge/service';
 import { createLLMClient, CANVAS_TOOLS, ILLMClient } from './llm-client';
@@ -410,6 +410,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             }
             // - the jump-label keys, before the canvas can take a key
             send({ type: 'vimConfig', config: getVimConfig() });
+            send({ type: 'lookingGlassConfig', config: getLookingGlassConfig() });
             // - the code cells' colours, before the cells are drawn
             send({ type: 'codeConfig', config: getCodeConfig() });
             send({ type: 'nodePicturesConfig', on: nodePicturesOn() });
@@ -940,6 +941,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       if (e.affectsConfiguration('skena.jupyter.kernels')) manager.reloadConfig();
       // - the editors and the canvas use new jump-label keys from the next key on
       if (e.affectsConfiguration('skena.vim')) send({ type: 'vimConfig', config: getVimConfig() });
+      if (e.affectsConfiguration('skena.lookingGlass')) send({ type: 'lookingGlassConfig', config: getLookingGlassConfig() });
       // - open code cells take the new colours
       if (e.affectsConfiguration('skena.code')) send({ type: 'codeConfig', config: getCodeConfig() });
       if (e.affectsConfiguration('skena.debug.timingLog')) send({ type: 'timingLogConfig', on: vscode.workspace.getConfiguration('skena').get<boolean>('debug.timingLog') ?? false });

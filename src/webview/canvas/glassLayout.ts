@@ -5,10 +5,11 @@
  *
  *  - placed each axis on its own: x by how far the node is left or right of the middle, y by how far above
  *    or below, so rows and columns stay straight and the order of the nodes along each axis is kept;
- *  - squeezed so that the rest of the canvas on that side fills the band exactly: depth into the band
- *    t = ln(1 + k D/Dmax) / ln(1 + k), D the canvas distance beyond the middle's edge, Dmax the canvas's
- *    extent beyond it, k such that the band starts at `start` times the view's zoom (no squeeze at all when
- *    that zoom already fits the rest);
+ *  - on each side, the rest of the canvas there (Dmax beyond the middle's edge) put in the band: when it is
+ *    all on screen as it is, that side has no band (the middle reaches the pane's edge); shrunk evenly to
+ *    fill the band when it fits at `start` times the zoom;
+ *    else squeezed to fill it exactly, depth t = ln(1 + k D/Dmax) / ln(1 + k) for canvas distance D beyond
+ *    the edge, k such that the band starts at `start` times the zoom;
  *  - sized by the band's scale at the node's centre, so nearer nodes are bigger, and never smaller than
  *    `minPx` on its short side;
  *  - kept inside the pane, pushed out of the middle when it would reach into it, and moved off the markers
@@ -47,14 +48,46 @@ export function fitK(c: number): number {
 
 /**
  * Depth (0..1) into a band `band` px wide of a point at canvas distance `d` beyond the middle's edge, with
- * the canvas going on `dmax` beyond it, the band starting at `edgeZoom` screen px per canvas px.
+ * the canvas going on `dmax` beyond it: at the view's `zoom` when all of it fits so, at the one zoom that
+ * fills the band when it fits at `edgeZoom` (the least the band starts at), else squeezed from `edgeZoom`.
  */
-export function squeeze(d: number, dmax: number, band: number, edgeZoom: number): number {
+export function squeeze(d: number, dmax: number, band: number, edgeZoom: number, zoom: number): number {
   if (d <= 0) return 0;
-  const c = edgeZoom * dmax / band;
-  if (dmax <= 0 || c <= 1) return Math.min(1, d * edgeZoom / band);
-  const k = fitK(c);
+  if (dmax <= 0 || dmax * zoom <= band) return Math.min(1, d * zoom / band);
+  if (dmax * edgeZoom <= band) return Math.min(1, d / dmax);
+  const k = fitK(edgeZoom * dmax / band);
   return Math.log1p(k * Math.min(d, dmax) / dmax) / Math.log1p(k);
+}
+
+/** - where canvas points land on the pane, each axis on its own; the middle as it is drawn */
+export interface GlassProjection { middle: GlassRect; mapX: (x: number) => number; mapY: (y: number) => number; inMiddle: (n: GlassNode) => boolean }
+
+export function glassProjection(nodes: GlassNode[], view: GlassView, o: GlassOptions = GLASS_DEFAULTS): GlassProjection {
+  const { width: W, height: H, tx, ty, zoom } = view;
+  const ax = o.band * W, ay = o.band * H;
+  // - the middle in canvas coordinates, and how far the canvas goes on around it
+  const left = (ax - tx) / zoom, right = (W - ax - tx) / zoom;
+  const top = (ay - ty) / zoom, bottom = (H - ay - ty) / zoom;
+  const minX = Math.min(left, ...nodes.map(n => n.x)), maxX = Math.max(right, ...nodes.map(n => n.x + n.w));
+  const minY = Math.min(top, ...nodes.map(n => n.y)), maxY = Math.max(bottom, ...nodes.map(n => n.y + n.h));
+  const edgeZoom = zoom * o.start;
+  // - a side where all the canvas beyond the middle is on screen as it is (near the canvas's edge) takes no
+  //   band: the middle, the live canvas, reaches the pane's edge there
+  const asIs = (dmax: number, band: number) => dmax * zoom <= band;
+  const mx0 = asIs(left - minX, ax) ? 0 : ax, mx1 = asIs(maxX - right, ax) ? W : W - ax;
+  const my0 = asIs(top - minY, ay) ? 0 : ay, my1 = asIs(maxY - bottom, ay) ? H : H - ay;
+  const middle: GlassRect = { x: mx0, y: my0, w: mx1 - mx0, h: my1 - my0 };
+  const L = (mx0 - tx) / zoom, R = (mx1 - tx) / zoom, T = (my0 - ty) / zoom, B = (my1 - ty) / zoom;
+  return {
+    middle,
+    mapX: x => x > right ? W - ax + ax * squeeze(x - right, maxX - right, ax, edgeZoom, zoom)
+      : x < left ? ax - ax * squeeze(left - x, left - minX, ax, edgeZoom, zoom)
+        : x * zoom + tx,
+    mapY: y => y > bottom ? H - ay + ay * squeeze(y - bottom, maxY - bottom, ay, edgeZoom, zoom)
+      : y < top ? ay - ay * squeeze(top - y, top - minY, ay, edgeZoom, zoom)
+        : y * zoom + ty,
+    inMiddle: n => n.x < R && n.x + n.w > L && n.y < B && n.y + n.h > T,
+  };
 }
 
 const overlaps = (a: GlassRect, b: GlassRect): boolean =>
@@ -62,28 +95,13 @@ const overlaps = (a: GlassRect, b: GlassRect): boolean =>
 
 export function glassLayout(nodes: GlassNode[], view: GlassView, o: GlassOptions = GLASS_DEFAULTS): GlassLayout {
   const { width: W, height: H, tx, ty, zoom } = view;
-  const ax = o.band * W, ay = o.band * H;
-  const middle: GlassRect = { x: ax, y: ay, w: W - 2 * ax, h: H - 2 * ay };
-  // - the middle in canvas coordinates, and how far the canvas goes on around it
-  const left = (ax - tx) / zoom, right = (W - ax - tx) / zoom;
-  const top = (ay - ty) / zoom, bottom = (H - ay - ty) / zoom;
-  const minX = Math.min(left, ...nodes.map(n => n.x)), maxX = Math.max(right, ...nodes.map(n => n.x + n.w));
-  const minY = Math.min(top, ...nodes.map(n => n.y)), maxY = Math.max(bottom, ...nodes.map(n => n.y + n.h));
-  const edgeZoom = zoom * o.start;
-  const mapX = (x: number): number =>
-    x > right ? W - ax + ax * squeeze(x - right, maxX - right, ax, edgeZoom)
-      : x < left ? ax - ax * squeeze(left - x, left - minX, ax, edgeZoom)
-        : x * zoom + tx;
-  const mapY = (y: number): number =>
-    y > bottom ? H - ay + ay * squeeze(y - bottom, maxY - bottom, ay, edgeZoom)
-      : y < top ? ay - ay * squeeze(top - y, top - minY, ay, edgeZoom)
-        : y * zoom + ty;
+  const { middle, mapX, mapY, inMiddle } = glassProjection(nodes, view, o);
 
   const inView: GlassLayout['inView'] = [];
   const markers: GlassMarker[] = [];
   const step = 20;
   for (const n of nodes) {
-    if (n.x < right && n.x + n.w > left && n.y < bottom && n.y + n.h > top) {
+    if (inMiddle(n)) {
       inView.push({ id: n.id, x: n.x * zoom + tx, y: n.y * zoom + ty, w: n.w * zoom, h: n.h * zoom });
       continue;
     }
@@ -168,4 +186,37 @@ export function placeTags(tags: TagBox[], W: number, H: number, reach = 4): TagB
     placed.push(spot ?? at);
   }
   return placed;
+}
+
+export type GlassSide = 'top' | 'right' | 'bottom' | 'left';
+
+/**
+ * An edge's route, drawn by the canvas as a polyline of canvas points, on the pane: every point mapped as
+ * the band maps it (each axis on its own, so a horizontal segment stays horizontal and a vertical one
+ * vertical), and each end that has a marker moved onto that marker's side, at the same share along it as
+ * on the node itself, with a corner added when the marker no longer lines up with the route.
+ */
+export interface RouteEnd { rect: GlassRect; node: GlassNode; side?: GlassSide }
+
+export function routeInBand(points: [number, number][], p: GlassProjection, from?: RouteEnd, to?: RouteEnd): [number, number][] {
+  if (points.length < 2) return [];
+  const out = points.map(([x, y]) => [p.mapX(x), p.mapY(y)] as [number, number]);
+  const attach = (canvasEnd: [number, number], next: [number, number], at: RouteEnd): [number, number][] => {
+    const r = at.rect, n = at.node;
+    const share = (v: number, lo: number, len: number) => Math.min(1, Math.max(0, len > 0 ? (v - lo) / len : 0.5));
+    const along = (side: GlassSide) => (side === 'left' || side === 'right' ? share(canvasEnd[1], n.y, n.h) : share(canvasEnd[0], n.x, n.w));
+    const side = at.side ?? 'right';
+    const f = along(side);
+    const a: [number, number] = side === 'left' ? [r.x, r.y + f * r.h] : side === 'right' ? [r.x + r.w, r.y + f * r.h]
+      : side === 'top' ? [r.x + f * r.w, r.y] : [r.x + f * r.w, r.y + r.h];
+    // - leaving a left or right side the route goes on across, a top or bottom side up or down
+    const corner: [number, number] = side === 'left' || side === 'right' ? [next[0], a[1]] : [a[0], next[1]];
+    return [a, corner];
+  };
+  if (from) out.splice(0, 1, ...attach(points[0], out[1], from));
+  if (to) {
+    const n = out.length;
+    out.splice(n - 1, 1, ...attach(points[points.length - 1], out[n - 2], to).reverse());
+  }
+  return out;
 }

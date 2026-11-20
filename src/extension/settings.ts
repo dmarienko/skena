@@ -22,7 +22,7 @@
 import * as vscode from 'vscode';
 import * as fs     from 'fs/promises';
 import * as path   from 'path';
-import { CodeConfig, MarkdownConfig, VaultConfig, VimConfig } from '../shared/types';
+import { CodeConfig, LookingGlassConfig, MarkdownConfig, VaultConfig, VimConfig } from '../shared/types';
 import type { MarkdownFonts } from '../shared/markdownFonts';
 import type { KnowledgeServerConfig } from '../shared/knowledge/types';
 import type { SettingsRead } from './jupyter/config';
@@ -154,6 +154,16 @@ export function getVimConfig(): VimConfig {
   return {
     leader:     cfg.get<string>('leader') ?? ';',
     jumpLabels: cfg.get<string>('jumpLabels') ?? 'asdfghjklqwertyuiopzxcvbnm',
+  };
+}
+
+/** - skena.lookingGlass.* for the webview, as set (glassSettings.ts keeps them in range) */
+export function getLookingGlassConfig(): LookingGlassConfig {
+  const cfg = vscode.workspace.getConfiguration('skena.lookingGlass');
+  return {
+    band:       cfg.get<number>('band') ?? 0.2,
+    startScale: cfg.get<number>('startScale') ?? 0.25,
+    minMarker:  cfg.get<number>('minMarker') ?? 10,
   };
 }
 

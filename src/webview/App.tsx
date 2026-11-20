@@ -26,6 +26,7 @@ import { setVimSettings } from './canvas/vimSettings';
 import { setCodeTheme } from './canvas/codeCellTheme';
 import { exportThemeVars } from './exportTheme';
 import { setTimingLog } from './timingLog';
+import { setGlassSettings } from './canvas/glassSettings';
 import { setNodePictures } from './canvas/nodes/nodePictures';
 import { hrefToOpenTarget } from '../shared/markdownHref';
 
@@ -184,6 +185,9 @@ export function App(): JSX.Element {
         }
         case 'vimConfig':
           setVimSettings(msg.config);
+          break;
+        case 'lookingGlassConfig':
+          setGlassSettings(msg.config);
           break;
         // - a message for the page of an interactive html node (canvas_post_message)
         case 'nodeMessage':

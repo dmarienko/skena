@@ -71,7 +71,8 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { glassLayout, placeTags } from './glassLayout';
+import { glassLayout, glassProjection, placeTags, routeInBand, type GlassNode, type GlassSide } from './glassLayout';
+import { glassSettings } from './glassSettings';
 import { watchNodes } from './nodeSnapshots';
 import { MODIFIER_KEYS, assignLabels, labelKey, leaderStep, nodesInDirection, type JumpDir, type LeaderState } from './jumpLabels';
 import { vimSettings } from './vimSettings';
@@ -1129,6 +1130,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     drawnCacheRef.current = { routes: edgeRoutes, key, drawn: out };
     return out;
   }, [edgeRoutes, laneDisp, laneIdxOf, edges]);
+  // - for the looking glass, which opens from the key handler
+  const drawnRoutesRef = useRef(drawnRoutes);
+  drawnRoutesRef.current = drawnRoutes;
 
   // - persist a lane edit: update local state, mirror into canvasRef, schedule the save
   const commitLanes = useCallback((next: SectionLane[]) => {
@@ -3087,10 +3091,35 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const area = paneArea(wrapperRef.current);
       const { x: tx, y: ty, zoom } = rfRef.current.getViewport();
       const shownNodes = nodesRef.current.filter(n => !hiddenByFoldRef.current.has(n.id));
-      const layout = glassLayout(shownNodes.map(n => {
+      const gnodes: GlassNode[] = shownNodes.map(n => {
         const b = toNav(n);
         return { id: n.id, x: b.x, y: b.y + nodeShift(n.id), w: b.w, h: b.h };
-      }), { width: area.right, height: area.bottom, tx, ty, zoom });
+      });
+      const opts = glassSettings();
+      const view = { width: area.right, height: area.bottom, tx, ty, zoom };
+      const layout = glassLayout(gnodes, view, opts);
+      // - the edges with an end in the band, along the routes the canvas draws (a straight line for an
+      //   edge the router leaves to React Flow: one between two sections)
+      const proj = glassProjection(gnodes, view, opts);
+      const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
+      const markerOf = new Map(layout.markers.map(m => [m.id, m]));
+      const placed = new Map<string, { x: number; y: number; w: number; h: number }>([...layout.inView.map(r => [r.id, r] as const), ...layout.markers.map(r => [r.id, r] as const)]);
+      const paths: [number, number][][] = [];
+      for (const e of edgesRef.current) {
+        if (!markerOf.has(e.source) && !markerOf.has(e.target)) continue;
+        const a = placed.get(e.source), b = placed.get(e.target);
+        if (!a || !b) continue;
+        const route = drawnRoutesRef.current.get(e.id);
+        if (route && route.points.length >= 2) {
+          const end = (id: string, side?: GlassSide) => {
+            const m = markerOf.get(id), g = gnodeOf.get(id);
+            return m && g ? { rect: m, node: g, side } : undefined;
+          };
+          paths.push(routeInBand(route.points as [number, number][], proj, end(e.source, route.sourceSide), end(e.target, route.targetSide)));
+        } else {
+          paths.push([[a.x + a.w / 2, a.y + a.h / 2], [b.x + b.w / 2, b.y + b.h / 2]]);
+        }
+      }
       const mid = { x: layout.middle.x + layout.middle.w / 2, y: layout.middle.y + layout.middle.h / 2 };
       const order = [
         ...[...layout.inView].sort((a, b) => Math.hypot(a.x + a.w / 2 - mid.x, a.y + a.h / 2 - mid.y) - Math.hypot(b.x + b.w / 2 - mid.x, b.y + b.h / 2 - mid.y)),
@@ -3109,7 +3138,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           const b = toNav(n);
           return [n.id, { w: b.w, h: b.h, type: n.type ?? '', color: (n.data as { accentColor?: string }).accentColor }];
         })),
-        edges: edgesRef.current.map(e => [e.source, e.target] as [string, string]),
+        paths,
         // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag)
         tags: placeTags(targets.map((t, i) => ({ id: t.id, x: t.x, y: t.y, w: labels[i].length * 7.3 + 8, h: 16 })), area.right, area.bottom)
           .map((t, i) => ({ id: t.id, label: labels[i], x: t.x, y: t.y })),

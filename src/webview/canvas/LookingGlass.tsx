@@ -9,15 +9,18 @@ export interface GlassShown {
   layout: GlassLayout;
   /** - each node's size in canvas px (its picture is made at it), type and colour */
   nodes: Map<string, { w: number; h: number; type: string; color?: string }>;
-  edges: [string, string][];
+  /** - the edges to and between markers, as polylines in pane px (their canvas routes, mapped) */
+  paths: [number, number][][];
   /** - a jump tag per node, at its marker or where it is drawn in the middle, in pane px */
   tags: { id: string; label: string; x: number; y: number }[];
   typed: string;
 }
 
-const BAND_FILL = 'rgba(18, 20, 24, 0.94)';
-const MIDDLE_LINE = 'rgba(76, 200, 160, 0.8)';
-const EDGE_STROKE = 'rgba(140, 160, 170, 0.55)';
+const BAND_FILL = 'rgba(2, 5, 9, 0.97)';
+const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
+const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
+const MIDDLE_LINE = 'rgba(0, 229, 255, 0.85)';
+const EDGE_STROKE = 'rgba(0, 200, 255, 0.5)';
 
 /**
  * The looking glass: over the pane, a band around a middle rectangle in which every node outside the
@@ -31,7 +34,7 @@ export function LookingGlass({ shown }: { shown: GlassShown | null }): JSX.Eleme
 
 function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { layout, nodes, edges } = shown;
+  const { layout, nodes, paths } = shown;
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -46,31 +49,37 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const m = layout.middle;
 
-    // - the band: covers the live canvas around the middle
-    ctx.fillStyle = BAND_FILL;
-    ctx.beginPath();
-    ctx.rect(0, 0, W, H);
-    ctx.rect(m.x, m.y, m.w, m.h);
-    ctx.fill('evenodd');
-
-    // - edges, in the band only: the middle shows its own
-    const centre = new Map<string, [number, number]>();
-    for (const r of layout.inView) centre.set(r.id, [r.x + r.w / 2, r.y + r.h / 2]);
-    for (const r of layout.markers) centre.set(r.id, [r.x + r.w / 2, r.y + r.h / 2]);
-    const marked = new Set(layout.markers.map(r => r.id));
+    // - everything in the band only: the middle is the live canvas
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
     ctx.rect(m.x, m.y, m.w, m.h);
     ctx.clip('evenodd');
+    // - the band: near black over the live canvas, a faint grid, darker toward the pane's corners
+    ctx.fillStyle = BAND_FILL;
+    ctx.fillRect(0, 0, W, H);
+    for (const [stepPx, color] of [[24, GRID_FINE], [120, GRID_MAJOR]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = (m.x % stepPx) + 0.5; x < W; x += stepPx) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
+      for (let y = (m.y % stepPx) + 0.5; y < H; y += stepPx) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+      ctx.stroke();
+    }
+    const shade = ctx.createRadialGradient(W / 2, H / 2, Math.min(m.w, m.h) / 2, W / 2, H / 2, Math.hypot(W, H) / 2);
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+    // - the edges, along their routes
     ctx.strokeStyle = EDGE_STROKE;
     ctx.lineWidth = 1;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    for (const [a, b] of edges) {
-      const p = centre.get(a), q = centre.get(b);
-      if (!p || !q || (!marked.has(a) && !marked.has(b))) continue;
-      ctx.moveTo(p[0], p[1]);
-      ctx.lineTo(q[0], q[1]);
+    for (const path of paths) {
+      if (path.length < 2) continue;
+      ctx.moveTo(path[0][0], path[0][1]);
+      for (let i = 1; i < path.length; i++) ctx.lineTo(path[i][0], path[i][1]);
     }
     ctx.stroke();
     ctx.restore();
@@ -91,9 +100,24 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
       ctx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1));
     }
 
+    // - the middle's frame: a glowing line and corner marks
+    ctx.save();
+    ctx.shadowColor = MIDDLE_LINE;
+    ctx.shadowBlur = 10;
     ctx.strokeStyle = MIDDLE_LINE;
+    ctx.lineWidth = 1;
     ctx.strokeRect(m.x + 0.5, m.y + 0.5, m.w - 1, m.h - 1);
-  }, [layout, nodes, edges]);
+    ctx.lineWidth = 3;
+    const c = 18;
+    ctx.beginPath();
+    for (const [x, y, dx, dy] of [[m.x, m.y, 1, 1], [m.x + m.w, m.y, -1, 1], [m.x, m.y + m.h, 1, -1], [m.x + m.w, m.y + m.h, -1, -1]]) {
+      ctx.moveTo(x + dx * c, y);
+      ctx.lineTo(x, y);
+      ctx.lineTo(x, y + dy * c);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }, [layout, nodes, paths]);
 
   return (
     <div className="skena-looking-glass" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6, overflow: 'hidden' }}>
