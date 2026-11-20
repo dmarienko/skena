@@ -618,6 +618,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - leader leader a: the looking glass, open while this is set (its tags go through jumpRef as well)
   const [glassShown, setGlassShown] = useState<GlassShown | null>(null);
   const glassOpenRef = useRef(false);
+  // - a tag typed in the looking glass first previews its node (centred at zoom 1, the glass hidden):
+  //   the node, and the camera to go back to on Esc
+  const [glassPreview, setGlassPreview] = useState<{ id: string } | null>(null);
+  const glassPreviewRef = useRef<{ id: string; back: { x: number; y: number; zoom: number } } | null>(null);
+  // - set while the looking glass moves the camera itself: that move does not close it
+  const glassMovingRef = useRef(false);
   // - drop the tags and a held leader. G_BADGES_ATTR is set while the tags are shown, so a code
   //   cell's own key listener leaves the keys to them.
   const closeJump = useCallback(() => {
@@ -627,6 +633,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     setJumpShown(null);
     glassOpenRef.current = false;
     setGlassShown(null);
+    glassPreviewRef.current = null;
+    setGlassPreview(null);
   }, []);
   // - a click anywhere closes the tags; the click itself goes on as usual
   useEffect(() => {
@@ -3173,9 +3181,46 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
     // - a key while the tags are shown: a whole label focuses its node as h/j/k/l would, a first
     //   character keeps the tags that start with it, Esc or any other key closes them and does nothing else
+    // - the looking glass's camera moves (a preview, the way back) do not close it as a pan does
+    const glassCamera = (v: { x: number; y: number; zoom: number }) => {
+      glassMovingRef.current = true;
+      try { rfRef.current.setViewport(v, { duration: 0 }); } finally { glassMovingRef.current = false; }
+    };
+
+    // - a tag typed in the looking glass: the node centred at zoom 1 (its top-left part when it does not
+    //   fit), the glass hidden until Esc brings it back; Enter focuses the node there
+    const previewFromGlass = (id: string) => {
+      const n = nodesRef.current.find(x => x.id === id);
+      if (!n || !wrapperRef.current) { closeJump(); revealAndFocus(id); return; }
+      const area = paneArea(wrapperRef.current);
+      const b = toNav(n);
+      const y0 = b.y + nodeShift(n.id);
+      const margin = 24;
+      const x = b.w > area.right - 2 * margin ? margin - b.x : area.right / 2 - (b.x + b.w / 2);
+      const y = b.h > area.bottom - 2 * margin ? margin - y0 : area.bottom / 2 - (y0 + b.h / 2);
+      glassPreviewRef.current = { id, back: rfRef.current.getViewport() };
+      setGlassPreview({ id });
+      glassCamera({ x, y, zoom: 1 });
+    };
+
     const readJumpKey = (e: KeyboardEvent) => {
       const shown = jumpRef.current;
       if (!shown) return;
+      const preview = glassPreviewRef.current;
+      if (preview) {
+        if (e.key === 'Enter') {
+          closeJump();
+          focusNodeById(preview.id);
+        } else if (e.key === 'Escape') {
+          // - back to the looking glass as it was: the camera it was laid out for, every tag again
+          glassPreviewRef.current = null;
+          setGlassPreview(null);
+          glassCamera(preview.back);
+          jumpRef.current = { ...shown, typed: '' };
+          setGlassShown(s => (s ? { ...s, typed: '' } : s));
+        }
+        return;
+      }
       const m = labelKey(shown.labels, shown.typed, { key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey });
       if (m.kind === 'ignore') return;
       if (m.kind === 'narrow') {
@@ -3184,6 +3229,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         setGlassShown(s => (s ? { ...s, typed: m.prefix } : s));
         return;
       }
+      if (m.kind === 'jump' && glassOpenRef.current) { previewFromGlass(shown.ids[m.index]); return; }
       closeJump();
       if (m.kind === 'jump') revealAndFocus(shown.ids[m.index]);
     };
@@ -4177,8 +4223,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   }, [scheduleSave]);
   const onMoveStart = useCallback(() => {
     gestureRef.current?.moveStart();
-    // - the looking glass was laid out for the view it opened on
-    if (glassOpenRef.current) closeJump();
+    // - the looking glass was laid out for the view it opened on; its own preview moves are not a pan
+    if (glassOpenRef.current && !glassMovingRef.current) closeJump();
   }, [closeJump]);
   const onMoveEnd = useCallback(() => gestureRef.current?.moveEnd(), []);
 
@@ -5053,7 +5099,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           onClose={() => setSearchOpen(false)}
         />
       )}
-      <LookingGlass shown={glassShown} />
+      <LookingGlass shown={glassPreview ? null : glassShown} />
+      {glassPreview && <div className="skena-glass-hint">Enter: go here · Esc: back to the looking glass</div>}
       <BlockPalette />
       {knowledgeOpen && (
         <KnowledgeSearch
