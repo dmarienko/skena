@@ -1,7 +1,7 @@
 // - run: npx esbuild src/webview/canvas/glassLayout.ts --bundle --format=esm --platform=node --outfile=tests/.build/glassLayout.mjs && node --test tests/looking-glass.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { glassLayout, glassProjection, placeTags, routeInBand, squeeze, spread, tagAt, GLASS_DEFAULTS } from './.build/glassLayout.mjs';
+import { focusIntoMiddle, glassLayout, glassProjection, placeTags, routeInBand, squeeze, spread, stretchBands, tagAt, GLASS_DEFAULTS, STRETCH_CAP } from './.build/glassLayout.mjs';
 
 // - a 1600 x 1000 pane at zoom 0.5 showing canvas x 0..3200, y 0..2000; the middle is 320..1280 x 200..800 px,
 //   canvas 640..2560 x 400..1600
@@ -106,14 +106,22 @@ test('a route mapped into the band keeps its square corners and ends on the mark
   assert.deepEqual(out[0], [p.mapX(1400), p.mapY(900)]);
 });
 
-test('the focused node, on screen but outside the middle, stays live where it is and the markers keep out of it', () => {
-  // - e60 sits in the top band; 'near' would get a marker on top of it
-  const nodes = [node('mid', 1000, 800), node('e60', 1200, 20, 600, 100), node('near', 1300, -400, 400, 200), node('far', 20000, 20000)];
-  const l = glassLayout(nodes, { ...VIEW, ty: 100 }, GLASS_DEFAULTS, new Set(['e60']));
-  const hole = l.holes.find(h => h.id === 'e60');
-  assert.deepEqual([hole.x, hole.y, hole.w, hole.h], [600, 110, 300, 50]);
-  assert.ok(!l.markers.some(m => m.id === 'e60'));
-  for (const m of l.markers) assert.ok(m.x >= hole.x + hole.w || m.x + m.w <= hole.x || m.y >= hole.y + hole.h || m.y + m.h <= hole.y, `${m.id} clear of the hole`);
+test('the focused node on screen but outside the middle: the view is moved, zoom kept, so it lies in the middle', () => {
+  // - e60 sits in the top band, wholly outside the middle
+  const nodes = [node('mid', 1000, 800), node('e60', 1200, 20, 600, 100), node('far', 20000, 20000), node('neg', -20000, -20000)];
+  const view = { ...VIEW, ty: 100 };
+  const v = focusIntoMiddle(nodes, view, GLASS_DEFAULTS, node('e60', 1200, 20, 600, 100));
+  assert.equal(v.zoom, view.zoom);
+  const m = glassProjection(nodes, v, GLASS_DEFAULTS).middle;
+  const r = { x: 1200 * v.zoom + v.tx, y: 20 * v.zoom + v.ty, w: 300, h: 50 };
+  assert.ok(r.x >= m.x - 1e-6 && r.y >= m.y - 1e-6 && r.x + r.w <= m.x + m.w + 1e-6 && r.y + r.h <= m.y + m.h + 1e-6, 'all in the middle');
+  assert.ok(glassLayout(nodes, v).inView.some(n => n.id === 'e60') && !glassLayout(nodes, v).markers.some(n => n.id === 'e60'));
+  // - one taller than the middle: its top in the middle's top; one off screen: the view as it was
+  const big = node('big', 1200, 20, 600, 3000);
+  const vb = focusIntoMiddle([...nodes, big], view, GLASS_DEFAULTS, big);
+  const mb = glassProjection([...nodes, big], vb, GLASS_DEFAULTS).middle;
+  assert.ok(Math.abs(20 * vb.zoom + vb.ty - mb.y) < 1e-6);
+  assert.deepEqual(focusIntoMiddle(nodes, view, GLASS_DEFAULTS, node('far', 20000, 20000)), view);
 });
 
 test('markers and their tags above the view keep the canvas left-to-right order, however crowded', () => {
@@ -147,4 +155,30 @@ test('a column of nodes far above the view keeps its top-to-bottom order in the 
   const tags = placeTags(order.map(i => ({ id: `c${i}`, ...tagAt(col[i], l.middle, 22, 16) })), 1600, 1000, l.middle);
   const ty = id => tags.find(t => t.id === id).y;
   for (let i = 1; i < col.length; i++) assert.ok(ty(`c${i}`) >= ty(`c${i - 1}`) - 1e-6, `tag c${i} not above tag c${i - 1}`);
+});
+
+test('after the first key the markers left fill their band, keep their order both ways, and grow', () => {
+  // - a grid of nodes far above the view: they pile up near the top edge of the top band
+  const nodes = [node('mid', 1000, 800), node('far', 20000, 20000)];
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 4; j++) nodes.push(node(`g${i}-${j}`, i * 800, -20000 + j * 3000, 500, 300));
+  const l = glassLayout(nodes, { ...VIEW, ty: 100 });
+  // - every other column and row left, as a first key would leave them
+  const left = l.markers.filter(m => /^g\d+-\d+$/.test(m.id) && +m.id.split('-')[0].slice(1) % 2 === 0 && +m.id.split('-')[1] % 2 === 0);
+  const out = stretchBands(left, l.middle, 1600, 1000);
+  const before = new Map(left.map(m => [m.id, m]));
+  const box = ms => ({ w: Math.max(...ms.map(m => m.x + m.w)) - Math.min(...ms.map(m => m.x)), h: Math.max(...ms.map(m => m.y + m.h)) - Math.min(...ms.map(m => m.y)) });
+  assert.equal(out.length, left.length);
+  assert.ok(box(out).w > box(left).w && box(out).h > 2 * box(left).h, 'spread over more of the band');
+  const { middle } = l;
+  for (const m of out) {
+    const b = before.get(m.id);
+    assert.ok(m.w >= b.w - 1e-9 && m.w <= b.w * STRETCH_CAP + 1e-9, `${m.id} grown, at most the cap`);
+    assert.ok(m.x >= -0.5 && m.y >= -0.5 && m.x + m.w <= 1600.5 && m.y + m.h <= middle.y + 0.5, `${m.id} in the top band`);
+  }
+  const c = m => [m.x + m.w / 2, m.y + m.h / 2];
+  for (const a of out) for (const b of out) {
+    const [i, j] = a.id.slice(1).split('-').map(Number), [k, q] = b.id.slice(1).split('-').map(Number);
+    if (i < k) assert.ok(c(a)[0] <= c(b)[0] + 1e-6, `${a.id} not right of ${b.id}`);
+    if (i === k && j < q) assert.ok(c(a)[1] <= c(b)[1] + 1e-6, `${a.id} not below ${b.id}`);
+  }
 });

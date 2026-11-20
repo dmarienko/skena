@@ -71,7 +71,7 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { glassLayout, glassProjection, placeTags, routeInBand, tagAt, type GlassNode, type GlassSide } from './glassLayout';
+import { focusIntoMiddle, glassLayout, glassProjection, placeTags, routeInBand, stretchBands, tagAt, type GlassNode, type GlassSide } from './glassLayout';
 import { glassSettings } from './glassSettings';
 import { assignJumpTags } from './nodeJumpTags';
 import { emptyHistory, recordJump, stepBack, stepForward, type JumpHistory } from './jumpHistory';
@@ -621,6 +621,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const [jumpShown, setJumpShown] = useState<ShownTags | null>(null);
   // - leader leader a: the looking glass, open while this is set (its tags go through jumpRef as well)
   const [glassShown, setGlassShown] = useState<GlassShown | null>(null);
+  // - the looking glass as it opened, and its pane size: a first key narrows it, Backspace or Esc from a
+  //   preview bring this back
+  const glassFullRef = useRef<{ shown: GlassShown; W: number; H: number } | null>(null);
   const glassOpenRef = useRef(false);
   // - a tag typed in the looking glass first previews its node (centred at zoom 1, the glass hidden):
   //   the node, and the camera to go back to on Esc
@@ -636,6 +639,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     document.documentElement.removeAttribute(G_BADGES_ATTR);
     setJumpShown(null);
     glassOpenRef.current = false;
+    glassFullRef.current = null;
     setGlassShown(null);
     glassPreviewRef.current = null;
     setGlassPreview(null);
@@ -3131,17 +3135,20 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         return { id: n.id, x: b.x, y: b.y + nodeShift(n.id), w: b.w, h: b.h };
       });
       const opts = glassSettings();
-      const view = { width: area.right, height: area.bottom, tx, ty, zoom };
-      // - the focused node stays live where it is: the band leaves a hole for it when it is on screen
+      // - the focused node on screen but not all in the middle: the view moved first so that it is
       const focusedId = nodesRef.current.find(n => n.selected)?.id ?? null;
-      const layout = glassLayout(gnodes, view, opts, new Set(focusedId ? [focusedId] : []));
+      const focus = focusedId ? gnodes.find(g => g.id === focusedId) : undefined;
+      const start = { width: area.right, height: area.bottom, tx, ty, zoom };
+      const view = focus ? focusIntoMiddle(gnodes, start, opts, focus) : start;
+      if (view.tx !== tx || view.ty !== ty) glassCamera({ x: view.tx, y: view.ty, zoom });
+      const layout = glassLayout(gnodes, view, opts);
       // - the edges with an end in the band, along the routes the canvas draws: the section pass's, or for
       //   an edge it leaves alone (one between two sections, a fallback) the per-edge router's, as
       //   LabeledEdge draws it
       const proj = glassProjection(gnodes, view, opts);
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
-      // - an edge end on a marker, or on a node kept live in the band, is drawn onto that box
-      const markerOf = new Map<string, { x: number; y: number; w: number; h: number }>([...layout.markers.map(m => [m.id, m] as const), ...layout.holes.map(h => [h.id, h] as const)]);
+      // - an edge end on a marker is drawn onto it
+      const markerOf = new Map<string, { x: number; y: number; w: number; h: number }>(layout.markers.map(m => [m.id, m] as const));
       const placed = new Map<string, { x: number; y: number; w: number; h: number }>([...layout.inView.map(r => [r.id, r] as const), ...layout.markers.map(r => [r.id, r] as const)]);
       const paths: [number, number][][] = [];
       for (const e of edgesRef.current) {
@@ -3194,7 +3201,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       jumpRef.current = { labels, ids: targets.map(t => t.id), typed: '' };
       document.documentElement.setAttribute(G_BADGES_ATTR, '1');
       glassOpenRef.current = true;
-      setGlassShown({
+      const full: GlassShown = {
         layout,
         nodes: new Map(shownNodes.map(n => {
           const b = toNav(n);
@@ -3206,11 +3213,31 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         tags: placeTags(targets.map((t, i) => ({ id: t.id, ...tagAt(t, layout.middle, labels[i].length * 7.3 + 8, 16) })), area.right, area.bottom, layout.middle)
           .map((t, i) => ({ id: t.id, label: labels[i], x: t.x, y: t.y })),
         typed: '',
-      });
+      };
+      glassFullRef.current = { shown: full, W: area.right, H: area.bottom };
+      setGlassShown(full);
+    };
+
+    /**
+     * The looking glass after the first key of a two-key tag: only the markers whose tag starts with it,
+     * stretched to fill their bands (stretchBands), their tags laid out again; the edges in the band left
+     * out, as their routes no longer meet the markers.
+     */
+    const narrowGlass = (prefix: string): GlassShown | null => {
+      const full = glassFullRef.current;
+      if (!full) return null;
+      const { shown, W, H } = full;
+      const labelOf = new Map(shown.tags.map(t => [t.id, t.label]));
+      const kept = shown.layout.markers.filter(m => labelOf.get(m.id)?.startsWith(prefix));
+      const markers = stretchBands(kept, shown.layout.middle, W, H);
+      const tags = placeTags(markers.map(m => ({ id: m.id, ...tagAt(m, shown.layout.middle, (labelOf.get(m.id)!.length - prefix.length) * 7.3 + 8, 16) })), W, H, shown.layout.middle)
+        .map((t, i) => ({ id: markers[i].id, label: labelOf.get(markers[i].id)!, x: t.x, y: t.y }));
+      return { ...shown, layout: { ...shown.layout, markers }, paths: [], tags, typed: prefix };
     };
 
     // - a key while the tags are shown: a whole label focuses its node as h/j/k/l would, a first
-    //   character keeps the tags that start with it, Esc or any other key closes them and does nothing else
+    //   character keeps the tags that start with it (in the looking glass, only their markers, stretched over
+    //   the band), Backspace drops what was typed, Esc or any other key closes them and does nothing else
     // - the looking glass's camera moves (a preview, the way back) do not close it as a pan does
     const glassCamera = (v: { x: number; y: number; zoom: number }) => {
       glassMovingRef.current = true;
@@ -3248,8 +3275,16 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           setGlassPreview(null);
           glassCamera(preview.back);
           jumpRef.current = { ...shown, typed: '' };
-          setGlassShown(s => (s ? { ...s, typed: '' } : s));
+          setGlassShown(glassFullRef.current?.shown ?? null);
         }
+        return;
+      }
+      // - Backspace: the keys typed so far dropped, every tag again (the whole looking glass)
+      if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (shown.typed === '') return;
+        jumpRef.current = { ...shown, typed: '' };
+        setJumpShown(s => (s ? { ...s, typed: '' } : s));
+        if (glassOpenRef.current) setGlassShown(glassFullRef.current?.shown ?? null);
         return;
       }
       const m = labelKey(shown.labels, shown.typed, { key: e.key, ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey });
@@ -3257,7 +3292,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (m.kind === 'narrow') {
         jumpRef.current = { ...shown, typed: m.prefix };
         setJumpShown(s => (s ? { ...s, typed: m.prefix } : s));
-        setGlassShown(s => (s ? { ...s, typed: m.prefix } : s));
+        if (glassOpenRef.current) setGlassShown(narrowGlass(m.prefix));
         return;
       }
       if (m.kind === 'jump' && glassOpenRef.current) { previewFromGlass(shown.ids[m.index]); return; }

@@ -38,9 +38,6 @@ export interface GlassMarker extends GlassRect {
 export interface GlassLayout {
   /** - the middle rectangle */
   middle: GlassRect;
-  /** - nodes kept live where they are though outside the middle (the focused one): the band leaves them
-   *  uncovered and the markers keep out of them */
-  holes: (GlassRect & { id: string })[];
   /** - the nodes that reach into the middle, where they are drawn */
   inView: (GlassRect & { id: string })[];
   markers: GlassMarker[];
@@ -106,24 +103,38 @@ export function glassProjection(nodes: GlassNode[], view: GlassView, o: GlassOpt
 const overlaps = (a: GlassRect, b: GlassRect): boolean =>
   a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-export function glassLayout(nodes: GlassNode[], view: GlassView, o: GlassOptions = GLASS_DEFAULTS, keep: ReadonlySet<string> = new Set()): GlassLayout {
+/**
+ * The view to open the looking glass at with `focus` focused: when the node is on screen and not all in the
+ * middle, moved (the zoom kept) so that it is, or its top-left part when it is bigger than the middle; else
+ * `view` as it is (a node off screen gets a marker, framed red).
+ */
+export function focusIntoMiddle(nodes: GlassNode[], view: GlassView, o: GlassOptions, focus: GlassNode): GlassView {
+  const { zoom } = view;
+  const live = (v: GlassView) => ({ x: focus.x * zoom + v.tx, y: focus.y * zoom + v.ty, w: focus.w * zoom, h: focus.h * zoom });
+  if (!overlaps(live(view), { x: 0, y: 0, w: view.width, h: view.height })) return view;
+  // - the shift that puts [a, a + len] inside [lo, lo + span], its start at lo when it is longer
+  const fit = (a: number, len: number, lo: number, span: number) =>
+    len > span || a < lo ? lo - a : a + len > lo + span ? lo + span - (a + len) : 0;
+  let v = view;
+  // - a move can give a side its band or take it away (the canvas beyond it now off screen or on): twice
+  for (let i = 0; i < 2; i++) {
+    const m = glassProjection(nodes, v, o).middle, r = live(v);
+    v = { ...v, tx: v.tx + fit(r.x, r.w, m.x, m.w), ty: v.ty + fit(r.y, r.h, m.y, m.h) };
+  }
+  return v;
+}
+
+export function glassLayout(nodes: GlassNode[], view: GlassView, o: GlassOptions = GLASS_DEFAULTS): GlassLayout {
   const { width: W, height: H, tx, ty, zoom } = view;
   const { middle, mapX, mapY, inMiddle } = glassProjection(nodes, view, o);
 
   const inView: GlassLayout['inView'] = [];
-  const holes: GlassLayout['holes'] = [];
   const markers: GlassMarker[] = [];
   const step = 20;
   for (const n of nodes) {
     const live = { id: n.id, x: n.x * zoom + tx, y: n.y * zoom + ty, w: n.w * zoom, h: n.h * zoom };
     if (inMiddle(n)) {
       inView.push(live);
-      continue;
-    }
-    // - kept live (the focused node) and on screen: it stays where it is, uncovered
-    if (keep.has(n.id) && overlaps(live, { x: 0, y: 0, w: W, h: H })) {
-      inView.push(live);
-      holes.push(live);
       continue;
     }
     const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
@@ -146,20 +157,24 @@ export function glassLayout(nodes: GlassNode[], view: GlassView, o: GlassOptions
     }
     markers.push({ id: n.id, x, y, w, h, scale, cx: mapX(cx), cy: mapY(cy), spanX: [mapX(n.x), mapX(n.x + n.w)], spanY: [mapY(n.y), mapY(n.y + n.h)] });
   }
-  return { middle, holes, inView, markers: spread(markers, middle, W, H, holes) };
+  return { middle, inView, markers: spread(markers, middle, W, H) };
 }
 
 /**
  * Markers moved off each other where there is room. In each band the farthest from the middle keeps its
  * place and each next one, farther first, takes the nearest free spot: one step of its size across its band
  * (toward the middle first) or steps of half its size along it, never past half way to its neighbours along the
- * band, within the pane, outside the middle and the holes, and never past a marker already placed whose node
+ * band, within the pane, outside the middle, and never past a marker already placed whose node
  * overlaps its node along the band (across the band the canvas order holds too). One with no such spot is
  * put level with the nearest of those it may not pass, overlapping it, or where it was.
  */
-export function spread(markers: GlassMarker[], middle: GlassRect, W: number, H: number, holes: GlassRect[] = []): GlassMarker[] {
-  // - the bands: 0 above, 1 below (the corners in these two), 2 left, 3 right
-  const sideOf = (m: GlassRect): number => m.y + m.h / 2 < middle.y ? 0 : m.y + m.h / 2 > middle.y + middle.h ? 1 : m.x + m.w / 2 < middle.x ? 2 : 3;
+/** - the band a marker is in: 0 above the middle, 1 below (the corners in these two), 2 left, 3 right */
+function bandOf(m: GlassRect, middle: GlassRect): number {
+  return m.y + m.h / 2 < middle.y ? 0 : m.y + m.h / 2 > middle.y + middle.h ? 1 : m.x + m.w / 2 < middle.x ? 2 : 3;
+}
+
+export function spread(markers: GlassMarker[], middle: GlassRect, W: number, H: number): GlassMarker[] {
+  const sideOf = (m: GlassRect): number => bandOf(m, middle);
   const flat = (s: number) => s < 2;
   const along = (s: number, r: GlassRect) => flat(s) ? r.x + r.w / 2 : r.y + r.h / 2;
   // - across the band, growing toward the middle
@@ -194,7 +209,7 @@ export function spread(markers: GlassMarker[], middle: GlassRect, W: number, H: 
   };
   const fits = (m: GlassMarker, r: GlassRect): boolean =>
     r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H && !overlaps(r, middle)
-      && !holes.some(h => overlaps(r, h)) && !placed.some(p => overlaps(r, p))
+      && !placed.some(p => overlaps(r, p))
       && behind(m).every(p => depth(side.get(m.id)!, r) >= depth(side.get(m.id)!, p));
   const order = [...markers].sort((a, b) => side.get(a.id)! - side.get(b.id)! || depth0.get(a.id)! - depth0.get(b.id)!);
   for (const m of order) {
@@ -226,6 +241,47 @@ export function spread(markers: GlassMarker[], middle: GlassRect, W: number, H: 
     placed.push({ ...moved, x: Math.min(Math.max(moved.x, 0), W - m.w), y: Math.min(Math.max(moved.y, 0), H - m.h) });
   }
   return placed;
+}
+
+/** - the most a marker grows in stretchBands */
+export const STRETCH_CAP = 4;
+
+/**
+ * The markers left after the first key of a two-key tag, laid out again to use their bands: in each band
+ * (above and below the middle, the corners in these two; left and right of it) their arrangement stretched
+ * to fill the band, each axis linearly, so the order both ways holds; each marker grown by the smaller of
+ * the two stretches, at least 1, at most `cap` times and no more than the band takes; then moved off each
+ * other (spread).
+ */
+export function stretchBands(markers: GlassMarker[], middle: GlassRect, W: number, H: number, cap = STRETCH_CAP): GlassMarker[] {
+  const boxes: GlassRect[] = [
+    { x: 0, y: 0, w: W, h: middle.y },
+    { x: 0, y: middle.y + middle.h, w: W, h: H - middle.y - middle.h },
+    { x: 0, y: middle.y, w: middle.x, h: middle.h },
+    { x: middle.x + middle.w, y: middle.y, w: W - middle.x - middle.w, h: middle.h },
+  ];
+  const out: GlassMarker[] = [];
+  for (let s = 0; s < 4; s++) {
+    const box = boxes[s];
+    const ms = markers.filter(m => bandOf(m, middle) === s);
+    if (ms.length === 0) continue;
+    if (box.w <= 0 || box.h <= 0) { out.push(...ms); continue; }
+    const x0 = Math.min(...ms.map(m => m.x)), x1 = Math.max(...ms.map(m => m.x + m.w));
+    const y0 = Math.min(...ms.map(m => m.y)), y1 = Math.max(...ms.map(m => m.y + m.h));
+    const sx = box.w / Math.max(x1 - x0, 1), sy = box.h / Math.max(y1 - y0, 1);
+    const g = Math.min(cap, Math.max(1, Math.min(sx, sy)));
+    for (const m of ms) {
+      const k = Math.max(1, Math.min(g, box.w / m.w, box.h / m.h));
+      const w = m.w * k, h = m.h * k;
+      const cx = box.x + (m.x + m.w / 2 - x0) * sx, cy = box.y + (m.y + m.h / 2 - y0) * sy;
+      out.push({
+        ...m, w, h,
+        x: Math.min(Math.max(cx - w / 2, box.x), box.x + box.w - w),
+        y: Math.min(Math.max(cy - h / 2, box.y), box.y + box.h - h),
+      });
+    }
+  }
+  return spread(out, middle, W, H);
 }
 
 /**

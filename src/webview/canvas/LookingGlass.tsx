@@ -11,7 +11,8 @@ export interface GlassShown {
   nodes: Map<string, { w: number; h: number; type: string; color?: string }>;
   /** - the edges to and between markers, as polylines in pane px (their canvas routes, mapped) */
   paths: [number, number][][];
-  /** - the focused node: kept live when on screen (a hole in the band), its marker framed red when not */
+  /** - the focused node: in the middle when it was on screen (the view moved to put it there), its marker
+   *  framed red when not */
   focusedId: string | null;
   /** - a jump tag per node, at its marker or where it is drawn in the middle, in pane px */
   tags: { id: string; label: string; x: number; y: number }[];
@@ -112,8 +113,6 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     }
     ctx.stroke();
     ctx.restore();
-    // - the nodes kept live outside the middle: the band leaves them uncovered
-    for (const h of layout.holes) ctx.clearRect(h.x, h.y, h.w, h.h);
 
     // - the markers, the big ones first: a small far one where a big near one lies is drawn on it, so every
     //   marker shows next to its own tag
