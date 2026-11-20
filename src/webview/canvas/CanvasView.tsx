@@ -620,7 +620,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const glassOpenRef = useRef(false);
   // - a tag typed in the looking glass first previews its node (centred at zoom 1, the glass hidden):
   //   the node, and the camera to go back to on Esc
-  const [glassPreview, setGlassPreview] = useState<{ id: string } | null>(null);
+  const [glassPreview, setGlassPreview] = useState<{ id: string; rect: { x: number; y: number; w: number; h: number } } | null>(null);
   const glassPreviewRef = useRef<{ id: string; back: { x: number; y: number; zoom: number } } | null>(null);
   // - set while the looking glass moves the camera itself: that move does not close it
   const glassMovingRef = useRef(false);
@@ -3199,7 +3199,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const x = b.w > area.right - 2 * margin ? margin - b.x : area.right / 2 - (b.x + b.w / 2);
       const y = b.h > area.bottom - 2 * margin ? margin - y0 : area.bottom / 2 - (y0 + b.h / 2);
       glassPreviewRef.current = { id, back: rfRef.current.getViewport() };
-      setGlassPreview({ id });
+      // - where the node lands at zoom 1, in pane px, for the blinking frame that marks it
+      setGlassPreview({ id, rect: { x: b.x + x, y: y0 + y, w: b.w, h: b.h } });
       glassCamera({ x, y, zoom: 1 });
     };
 
@@ -5100,6 +5101,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         />
       )}
       <LookingGlass shown={glassPreview ? null : glassShown} />
+      {glassPreview && <div className="skena-glass-target" style={{ left: glassPreview.rect.x - 5, top: glassPreview.rect.y - 5, width: glassPreview.rect.w + 10, height: glassPreview.rect.h + 10 }} />}
       {glassPreview && <div className="skena-glass-hint">Enter: go here · Esc: back to the looking glass</div>}
       <BlockPalette />
       {knowledgeOpen && (
