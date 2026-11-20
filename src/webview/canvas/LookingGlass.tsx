@@ -1,6 +1,6 @@
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { labelRest } from './jumpLabels';
-import { snapshotOf } from './nodeSnapshots';
+import { sharpSnapshot, snapshotOf } from './nodeSnapshots';
 import { nodeBorderColor } from './palette';
 import type { GlassLayout } from './glassLayout';
 
@@ -25,9 +25,14 @@ const EDGE_STROKE = 'rgba(0, 200, 255, 0.5)';
 /**
  * The looking glass: over the pane, a band around a middle rectangle in which every node outside the
  * middle is a small picture of itself (nodeSnapshots.ts; a box in its colour until it has one), the edges
- * to and between them as lines, and a jump tag on every node. Drawn once when it opens, on one canvas;
- * the middle stays the live canvas. It closes on a jump, a key that is not a tag, a click or a pan.
+ * to and between them as lines, and a jump tag on every node. Drawn when it opens, on one canvas, with the
+ * pictures there are; a marker drawn bigger than its picture then gets a sharp one made at its size, the
+ * biggest first, and the canvas is drawn again as they come. The middle stays the live canvas. It closes
+ * on a jump, a key that is not a tag, a click or a pan.
  */
+
+/** - at most this many markers get a sharp picture per opening: each is a task of tens of ms */
+const SHARP_MARKERS = 16;
 export function LookingGlass({ shown }: { shown: GlassShown | null }): JSX.Element | null {
   return shown === null ? null : <GlassLayer shown={shown} />;
 }
@@ -35,6 +40,28 @@ export function LookingGlass({ shown }: { shown: GlassShown | null }): JSX.Eleme
 function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { layout, nodes, paths } = shown;
+  // - counts the sharp pictures that came in: each one draws the canvas again
+  const [sharpened, setSharpened] = useState(0);
+
+  useEffect(() => {
+    let closed = false;
+    const dpr = window.devicePixelRatio || 1;
+    // - picture px per canvas px each marker is drawn at, biggest first; only those the kept picture undersells
+    const wants = layout.markers
+      .map(r => { const n = nodes.get(r.id); return n ? { id: r.id, scale: (r.w / n.w) * dpr, n } : null; })
+      .filter((x): x is { id: string; scale: number; n: { w: number; h: number; type: string } } => x !== null)
+      .filter(x => { const have = snapshotOf(x.id, x.n.w, x.n.h); return !have || have.scale < x.scale * 0.9; })
+      .sort((a, b) => b.scale - a.scale)
+      .slice(0, SHARP_MARKERS);
+    void (async () => {
+      for (const x of wants) {
+        if (closed) return;
+        const snap = await sharpSnapshot(x.id, x.scale);
+        if (!closed && snap) setSharpened(k => k + 1);
+      }
+    })();
+    return () => { closed = true; };
+  }, [layout, nodes]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
@@ -117,7 +144,7 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     }
     ctx.stroke();
     ctx.restore();
-  }, [layout, nodes, paths]);
+  }, [layout, nodes, paths, sharpened]);
 
   return (
     <div className="skena-looking-glass" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6, overflow: 'hidden' }}>

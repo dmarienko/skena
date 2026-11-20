@@ -11,7 +11,8 @@ import { timingNote, timingPictureBusy } from '../timingLog';
  * not in the picture. Nodes a fold hides are not drawn, so they get none.
  */
 
-export interface Snapshot { picture: HTMLCanvasElement; w: number; h: number }
+/** - `scale`: picture px per canvas px it was made at */
+export interface Snapshot { picture: HTMLCanvasElement; w: number; h: number; scale: number }
 
 /** - pixels of picture per canvas px: the band starts at a quarter of the view's zoom, on up to a 2x screen */
 const SCALE = 0.3 * Math.min(2, Math.max(1, window.devicePixelRatio || 1));
@@ -34,6 +35,31 @@ export function snapshotOf(id: string, w: number, h: number): Snapshot | null {
     return null;
   }
   return s;
+}
+
+/** - the most picture px per canvas px a sharp picture is made at */
+const SHARP_MAX = 2;
+
+/**
+ * A picture of node `id` at `scale` picture px per canvas px or finer, made now when the one kept is
+ * coarser: for a looking-glass marker drawn bigger than the background picture. Kept in its place, until
+ * the node's content changes. Null for a node not drawn, or the focused one (its frame would be in it).
+ */
+export async function sharpSnapshot(id: string, scale: number): Promise<Snapshot | null> {
+  const want = Math.min(SHARP_MAX, scale);
+  const have = snapshots.get(id);
+  if (have && have.scale >= want * 0.95) return have;
+  const el = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
+  if (!el || el.offsetParent === null || el.classList.contains('selected')) return null;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const canvas = await pictureCanvas(el, {
+    width: w, height: h, scale: want, background: 'transparent',
+    style: { transform: 'none', position: 'relative', left: '0', top: '0' },
+  });
+  if (!canvas) return null;
+  const snap = { picture: canvas, w, h, scale: want };
+  snapshots.set(id, snap);
+  return snap;
 }
 
 function nodeIdOf(n: Node | null): string | null {
@@ -105,7 +131,7 @@ function work(): void {
       timingPictureBusy(false);
       timingNote(`snapshot ${pick} ${Math.round(performance.now() - t0)}ms ${canvas ? '' : 'failed '}waiting=${dirty.size}`);
       // - changed again while it was being pictured: the next round takes it
-      if (canvas && !dirty.has(pick)) snapshots.set(pick, { picture: canvas, w, h });
+      if (canvas && !dirty.has(pick)) snapshots.set(pick, { picture: canvas, w, h, scale: SCALE });
     }
     working = false;
     work();
