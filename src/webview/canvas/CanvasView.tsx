@@ -3091,9 +3091,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       setJumpShown({ tags: targets.map((n, i) => ({ id: n.id, label: labels[i], x: n.x, y: n.y + nodeShift(n.id) })), typed: '' });
     };
 
-    // - leader leader a: the looking glass (LookingGlass.tsx, glassLayout.ts). Every node not hidden by a
-    //   fold gets a tag: those in the middle first, nearest its centre first, then the markers, nearest the
-    //   view first, so the nearer ones get the shorter labels.
+    // - leader leader a: the looking glass (LookingGlass.tsx, glassLayout.ts). Every node in the band (not
+    //   hidden by a fold, not in the middle) gets a tag, the nearer the view the shorter its label.
     const showGlass = () => {
       if (!wrapperRef.current) return;
       // - the part of the pane above the chat console: markers under it could not be seen
@@ -3142,21 +3141,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         const pts = routeOrthogonal(sx, sy, sSide, ex, ey, tSide, gnodes);
         paths.push(routeInBand(pts as [number, number][], proj, end(e.source, sSide), end(e.target, tSide)));
       }
-      const mid = { x: layout.middle.x + layout.middle.w / 2, y: layout.middle.y + layout.middle.h / 2 };
-      // - a node only partly in the middle carries its tag at the corner of the part that shows, not at its
-      //   own corner, which is off screen or under the band
-      const m = layout.middle;
-      const holeIds = new Set(layout.holes.map(h => h.id));
-      const shownPart = (r: { id: string; x: number; y: number; w: number; h: number }) => {
-        // - a node kept live in the band shows outside the middle: only the pane cuts it
-        const b = holeIds.has(r.id) ? { x: 0, y: 0, w: area.right, h: area.bottom } : m;
-        const x = Math.max(r.x, b.x), y = Math.max(r.y, b.y);
-        return { ...r, x, y, w: Math.min(r.x + r.w, b.x + b.w) - x, h: Math.min(r.y + r.h, b.y + b.h) - y };
-      };
-      const order = [
-        ...layout.inView.map(shownPart).sort((a, b) => Math.hypot(a.x + a.w / 2 - mid.x, a.y + a.h / 2 - mid.y) - Math.hypot(b.x + b.w / 2 - mid.x, b.y + b.h / 2 - mid.y)),
-        ...[...layout.markers].sort((a, b) => b.scale - a.scale),
-      ];
+      // - tags on the markers only: a node in the middle (or the focused one, kept live) is already in view
+      const order = [...layout.markers].sort((a, b) => b.scale - a.scale);
       const { leader, jumpLabels } = vimSettings();
       const labels = assignLabels(order.length, jumpLabels, leader);
       if (labels.length === 0) return;
