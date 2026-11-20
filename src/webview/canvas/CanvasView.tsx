@@ -97,7 +97,8 @@ import { LanesContext } from './LanesContext';
 import { KernelsContext } from './KernelsContext';
 import { EdgeRoutesContext } from './EdgeRoutesContext';
 import { merge3, rebaseHistory, uniqueLabels, labelsOf } from '../../shared/canvasMerge';
-import { borderPoint, LANE_STEP, routeSection, sideOfHandle, type RouteEdge, type RouteNode, type RoutedEdge, type Side } from '../../shared/edgeRouting';
+import { borderPoint, facingSide, LANE_STEP, routeSection, sideOfHandle, type RouteEdge, type RouteNode, type RoutedEdge, type Side } from '../../shared/edgeRouting';
+import { routeOrthogonal } from '../../shared/orthogonalRoute';
 
 // - no node component reads its position: one that only moved (dragged, or drawn lower under a folded
 //   band) is not rendered again. React Flow's wrapper still moves it.
@@ -3098,8 +3099,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const opts = glassSettings();
       const view = { width: area.right, height: area.bottom, tx, ty, zoom };
       const layout = glassLayout(gnodes, view, opts);
-      // - the edges with an end in the band, along the routes the canvas draws (a straight line for an
-      //   edge the router leaves to React Flow: one between two sections)
+      // - the edges with an end in the band, along the routes the canvas draws: the section pass's, or for
+      //   an edge it leaves alone (one between two sections, a fallback) the per-edge router's, as
+      //   LabeledEdge draws it
       const proj = glassProjection(gnodes, view, opts);
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
       const markerOf = new Map(layout.markers.map(m => [m.id, m]));
@@ -3110,15 +3112,24 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         const a = placed.get(e.source), b = placed.get(e.target);
         if (!a || !b) continue;
         const route = drawnRoutesRef.current.get(e.id);
-        if (route && route.points.length >= 2) {
-          const end = (id: string, side?: GlassSide) => {
-            const m = markerOf.get(id), g = gnodeOf.get(id);
-            return m && g ? { rect: m, node: g, side } : undefined;
-          };
+        const end = (id: string, side?: GlassSide) => {
+          const m = markerOf.get(id), g = gnodeOf.get(id);
+          return m && g ? { rect: m, node: g, side } : undefined;
+        };
+        if (route && !route.fallback && route.points.length >= 2) {
           paths.push(routeInBand(route.points as [number, number][], proj, end(e.source, route.sourceSide), end(e.target, route.targetSide)));
-        } else {
-          paths.push([[a.x + a.w / 2, a.y + a.h / 2], [b.x + b.w / 2, b.y + b.h / 2]]);
+          continue;
         }
+        const sg = gnodeOf.get(e.source), tg = gnodeOf.get(e.target);
+        if (!sg || !tg) continue;
+        const sSide = route?.sourceSide ?? sideOfHandle(e.sourceHandle) ?? facingSide(sg, tg);
+        const tSide = route?.targetSide ?? sideOfHandle(e.targetHandle) ?? facingSide(tg, sg);
+        const at = (g: GlassNode, side: GlassSide): [number, number] =>
+          side === 'left' ? [g.x, g.y + g.h / 2] : side === 'right' ? [g.x + g.w, g.y + g.h / 2]
+            : side === 'top' ? [g.x + g.w / 2, g.y] : [g.x + g.w / 2, g.y + g.h];
+        const [sx, sy] = at(sg, sSide), [ex, ey] = at(tg, tSide);
+        const pts = routeOrthogonal(sx, sy, sSide, ex, ey, tSide, gnodes);
+        paths.push(routeInBand(pts as [number, number][], proj, end(e.source, sSide), end(e.target, tSide)));
       }
       const mid = { x: layout.middle.x + layout.middle.w / 2, y: layout.middle.y + layout.middle.h / 2 };
       // - a node only partly in the middle carries its tag at the corner of the part that shows, not at its
