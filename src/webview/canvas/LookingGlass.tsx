@@ -162,6 +162,7 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
         return rest === null ? [] : [
           <div
             key={t.id}
+            data-node={t.id}
             className="skena-jump-tag"
             style={{
               left: `clamp(0px, ${t.x}px, calc(100% - ${rest.length}ch - 8px))`,

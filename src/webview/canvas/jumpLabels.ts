@@ -53,7 +53,7 @@ export function vimKeyOf(leader: string): string {
 }
 
 /** - the label characters in setting order: no repeats, no blanks, never the leader */
-function usableChars(chars: string, leader: string): string[] {
+export function usableChars(chars: string, leader: string): string[] {
   const out: string[] = [];
   for (const ch of chars) if (ch !== leader && !/\s/.test(ch) && !out.includes(ch)) out.push(ch);
   return out;

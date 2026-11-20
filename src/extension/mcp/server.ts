@@ -609,6 +609,8 @@ async function canvasRead(args: Record<string, unknown>): Promise<string> {
   if (n.type === 'cell' && n.interactive) meta.push('Interactive: yes (its page runs its scripts in a sandboxed frame)');
   // - what the page kept in its localStorage: key → string, as the page wrote it
   if ((n.type === 'cell' || n.type === 'file') && n.state) meta.push(`State: ${JSON.stringify(n.state)}`);
+  // - the key(s) the user types in the looking glass (leader leader a) to jump to this node
+  if (n.jumpTag) meta.push(`Jump tag: ${n.jumpTag}`);
   if (incoming.length || outgoing.length) {
     meta.push(`Connections: ${[...incoming, ...outgoing].join('  ')}`);
   }

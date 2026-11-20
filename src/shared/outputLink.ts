@@ -27,7 +27,9 @@ export function ownedOutputId(
  * 'ok' is skipped when a cell below it runs with its upstream.
  */
 export function copyNode<T extends { id: string; type: string }>(n: T, idMap: ReadonlyMap<string, string>): T {
-  const copy = { ...n, id: idMap.get(n.id) ?? n.id } as T & { outputNodeId?: string; lastStatus?: unknown; lastRun?: unknown };
+  const copy = { ...n, id: idMap.get(n.id) ?? n.id } as T & { outputNodeId?: string; lastStatus?: unknown; lastRun?: unknown; jumpTag?: string };
+  // - a jump tag belongs to one node: the copy gets its own at the next looking glass
+  delete copy.jumpTag;
   if (n.type !== 'code') return copy;
   delete copy.lastStatus;
   delete copy.lastRun;

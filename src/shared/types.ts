@@ -40,6 +40,8 @@ export interface CanvasNodeBase {
    * Persisted in the .canvas file; ignored by Obsidian.
    */
   nodeLabel?: string;
+  /** - the looking glass's jump tag (nodeJumpTags.ts): kept from one opening to the next, one or two keys */
+  jumpTag?: string;
   /** - set to 'ai' when the node was created by an AI agent (MCP tool) */
   createdBy?: 'ai';
   /** - optional user/agent tags for search and organisation */

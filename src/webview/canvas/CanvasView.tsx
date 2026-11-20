@@ -73,8 +73,9 @@ import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
 import { glassLayout, glassProjection, placeTags, routeInBand, tagAt, type GlassNode, type GlassSide } from './glassLayout';
 import { glassSettings } from './glassSettings';
+import { assignJumpTags } from './nodeJumpTags';
 import { watchNodes } from './nodeSnapshots';
-import { MODIFIER_KEYS, assignLabels, labelKey, leaderStep, nodesInDirection, type JumpDir, type LeaderState } from './jumpLabels';
+import { DEFAULT_JUMP_LABELS, MODIFIER_KEYS, assignLabels, labelKey, leaderStep, nodesInDirection, usableChars, type JumpDir, type LeaderState } from './jumpLabels';
 import { vimSettings } from './vimSettings';
 import { SectionRail, type RailKernel } from '../rail/SectionRail';
 import { fmtDateTime } from '../rail/RailSegment';
@@ -501,6 +502,9 @@ function findFreePosition(
  * Module-level so it outlives component remounts triggered by external reloads.
  */
 const lastFocusedNodeId = new Map<string, string>();
+
+/** - the jump tag each node last had, per canvas, for a node an undo brings back without it (nodeJumpTags.ts) */
+const jumpTagMemory = new Map<string, Map<string, string>>();
 
 /**
  * The marks to persist: every named register, never `` ` ``. The previous-position register now
@@ -3141,12 +3145,29 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         const pts = routeOrthogonal(sx, sy, sSide, ex, ey, tSide, gnodes);
         paths.push(routeInBand(pts as [number, number][], proj, end(e.source, sSide), end(e.target, tSide)));
       }
-      // - tags on the markers only: a node in the middle (or the focused one, kept live) is already in view
-      const order = [...layout.markers].sort((a, b) => b.scale - a.scale);
+      // - every node's own tag, kept in the .canvas file: the nodes without one get one now (nodeJumpTags.ts),
+      //   and the file is saved once with them. Shown on the markers only: a node in the middle (or the
+      //   focused one, kept live) is already in view.
       const { leader, jumpLabels } = vimSettings();
-      const labels = assignLabels(order.length, jumpLabels, leader);
-      if (labels.length === 0) return;
-      const targets = order.slice(0, labels.length);
+      const own = usableChars(jumpLabels, leader);
+      const keys = own.length >= 2 ? own : usableChars(DEFAULT_JUMP_LABELS, leader);
+      const tagged = canvasRef.current.nodes.filter(n => !isGroup(n));
+      let memory = jumpTagMemory.get(canvasPath);
+      if (!memory) jumpTagMemory.set(canvasPath, memory = new Map());
+      const tags = assignJumpTags(tagged.map(n => ({ id: n.id, x: n.x, y: n.y, tag: n.jumpTag })), keys, memory);
+      for (const [id, t] of tags) memory.set(id, t);
+      if (tagged.some(n => tags.get(n.id) !== n.jumpTag)) {
+        canvasRef.current = {
+          ...canvasRef.current,
+          nodes: canvasRef.current.nodes.map(n => (tags.has(n.id) && tags.get(n.id) !== n.jumpTag ? { ...n, jumpTag: tags.get(n.id) } : n)),
+        };
+        setNodes(nds => nds.map(n => (tags.has(n.id) && tags.get(n.id) !== (n.data as { jumpTag?: string }).jumpTag ? { ...n, data: { ...n.data, jumpTag: tags.get(n.id) } } : n)));
+        scheduleSave();
+      }
+      // - one-key tags first, so they take their spots before the two-key ones crowd them
+      const targets = layout.markers.filter(m => tags.has(m.id)).sort((a, b) => tags.get(a.id)!.length - tags.get(b.id)!.length || b.scale - a.scale);
+      if (targets.length === 0) return;
+      const labels = targets.map(t => tags.get(t.id)!);
       jumpRef.current = { labels, ids: targets.map(t => t.id), typed: '' };
       document.documentElement.setAttribute(G_BADGES_ATTR, '1');
       glassOpenRef.current = true;
