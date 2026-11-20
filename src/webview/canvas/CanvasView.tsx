@@ -3121,8 +3121,15 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         }
       }
       const mid = { x: layout.middle.x + layout.middle.w / 2, y: layout.middle.y + layout.middle.h / 2 };
+      // - a node only partly in the middle carries its tag at the corner of the part that shows, not at its
+      //   own corner, which is off screen or under the band
+      const m = layout.middle;
+      const shownPart = (r: { id: string; x: number; y: number; w: number; h: number }) => {
+        const x = Math.max(r.x, m.x), y = Math.max(r.y, m.y);
+        return { ...r, x, y, w: Math.min(r.x + r.w, m.x + m.w) - x, h: Math.min(r.y + r.h, m.y + m.h) - y };
+      };
       const order = [
-        ...[...layout.inView].sort((a, b) => Math.hypot(a.x + a.w / 2 - mid.x, a.y + a.h / 2 - mid.y) - Math.hypot(b.x + b.w / 2 - mid.x, b.y + b.h / 2 - mid.y)),
+        ...layout.inView.map(shownPart).sort((a, b) => Math.hypot(a.x + a.w / 2 - mid.x, a.y + a.h / 2 - mid.y) - Math.hypot(b.x + b.w / 2 - mid.x, b.y + b.h / 2 - mid.y)),
         ...[...layout.markers].sort((a, b) => b.scale - a.scale),
       ];
       const { leader, jumpLabels } = vimSettings();
