@@ -74,6 +74,7 @@ import { LookingGlass, type GlassShown } from './LookingGlass';
 import { glassLayout, glassProjection, placeTags, routeInBand, tagAt, type GlassNode, type GlassSide } from './glassLayout';
 import { glassSettings } from './glassSettings';
 import { assignJumpTags } from './nodeJumpTags';
+import { emptyHistory, recordJump, stepBack, stepForward, type JumpHistory } from './jumpHistory';
 import { watchNodes } from './nodeSnapshots';
 import { DEFAULT_JUMP_LABELS, MODIFIER_KEYS, assignLabels, labelKey, leaderStep, nodesInDirection, usableChars, type JumpDir, type LeaderState } from './jumpLabels';
 import { vimSettings } from './vimSettings';
@@ -502,6 +503,9 @@ function findFreePosition(
  * Module-level so it outlives component remounts triggered by external reloads.
  */
 const lastFocusedNodeId = new Map<string, string>();
+
+/** - the jump history (Ctrl+O / Ctrl+I) of each canvas, kept across remounts (jumpHistory.ts) */
+const jumpHistories = new Map<string, JumpHistory>();
 
 /** - the jump tag each node last had, per canvas, for a node an undo brings back without it (nodeJumpTags.ts) */
 const jumpTagMemory = new Map<string, Map<string, string>>();
@@ -2119,11 +2123,19 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
    * JUMP_WAIT_MS, then focused anyway. Any other node is focused at once. An id that is gone does
    * nothing and is not stored. `then(drawn)` runs right after the focus.
    */
-  const revealAndFocus = useCallback((id: string, opts: { forceCenter?: boolean; then?: (drawn: boolean) => void } = {}) => {
+  // - a jump to `to` from the node focused now, for Ctrl+O / Ctrl+I (jumpHistory.ts)
+  const noteJump = useCallback((to: string) => {
+    const from = lastFocusedNodeId.get(canvasPath) ?? null;
+    jumpHistories.set(canvasPath, recordJump(jumpHistories.get(canvasPath) ?? emptyHistory(), from, to));
+  }, [canvasPath]);
+
+  const revealAndFocus = useCallback((id: string, opts: { forceCenter?: boolean; then?: (drawn: boolean) => void; noHistory?: boolean } = {}) => {
     revealWaitRef.current?.();
     // - the mirror holds a node added this tick before the RF array does
     const exists = () => nodesRef.current.some(n => n.id === id) || canvasRef.current.nodes.some(n => n.id === id);
     if (!exists()) return;
+    // - a jump, unless it is Ctrl+O / Ctrl+I walking the history itself
+    if (!opts.noHistory) noteJump(id);
     unfoldHiding(id);
     const land = (drawn: boolean) => { focusNodeById(id, opts.forceCenter); opts.then?.(drawn); };
     if (!hiddenByFoldRef.current.has(id)) { land(true); return; }
@@ -2138,7 +2150,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (revealWaitRef.current === stop) revealWaitRef.current = null;
     };
     revealWaitRef.current = stop;
-  }, [focusNodeById, unfoldHiding]);
+  }, [focusNodeById, unfoldHiding, noteJump]);
 
   // - the rail's jump to a section's running cell: focused the way every jump is (unfolds, selects, the ` register)
   const handleJumpToRunning = useCallback((laneId: string) => {
@@ -2152,11 +2164,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   //   delivers two clicks first, and the second would pan under the cursor.
   const onNodeClick = useCallback((e: React.MouseEvent, n: Node) => {
     if (e.shiftKey || e.ctrlKey || e.metaKey) return;
+    noteJump(n.id);                            // - a click is a jump: Ctrl+O comes back from it
     recordPreviousPosition(n.id);              // - a click is a jump too, so `` ` ` `` comes back from it
     lastFocusedNodeId.set(canvasPath, n.id);   // - a reload restores the node last clicked, not last keyed
     if (n.selected) return;
     revealNode(n.id);
-  }, [revealNode, canvasPath, recordPreviousPosition]);
+  }, [revealNode, canvasPath, recordPreviousPosition, noteJump]);
 
   /**
    * The visible node whose centre is closest to the viewport centre; null when none is visible. A
@@ -3218,6 +3231,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (preview) {
         if (e.key === 'Enter') {
           closeJump();
+          noteJump(preview.id);
           focusNodeById(preview.id);
         } else if (e.key === 'Escape') {
           // - back to the looking glass as it was: the camera it was laid out for, every tag again
@@ -3264,7 +3278,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         .filter(n => ids.has(n.id) && !hiddenByFoldRef.current.has(n.id))
         .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
       const target = which === 'first' ? members[0] : members[members.length - 1];
-      if (target && target.id !== current?.id) focusNodeById(target.id);
+      // - gg / G are jumps: Ctrl+O comes back from them
+      if (target && target.id !== current?.id) { noteJump(target.id); focusNodeById(target.id); }
     };
 
     // - Ctrl+D / Ctrl+U: the next section down / up from the selected band, from the focused node's
@@ -4076,20 +4091,39 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       e.stopImmediatePropagation();
     };
 
+    // - Ctrl+O / Ctrl+I: back and forward through the jump history (jumpHistory.ts). At capture, with
+    //   stopPropagation, as panCapture: VS Code would take them (Open File, inline chat) on the same press.
+    const historyCapture = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || (e.key !== 'o' && e.key !== 'i')) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active?.closest('.monaco-editor')) return;
+      if (knowledgeOpenRef.current || jumpRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const h = jumpHistories.get(canvasPath) ?? emptyHistory();
+      const exists = (id: string) => nodesRef.current.some(n => n.id === id) || canvasRef.current.nodes.some(n => n.id === id);
+      const current = nodesRef.current.find(n => n.selected)?.id ?? lastFocusedNodeId.get(canvasPath) ?? null;
+      const step = e.key === 'o' ? stepBack(h, current, exists) : stepForward(h, exists);
+      jumpHistories.set(canvasPath, step.h);
+      if (step.to) revealAndFocus(step.to, { noHistory: true });
+    };
+
     // - jumpCapture and gCapture before panCapture: listeners on one target run in the order they were added
+    window.addEventListener('keydown', historyCapture, { capture: true });
     window.addEventListener('keydown', jumpCapture, { capture: true });
     window.addEventListener('keydown', gCapture, { capture: true });
     window.addEventListener('keydown', handler);
     window.addEventListener('keydown', panCapture, { capture: true });
     window.addEventListener('keydown', scrollCapture, { capture: true });
     return () => {
+      window.removeEventListener('keydown', historyCapture, { capture: true });
       window.removeEventListener('keydown', jumpCapture, { capture: true });
       window.removeEventListener('keydown', gCapture, { capture: true });
       window.removeEventListener('keydown', handler);
       window.removeEventListener('keydown', panCapture, { capture: true });
       window.removeEventListener('keydown', scrollCapture, { capture: true });
     };
-  }, [setNodes, setEdges, focusNodeById, revealAndFocus, focusFromView, flowView, selectBand, setSelectedBand, addTextNodeInDirection, undo, redo, scheduleSave, setSearchOpen, setMarksOpen, closeKnowledge, pushHistory, handleCopy, pasteInternalClipboard, deleteSelectedNodes, performDelete, jumpToRegister, engineNodesOf, runEngineAfterMove, anchoredBy, runEngineForCells, withKeepRow, canvasPath, closeG, revealBox, closeJump, storedY, nodeShift, anchoredY]); // - nodesRef + spaceSelectedRef carry live state
+  }, [setNodes, setEdges, focusNodeById, revealAndFocus, noteJump, focusFromView, flowView, selectBand, setSelectedBand, addTextNodeInDirection, undo, redo, scheduleSave, setSearchOpen, setMarksOpen, closeKnowledge, pushHistory, handleCopy, pasteInternalClipboard, deleteSelectedNodes, performDelete, jumpToRegister, engineNodesOf, runEngineAfterMove, anchoredBy, runEngineForCells, withKeepRow, canvasPath, closeG, revealBox, closeJump, storedY, nodeShift, anchoredY]); // - nodesRef + spaceSelectedRef carry live state
 
   // - expose a viewport snapshot for the AI companion (what the user actually sees:
   // - zoom, on-screen node labels, scroll position within the focused node)
