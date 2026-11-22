@@ -851,9 +851,31 @@ export function layoutSection(input: EngineNode[], opts: LayoutOpts = {}): Patch
   return layoutCall(input, opts, true);
 }
 
+/**
+ * The y for `node` at or below its own where no node that starts above it is within a grid gap of it: under
+ * each such node in turn, one gap below it, rounded up to the grid. `skip`: nodes that do not count (the other
+ * nodes of a pasted group); a kernel badge, parked anywhere, does not count either.
+ */
+export function belowNodesAbove(nodes: EngineNode[], node: EngineNode, skip: ReadonlySet<string> = new Set()): number {
+  let y = node.y;
+  const tooClose = (n: EngineNode) => !(node.x + node.w + GRID <= n.x || n.x + n.w + GRID <= node.x
+    || y + node.h + GRID <= n.y || n.y + n.h + GRID <= y);
+  for (let i = 0; i < nodes.length; i++) {
+    const above = nodes.find(n => n.id !== node.id && !skip.has(n.id) && n.type !== 'kernel' && n.y < y && tooClose(n));
+    if (!above) break;
+    y = gridUp(above.y + above.h + GRID);
+  }
+  return y;
+}
+
 function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Patches {
   const nodes = clone(input);
   const map = byId(nodes);
+  // - a kept node goes under any node that starts above its spot first: kept there it would sit across that
+  //   node's lower end, as a node above it does not move (a node added right of C17 overlapped N36). Every
+  //   caller that keeps new nodes gets it: the canvas's adds and pastes, the MCP adds.
+  const keptIds = new Set(opts.kept ?? []);
+  for (const id of keptIds) { const k = map.get(id); if (k) k.y = belowNodesAbove(nodes, k, keptIds); }
   const movers = new Set(opts.moverIds ?? []);
   const resized = new Set(opts.resized ?? []);
   const owners = outputOwners(nodes);

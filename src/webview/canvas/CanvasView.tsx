@@ -155,22 +155,6 @@ const EDGE_TYPES: EdgeTypes = {
  * console's viewport rect is shifted into pane coordinates.
  * Takes the pane element: without it there are no pane coordinates, and the caller does not pan.
  */
-/**
- * The y for `node` at or below its own where no node that starts above it is within a grid gap of it: under
- * each such node in turn, one gap below it, rounded up to the grid.
- */
-function belowNodesAbove(nodes: CanvasNode[], node: CanvasNode): number {
-  let y = node.y;
-  const tooClose = (n: CanvasNode) => !(node.x + node.width + GRID <= n.x || n.x + n.width + GRID <= node.x
-    || y + node.height + GRID <= n.y || n.y + n.height + GRID <= y);
-  for (let i = 0; i < nodes.length; i++) {
-    const above = nodes.find(n => n.id !== node.id && !isGroup(n) && n.y < y && tooClose(n));
-    if (!above) break;
-    y = Math.ceil((above.y + above.height + GRID) / GRID) * GRID;
-  }
-  return y;
-}
-
 // - paneArea's last answer, until the pane or the chat console changes size (a ResizeObserver says so): read
 //   on every focus move, the two rect reads forced the browser to lay the canvas out first (37 ms a step far out)
 let paneCache: { el: HTMLElement; chat: HTMLElement | null; area: Rect } | null = null;
@@ -4730,10 +4714,6 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - never off the canvas: the add path centres on the click point, which can sit in the origin margin
       const c = clampToOrigin(seed.x, seed.y);
       seed = { ...seed, x: c.x, y: c.y };
-      // - added from another node, it keeps its spot and what it covers moves down (`kept`, below); but a node
-      //   that starts above that spot cannot move down past it, so the new node goes under such a node first
-      //   (a node added right of C17 sat across N36's lower end, between N36 and N40)
-      if (anchor) seed = { ...seed, y: belowNodesAbove(canvasRef.current.nodes, seed) };
 
       // - assign a reference label (N1, M3 …) if the node doesn't have one yet
       const cn: CanvasNode = assignLabel(seed, canvasRef.current.nodes);

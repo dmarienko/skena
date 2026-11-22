@@ -2758,3 +2758,18 @@ test('o on a cell that sits in another column\'s output column: the new cell kee
   assert.ok(at('C57').y >= at('NEW').y + at('NEW').h + GRID);
   for (const a of out) for (const b of out) if (a.id < b.id) assert.ok(!tooClose(a, b), `${a.id} and ${b.id} too close`);
 });
+
+// 165
+test('a kept new node whose spot crosses the lower end of a node above goes under that node; what is below it moves down', () => {
+  // - C17 (an output) and the column right of it, as on the test canvas: N36 ends at 8600, N40 starts at 8900
+  const nodes = [
+    code('E22', 13100, 8500, 500, 'C17'), cell('C17', 13900, 8500, 900, 600),
+    note('N36', 14900, 7400, 700, 1200), note('N40', 14900, 8900, 700, 400), code('E24', 14900, 9400, 700),
+  ];
+  const all = [...nodes, note('NEW', 14900, 8500, 700, 300)];
+  const out = apply(all, layoutSection(all, { moverIds: ['NEW'], kept: ['NEW'], riders: ridersOf(all, []), hanging: hangingBelow(all, []) }));
+  const at = id => out.find(n => n.id === id);
+  assert.deepEqual([at('NEW').x, at('NEW').y], [14900, 8700]);
+  assert.equal(at('N36').y, 7400);
+  for (const a of out) for (const b of out) if (a.id < b.id) assert.ok(!tooClose(a, b), `${a.id} and ${b.id} too close`);
+});
