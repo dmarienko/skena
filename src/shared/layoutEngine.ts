@@ -868,14 +868,56 @@ export function belowNodesAbove(nodes: EngineNode[], node: EngineNode, skip: Rea
   return y;
 }
 
+/**
+ * An add: each kept node lands where it was put (under any node that starts above that spot, belowNodesAbove),
+ * and a node it now comes within a gap of, starting at or below it, moves down by just what clears it, taking
+ * its pair partner (a code cell with its output) by the same amount; each node moved does the same to the
+ * nodes under it. Nothing else moves, nothing moves up, and no node is threaded past others: the column pack
+ * sent a note pushed down by an add past every output held below it (Alt+X l on N57 three times put N63
+ * 3300 px down). Kernel badges and the other kept nodes do not count.
+ */
+function insertShift(nodes: EngineNode[], keptIds: ReadonlySet<string>, riders: Map<string, string>, hanging: Map<string, string[]>): void {
+  const owners = outputOwners(nodes);
+  const map = byId(nodes);
+  // - the nodes that go down with a node: the ones an edge holds on its row (riders, §3.5) and the ones
+  //   hanging below it
+  const along = new Map<string, string[]>();
+  for (const [target, source] of riders) (along.get(source) ?? along.set(source, []).get(source)!).push(target);
+  for (const [source, targets] of hanging) (along.get(source) ?? along.set(source, []).get(source)!).push(...targets);
+  const counts = (n: EngineNode) => n.type !== 'kernel' && !keptIds.has(n.id);
+  const xOverlap = (a: EngineNode, b: EngineNode) => a.x < b.x + b.w && b.x < a.x + a.w;
+  for (const id of keptIds) {
+    const k = map.get(id);
+    if (!k) continue;
+    k.y = belowNodesAbove(nodes, k, keptIds);
+    // - each node that moved (the new one first) clears what starts at or below it within a gap of it
+    const pushers: EngineNode[] = [k];
+    for (let guard = nodes.length * nodes.length + 16; pushers.length && guard > 0; guard--) {
+      const p = pushers.shift()!;
+      for (const n of nodes) {
+        if (n === p || !counts(n) || !xOverlap(n, p) || n.y < p.y) continue;
+        const dy = p.y + p.h + GRID - n.y;
+        if (dy <= 0) continue;
+        // - the node, its pair partner, and what goes down with either, each once, by the same amount
+        const group = new Set<EngineNode>([n]);
+        for (const g of group) {
+          const partner = map.get(owners.get(g.id) ?? g.outputNodeId ?? '');
+          if (partner && counts(partner)) group.add(partner);
+          for (const id of along.get(g.id) ?? []) { const t = map.get(id); if (t && counts(t) && t.y >= k.y) group.add(t); }
+        }
+        for (const m of group) { m.y += dy; pushers.push(m); }
+      }
+    }
+  }
+}
+
 function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Patches {
   const nodes = clone(input);
   const map = byId(nodes);
-  // - a kept node goes under any node that starts above its spot first: kept there it would sit across that
-  //   node's lower end, as a node above it does not move (a node added right of C17 overlapped N36). Every
-  //   caller that keeps new nodes gets it: the canvas's adds and pastes, the MCP adds.
+  // - an add (`kept`): the new nodes land where they were put and what is below moves down, nothing else
+  //   (insertShift); every caller that adds gets it: the canvas's adds and pastes, the MCP adds
   const keptIds = new Set(opts.kept ?? []);
-  for (const id of keptIds) { const k = map.get(id); if (k) k.y = belowNodesAbove(nodes, k, keptIds); }
+  if ([...keptIds].some(id => map.has(id))) { insertShift(nodes, keptIds, opts.riders ?? new Map(), opts.hanging ?? new Map()); return diff(input, nodes); }
   const movers = new Set(opts.moverIds ?? []);
   const resized = new Set(opts.resized ?? []);
   const owners = outputOwners(nodes);

@@ -2773,3 +2773,29 @@ test('a kept new node whose spot crosses the lower end of a node above goes unde
   assert.equal(at('N36').y, 7400);
   for (const a of out) for (const b of out) if (a.id < b.id) assert.ok(!tooClose(a, b), `${a.id} and ${b.id} too close`);
 });
+
+// 166
+test('three adds right of a note, into the output column of the code cells under it: the notes stack under each other, the pairs below move down together, nothing goes far', () => {
+  // - as N57 on the test canvas: a note heading a column of code cells whose outputs fill the column right of it
+  let nodes = [
+    note('N57', 10000, 23800, 700, 700),
+    code('E53', 10000, 24600, 200, 'C46'), cell('C46', 10800, 24600, 600, 400),
+    code('E54', 10000, 25100, 300, 'C47'), cell('C47', 10800, 25100, 600, 300),
+    code('E55', 10000, 25500, 500, 'C48'), cell('C48', 10800, 25500, 600, 200),
+  ];
+  const edges = [];
+  for (const id of ['A1', 'A2', 'A3']) {
+    edges.push({ id: `e-${id}`, fromNode: 'N57', toNode: id, fromSide: 'right', toSide: 'left', keepRow: edges.length === 0 });
+    const all = [...nodes, note(id, 10800, 23800, 700, 300)];
+    nodes = apply(all, layoutSection(all, { moverIds: [id], kept: [id], riders: ridersOf(all, edges), hanging: hangingBelow(all, edges) }));
+  }
+  const at = id => nodes.find(n => n.id === id);
+  // - newest on N57's row, the earlier ones one gap under each other
+  assert.deepEqual(['A3', 'A2', 'A1'].map(id => at(id).y), [23800, 24200, 24600]);
+  assert.equal(at('N57').y, 23800);
+  // - each output stays on its code cell's row; the pairs moved down by one amount each add, 3 x 400 in all... but
+  //   only once there was something to clear: the first add fit above C46
+  assert.ok(['E53', 'E54', 'E55'].every((id, i) => at(id).y === at(['C46', 'C47', 'C48'][i]).y));
+  assert.equal(at('C46').y, at('A1').y + 300 + GRID);
+  for (const a of nodes) for (const b of nodes) if (a.id < b.id) assert.ok(!tooClose(a, b), `${a.id} and ${b.id} too close`);
+});
