@@ -1203,6 +1203,19 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     sectionEngineNodes(canvasRef.current.nodes, canvasRef.current.metadata?.sections ?? [], anchor, extraIds),
   []); // - canvasRef is a ref, always current
 
+  /**
+   * The slot right of `anchor` (H: left of it) a new node goes into, at row `y`. Beside a code cell in a
+   * section: the slot past its output column (forkOf), as the keys that add a cell beside a code cell take;
+   * one gap right of the cell is where its output goes, and a node put there makes every later `o` under it
+   * land below that column's outputs. Beside anything else: one gap beside it (directionSlot).
+   */
+  const besideSlot = useCallback((anchor: Node, side: 'L' | 'H', anchorW: number, w: number, h: number, y: number = anchor.position.y): { x: number; y: number } | null => {
+    const section = anchor.type === 'code' ? engineNodesOf({ nodeId: anchor.id }) : null;
+    const fork = section && forkOf(section, anchor.id, side === 'L' ? 'right' : 'left', w);
+    if (fork) return { x: fork.x, y: fork.y + (y - anchor.position.y) };
+    return directionSlot(side, { x: anchor.position.x, y, w: anchorW }, w, h);
+  }, [engineNodesOf]);
+
   // - move/resize nodes by an engine patch, in the flow and in the canvas mirror. No history entry of
   //   its own: the action that caused the layout pushed one (Reflow pushes through `beforeApply`).
   const applyPatches = useCallback((p: Patches) => {
@@ -1980,7 +1993,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         let pos: { x: number; y: number };
         if (anchor) {
           const rawY = anchor.position.y + dy;
-          const slot = inSection && directionSlot('L', { x: anchor.position.x, y: rawY, w: cw }, cn.width, cn.height);
+          const slot = inSection && besideSlot(anchor, 'L', cw, cn.width, cn.height, rawY);
           pos = slot ?? findFreePosition(nodesRef.current, anchor.position.x + cw + GRID, rawY, cn.width, cn.height, 1, 0);
         } else {
           pos = clampToOrigin(cn.x, cn.y + dy);
@@ -1998,7 +2011,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     };
     window.addEventListener('skena:nodesFromDrop', handler);
     return () => window.removeEventListener('skena:nodesFromDrop', handler);
-  }, [engineNodesOf]); // - reads refs otherwise; engineNodesOf never changes identity
+  }, [engineNodesOf, besideSlot]); // - reads refs otherwise; neither changes identity
 
   // ─── keyboard navigation between nodes (hjkl / arrow keys) ──────────────────
 
@@ -2405,7 +2418,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     const section = engineNodesOf({ nodeId: current.id });
     const slot = section && (dir === 'J'
       ? insertAfter(section, current.id)
-      : directionSlot(dir, { x: current.position.x, y: current.position.y, w: cw }, nw, nh));
+      : dir === 'K' ? directionSlot(dir, { x: current.position.x, y: current.position.y, w: cw }, nw, nh)
+        : besideSlot(current, dir, cw, nw, nh));
     // - no column left of x 0, no row above y 0: nothing is added
     if (section && !slot) return;
     const rawX = current.position.x + dx;
@@ -2427,7 +2441,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     window.dispatchEvent(new CustomEvent('skena:addNodeResult', {
       detail: { type: 'addNodeResult', node: newTextNode, edge: newTextEdge, autoEdit: true, anchorId: current.id, ...(dir === 'J' && slot ? { inserted: true } : {}) } satisfies MsgAddNodeResult,
     }));
-  }, [engineNodesOf]); // - nodesRef is always current; engineNodesOf never changes identity
+  }, [engineNodesOf, besideSlot]); // - nodesRef is always current; neither changes identity
 
   // - VS Code command path for Ctrl+Shift+J / Ctrl+Shift+K (intercepted before webview)
   useEffect(() => {
@@ -2561,7 +2575,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - group as the mover and moves what it covers. Null only when the slot falls outside the
       // - canvas, which an 'L' slot right of a clamped anchor cannot.
       const anchorW = Number(anchor.style?.width ?? 200);
-      const slot = directionSlot('L', { x: anchor.position.x, y: anchor.position.y, w: anchorW }, groupW, groupH);
+      const slot = besideSlot(anchor, 'L', anchorW, groupW, groupH);
       target = slot ?? findFreePosition(nodesRef.current, anchor.position.x + anchorW + GRID, anchor.position.y, groupW, groupH, 1, 0);
     } else {
       // - no focus: centre on the React Flow pane, which starts right of the rail
@@ -2617,7 +2631,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       }
     }
     if (topLeft) requestAnimationFrame(() => revealNode(topLeft.id));
-  }, [setNodes, setEdges, scheduleSave, pushHistory, revealNode, runEngine, storedY]);
+  }, [setNodes, setEdges, scheduleSave, pushHistory, revealNode, runEngine, storedY, besideSlot]);
 
   // - counts the knowledge nodes this canvas has added, so two within the same millisecond differ
   const knowledgeSeq = useRef(0);
@@ -2637,7 +2651,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       target = clampToOrigin(snapGrid(at.x - w / 2), snapGrid(at.y - h / 2));
     } else if (anchor) {
       const anchorW = Number(anchor.style?.width ?? 200);
-      const slot = directionSlot('L', { x: anchor.position.x, y: anchor.position.y, w: anchorW }, w, h);
+      const slot = besideSlot(anchor, 'L', anchorW, w, h);
       target = slot ?? findFreePosition(nodesRef.current, anchor.position.x + anchorW + GRID, anchor.position.y, w, h, 1, 0);
     } else {
       if (!wrapperRef.current) return;   // - before the pane mounts there is nowhere to centre on
@@ -2656,7 +2670,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     window.dispatchEvent(new CustomEvent('skena:addNodeResult', {
       detail: { type: 'addNodeResult', node: cn, anchorId: anchor?.id } satisfies MsgAddNodeResult,
     }));
-  }, []); // - no deps: reads refs, not state
+  }, [besideSlot]); // - reads refs otherwise; besideSlot never changes identity
 
   // - one count of the picks this canvas has started; closing the dialog bumps it, so the fetch
   //   a closed dialog left in flight adds nothing when it lands
@@ -4783,7 +4797,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       //   there — a slot another node holds puts the pasted node under that occupant, and on an
       //   exact y tie the mover wins and the occupant moves down. No section: the free-slot search.
       const section = engineNodesOf({ nodeId: focused.id });
-      const slot = section && directionSlot('L', { x: focused.position.x, y: rawY, w: cw }, nw, nh);
+      const slot = section && besideSlot(focused, 'L', cw, nw, nh, rawY);
       const pos = slot ?? findFreePosition(nodesRef.current, focused.position.x + cw + GRID, rawY, nw, nh, 1, 0);
       x = pos.x; y = pos.y;
     } else {
@@ -4800,7 +4814,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     window.dispatchEvent(new CustomEvent('skena:addNodeResult', {
       detail: { type: 'addNodeResult', node, edge, ...(focused ? { anchorId: focused.id } : {}) } satisfies MsgAddNodeResult,
     }));
-  }, [engineNodesOf, storedY]); // - reads refs otherwise; engineNodesOf never changes identity
+  }, [engineNodesOf, storedY, besideSlot]); // - reads refs otherwise; neither engineNodesOf nor besideSlot changes identity
 
   // ─── pin notebook cell output → new CellNode ─────────────────────────────────
   // - fired by NotebookRenderer's 📌 button
