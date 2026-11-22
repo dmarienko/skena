@@ -103,6 +103,7 @@ import { EdgeRoutesContext } from './EdgeRoutesContext';
 import { merge3, rebaseHistory, uniqueLabels, labelsOf } from '../../shared/canvasMerge';
 import { borderPoint, facingSide, LANE_STEP, routeSection, sideOfHandle, type RouteEdge, type RouteNode, type RoutedEdge, type Side } from '../../shared/edgeRouting';
 import { routeOrthogonal } from '../../shared/orthogonalRoute';
+import { dropStrayCaret } from './strayCaret';
 
 // - no node component reads its position: one that only moved (dragged, or drawn lower under a folded
 //   band) is not rendered again. React Flow's wrapper still moves it.
@@ -683,6 +684,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   }, [glassShown, closeJump]);
   // - a canvas switch drops the tags and a held leader
   useEffect(() => closeJump, [canvasPath, closeJump]);
+  // - a click on note text leaves a caret too
+  useEffect(() => {
+    document.addEventListener('selectionchange', dropStrayCaret);
+    return () => document.removeEventListener('selectionchange', dropStrayCaret);
+  }, []);
   // - a click drops a held leader. The webview losing focus (another VS Code tab, an iframe in the
   //   canvas) drops it too, with the tags and the g badges: each canvas keeps its webview while
   //   hidden, so the canvasPath cleanups above do not run on a tab switch.
@@ -3498,6 +3504,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         active instanceof HTMLInputElement ||
         active instanceof HTMLTextAreaElement ||
         !!active?.closest('.monaco-editor');
+      // - an input or dialog taken off the page with the focus in it leaves a caret with no event
+      if (!inField) dropStrayCaret();
 
       // - the knowledge dialog owns the keyboard while it is open: Esc closes it, Ctrl+F puts the
       // - focus back in its input, Ctrl+J/K move the highlight from wherever the focus sits in the

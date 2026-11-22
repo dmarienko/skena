@@ -27,6 +27,7 @@ import { ScrollableContent, setScrollPosition } from '../../components/Scrollabl
 import { applyVimClipboard, patchVimNewlineAndIndent, patchVimLastLine, patchVimBlockCursorBlink, patchVimVisualCursor, patchVimExternalSelection, patchVimDeleteLastLine, patchVimJoin, bindSuggestNav } from './TextNode';
 import { installJumpLabels, moveVimCursor } from '../editorJumpLabels';
 import { isVsCodeKey, releaseVsCodeKeys } from '../vscodeKeys';
+import { dropStrayCaret } from '../strayCaret';
 import { dropLookup, requestDefinition, requestReferences } from './cellDefinition';
 import { closeReferencePeek, openReferencePeek, referencePeekOpen } from './referencePeek';
 import { openCellUri, peekBoxHeight, type ReferencesAnswer } from '../../../shared/findReferences';
@@ -509,6 +510,8 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
       setEditorShown(false);
       setNote(null);
       setPeekBox(null);
+      // - once the editor is off the page its caret is left behind (strayCaret)
+      requestAnimationFrame(dropStrayCaret);
     };
     // - click / tab away from the editor → leave edit mode back to the preview. BUT a blur
     // - into the vim command/search prompt (`/`, `?`, `:` — monaco-vim renders it into our

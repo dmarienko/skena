@@ -46,6 +46,7 @@ import { ensureCanvasWordCompletion } from '../canvasWordCompletion';
 import { installJumpLabels } from '../editorJumpLabels';
 import { defineEditorTheme } from '../codeCellTheme';
 import { isVsCodeKey, releaseVsCodeKeys } from '../vscodeKeys';
+import { dropStrayCaret } from '../strayCaret';
 
 function vscodePostMessage(msg: unknown) {
   (window as unknown as Record<string, { postMessage: (m: unknown) => void }>)['vscodeApi']?.postMessage(msg);
@@ -714,8 +715,9 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
     if (text !== node.text) {
       window.dispatchEvent(new CustomEvent('skena:nodeTextEdit', { detail: { id, text } }));
     }
-    // - restore focus to the node wrapper so Enter key works immediately next time
-    requestAnimationFrame(() => wrapperRef.current?.focus());
+    // - restore focus to the node wrapper so Enter key works immediately next time; the editor, off the
+    //   page by then, left its caret behind (strayCaret)
+    requestAnimationFrame(() => { wrapperRef.current?.focus(); dropStrayCaret(); });
   }, [node.text, id]);
 
   // - when edit mode closes, scroll the markdown view to the cursor position.
