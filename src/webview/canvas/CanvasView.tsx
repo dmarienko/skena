@@ -5,7 +5,8 @@
  */
 
 import { makeSaveDelta, sameNodes } from '../../shared/saveDelta';
-import React, { useCallback, useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
+import React, { useCallback, useState, useEffect, useLayoutEffect, useRef, useMemo, useSyncExternalStore } from 'react';
+import { timingMark } from '../timingLog';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -1119,6 +1120,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   //   routed here at all — it stays out of the map and LabeledEdge falls back to the old router.
   // - the last pass and what it was made from: a change the router does not read (a focus move makes a new
   //   nodes array) keeps the routes, and the same map, so no edge re-renders for it
+  useLayoutEffect(() => { timingMark('commit'); }, [nodes]);
   const routeCacheRef = useRef<{ key: string; routes: Map<string, RoutedEdge> } | null>(null);
   const edgeRoutes = useMemo(() => {
     // - a drag moves nodes every frame; the pass is ~7 ms for 22 edges, far too much to pay per frame.
@@ -4130,6 +4132,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
       // - the focused node is out of view (the view was moved away from it): the key first focuses the
       //   node nearest the middle of the view, as with no focus, rather than jumping back to the old one
+      timingMark('handler');
       const from = toNav(current);
       const view = flowView();
       if (view && !(from.x < view.right && from.x + from.w > view.left && from.y < view.bottom && from.y + from.h > view.top)) {
@@ -4142,10 +4145,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         nodes: nodesRef.current.map(toNav),
         lanes: lanesRef.current,
       });
+      timingMark('found');
       if (!targetId) return;
 
       e.preventDefault();
       focusNodeById(targetId);
+      timingMark('focused');
     };
 
     // - Shift+Alt+{hjkl} viewport pan runs at CAPTURE phase with stopPropagation:

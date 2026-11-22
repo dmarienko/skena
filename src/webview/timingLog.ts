@@ -26,6 +26,13 @@ let pictureBusy = false;
 
 const NAV_KEYS = new Set(['h', 'j', 'k', 'l']);
 
+// - points in the current step, by name, as CanvasView reaches them (performance.now())
+const marks = new Map<string, number>();
+/** - mark a point of the step being timed: printed in its nav line as +ms from the key */
+export function timingMark(name: string): void {
+  if (on && !marks.has(name)) marks.set(name, performance.now());
+}
+
 export function timingNote(line: string): void {
   if (on) lines.push(`${new Date().toISOString()} ${line}`);
 }
@@ -43,6 +50,7 @@ function onKey(e: KeyboardEvent): void {
   const active = document.activeElement;
   if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active?.closest('.monaco-editor')) return;
   const t0 = performance.now(), before = selectedId(), busy = pictureBusy;
+  marks.clear();
   const level = document.documentElement.getAttribute('data-skena-zoom-level');
   let moved = -1;
   const tick = () => {
@@ -51,8 +59,10 @@ function onKey(e: KeyboardEvent): void {
     if (moved >= 0) {
       requestAnimationFrame(() => requestAnimationFrame(() => {
         const done = performance.now();
-        const long = longTasks.filter(t => t.start + t.ms >= t0 && t.start <= done).map(t => Math.round(t.ms));
-        timingNote(`nav ${e.key} level=${level} pictureBusyAtKey=${busy} focusMoved=${Math.round(moved)}ms drawn=${Math.round(done - t0)}ms longTasks=[${long.join(',')}]`);
+        // - each long task as its length @ its start from the key: one at about +0 is the key's own handling
+        const long = longTasks.filter(t => t.start + t.ms >= t0 && t.start <= done).map(t => `${Math.round(t.ms)}@${Math.round(t.start - t0)}`);
+        const at = [...marks].map(([k, v]) => `${k}=+${Math.round(v - t0)}`).join(' ');
+        timingNote(`nav ${e.key} level=${level} pictureBusyAtKey=${busy} focusMoved=${Math.round(moved)}ms drawn=${Math.round(done - t0)}ms marks: ${at} longTasks=[${long.join(',')}]`);
       }));
       return;
     }
