@@ -25,7 +25,7 @@ import { installThemeVars } from './theme';
 import { setVimSettings } from './canvas/vimSettings';
 import { setCodeTheme } from './canvas/codeCellTheme';
 import { exportThemeVars } from './exportTheme';
-import { setTimingLog } from './timingLog';
+import { setTimingLog, timingNote, timingOn } from './timingLog';
 import { setGlassSettings } from './canvas/glassSettings';
 import { setNodePictures } from './canvas/nodes/nodePictures';
 import { hrefToOpenTarget } from '../shared/markdownHref';
@@ -137,6 +137,13 @@ export function App(): JSX.Element {
   useEffect(() => {
     const handler = (event: MessageEvent<HostToWebview>) => {
       const msg = event.data;
+      const t0 = performance.now();
+      try { handle(msg); } finally {
+        const ms = performance.now() - t0;
+        if (ms > 16 && timingOn()) timingNote(`message ${msg.type}: handled in ${Math.round(ms)} ms`);
+      }
+    };
+    const handle = (msg: HostToWebview) => {
       switch (msg.type) {
         case 'canvasLoaded': {
           // - how long the canvas takes to be drawn, every time the host sends one (an open, a reload, a save

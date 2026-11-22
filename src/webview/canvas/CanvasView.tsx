@@ -6,7 +6,7 @@
 
 import { makeSaveDelta, sameNodes } from '../../shared/saveDelta';
 import React, { useCallback, useState, useEffect, useLayoutEffect, useRef, useMemo, useSyncExternalStore } from 'react';
-import { timingMark, timingNote } from '../timingLog';
+import { timingMark, timingNote, timingOn } from '../timingLog';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -156,6 +156,11 @@ const EDGE_TYPES: EdgeTypes = {
  * console's viewport rect is shifted into pane coordinates.
  * Takes the pane element: without it there are no pane coordinates, and the caller does not pan.
  */
+// - a React commit of the canvas slower than a frame, in the timing log (React reports it only in development builds)
+function onCanvasRender(_id: string, phase: string, actualMs: number): void {
+  if (actualMs > 16 && timingOn()) timingNote(`react ${phase}: ${Math.round(actualMs)} ms`);
+}
+
 // - paneArea's last answer, until the pane or the chat console changes size (a ResizeObserver says so): read
 //   on every focus move, the two rect reads forced the browser to lay the canvas out first (37 ms a step far out)
 let paneCache: { el: HTMLElement; chat: HTMLElement | null; area: Rect } | null = null;
@@ -814,7 +819,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       postedRef.current.set(seq, canvasRef.current);
       // - an answer can only be for one of the last few saves; older ones are never written
       for (const k of postedRef.current.keys()) if (k <= seq - 8) postedRef.current.delete(k);
-      vscodePostMessage({ type: 'saveCanvas', delta: makeSaveDelta(hostBaseRef.current, canvasRef.current), baseVersion: baseVersionRef.current, seq, sentAt: Date.now() });
+      const tSave = performance.now();
+      const delta = makeSaveDelta(hostBaseRef.current, canvasRef.current);
+      const built = performance.now() - tSave;
+      vscodePostMessage({ type: 'saveCanvas', delta, baseVersion: baseVersionRef.current, seq, sentAt: Date.now() });
+      if (timingOn()) timingNote(`save ${seq}: built in ${Math.round(built)} ms, posted in ${Math.round(performance.now() - tSave - built)} ms, ${delta.upsert.length} nodes whole (${Math.round(JSON.stringify(delta.upsert).length / 1024)} KB), ${delta.moved?.length ?? 0} as places`);
     }, 500);
   }, []); // - refs only — stable, no closure dependency
 
@@ -1271,7 +1280,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     //   node (§3.5), read off the live edges; the latter as they stood before a drag
     const riders = ridersOf(engineNodes, canvasRef.current.edges);
     const hanging = hangingBelow(engineNodes, canvasRef.current.edges, opts.draggedFrom);
+    const tEngine = performance.now();
     const patches = opts.reflow ? reflowSection(engineNodes, { riders }) : layoutSection(engineNodes, { ...opts, riders, hanging, report });
+    if (timingOn()) {
+      const byId = new Map(engineNodes.map(n => [n.id, n]));
+      const moves = Object.entries(patches).map(([id, p]) => { const n = byId.get(id); return n ? Math.max(Math.abs(p.x - n.x), Math.abs(p.y - n.y)) : 0; });
+      const what = opts.reflow ? 'reflow' : opts.kept ? 'add' : opts.resized ? 'resize' : opts.draggedFrom ? 'move' : opts.columnX !== undefined ? 'close gap' : 'other';
+      timingNote(`engine ${what}: ${engineNodes.length} nodes, ${Math.round(performance.now() - tEngine)} ms, moved ${moves.length} (largest ${Math.round(Math.max(0, ...moves))} px)${report.capped ? ', capped' : ''}`);
+    }
     if (report.capped) {
       const sectionId = anchor.sectionId ?? deriveLanes(canvasRef.current.nodes, canvasRef.current.metadata?.sections ?? [])
         .find(l => anchor.nodeId !== undefined && l.memberIds.includes(anchor.nodeId))?.id ?? '';
@@ -5208,6 +5224,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       onNewKernel={handleNewKernel} onRemoveKernel={handleRemoveKernel} onKernelAction={handleKernelActionForLane}
       onCopyReference={handleCopySectionReference} />
     <div ref={wrapperRef} style={{ flex: '1 1 auto', minWidth: 0, position: 'relative' }} onContextMenu={handleContextMenu}>
+      <React.Profiler id="canvas" onRender={onCanvasRender}>
       <ReactFlow
         proOptions={{ hideAttribution: true }}
         nodes={rfNodes}
@@ -5280,6 +5297,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           />
         )}
       </ReactFlow>
+      </React.Profiler>
       {searchOpen && (
         <CanvasSearch
           nodes={canvasRef.current.nodes.filter(n => !isGroup(n))}

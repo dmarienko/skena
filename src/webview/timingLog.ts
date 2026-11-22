@@ -37,6 +37,11 @@ export function timingMark(name: string): void {
   if (on && !marks.has(name)) marks.set(name, performance.now());
 }
 
+/** - whether the timing log is on (skena.debug.timingLog, always in a development host): measure only then */
+export function timingOn(): boolean {
+  return on;
+}
+
 export function timingNote(line: string): void {
   if (on) lines.push(`${new Date().toISOString()} ${line}`);
 }

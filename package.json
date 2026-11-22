@@ -391,7 +391,7 @@
         "skena.debug.timingLog": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Log how long each spatial-navigation step (h/j/k/l) takes to draw, and the node pictures made, to `skena-timing-<user>.log` in the extension host's temp folder. For finding slowness; off by default.",
+          "markdownDescription": "Diagnostics log, `skena-timing-<user>.log` in the extension host's temp folder: every h/j/k/l step (where its time went: the handler, the node found, the focus set, React's commit, long tasks, slow frames split into script and rendering), every node added, every layout engine run (what, how long, what it moved), every save (build time, size), host messages and React renders slower than a frame, canvases received, node pictures made, and a 5 s summary. Off by default; always on in an Extension Development Host.",
           "scope": "window"
         },
         "skena.markdownMaxWidth": {
