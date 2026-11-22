@@ -155,6 +155,22 @@ const EDGE_TYPES: EdgeTypes = {
  * console's viewport rect is shifted into pane coordinates.
  * Takes the pane element: without it there are no pane coordinates, and the caller does not pan.
  */
+/**
+ * The y for `node` at or below its own where no node that starts above it is within a grid gap of it: under
+ * each such node in turn, one gap below it, rounded up to the grid.
+ */
+function belowNodesAbove(nodes: CanvasNode[], node: CanvasNode): number {
+  let y = node.y;
+  const tooClose = (n: CanvasNode) => !(node.x + node.width + GRID <= n.x || n.x + n.width + GRID <= node.x
+    || y + node.height + GRID <= n.y || n.y + n.height + GRID <= y);
+  for (let i = 0; i < nodes.length; i++) {
+    const above = nodes.find(n => n.id !== node.id && !isGroup(n) && n.y < y && tooClose(n));
+    if (!above) break;
+    y = Math.ceil((above.y + above.height + GRID) / GRID) * GRID;
+  }
+  return y;
+}
+
 function paneArea(el: HTMLElement): Rect {
   const pane = el.getBoundingClientRect();
   const area: Rect = { left: 0, top: 0, right: pane.width, bottom: pane.height };
@@ -2443,6 +2459,24 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     }));
   }, [engineNodesOf, besideSlot]); // - nodesRef is always current; neither changes identity
 
+  /**
+   * `O`: a new node in `anchor`'s place, chained into it (an edge from its bottom to the anchor's top), edit-ready.
+   * The new node keeps that spot (`kept`), so the anchor and what is under it in its column move down, a code
+   * cell with its output: the mirror of `o`.
+   */
+  const addNodeAbove = useCallback((anchor: Node, type: 'code' | 'text') => {
+    const { w, h } = type === 'code' ? NODE_SIZE.code : { w: NEW_NODE_W, h: NEW_NODE_H };
+    const id = `${type}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const at = { x: snapGrid(anchor.position.x), y: anchor.position.y };
+    const node: CanvasNode = type === 'code'
+      ? { id, type: 'code', code: '', language: 'python', ...at, width: w, height: h }
+      : { id, type: 'text', text: '', ...at, width: w, height: h };
+    const edge: CanvasEdge = { id: `${id}-${anchor.id}-${Date.now()}`, fromNode: id, fromSide: 'bottom', toNode: anchor.id, toSide: 'top', toEnd: 'arrow' };
+    window.dispatchEvent(new CustomEvent('skena:addNodeResult', {
+      detail: { type: 'addNodeResult', node, edge, autoEdit: true, anchorId: anchor.id } satisfies MsgAddNodeResult,
+    }));
+  }, []);
+
   // - VS Code command path for Ctrl+Shift+J / Ctrl+Shift+K (intercepted before webview)
   useEffect(() => {
     const handler = (e: Event) => {
@@ -3842,6 +3876,15 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           return;
         }
       }
+      // - O: an empty text node in the focused node's place, which moves down (code cells: CodeNode's `O`)
+      if (!inField && !e.ctrlKey && !e.metaKey && e.shiftKey && !e.altKey && e.key === 'O') {
+        const current = nodesRef.current.find(n => n.selected);
+        if (current && current.type !== 'code') {
+          e.preventDefault();
+          addNodeAbove(current, 'text');
+          return;
+        }
+      }
 
       // - u / r: undo / redo canvas structure (vim-style, no modifier)
       if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.key === 'u') {
@@ -4193,7 +4236,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       window.removeEventListener('keydown', panCapture, { capture: true });
       window.removeEventListener('keydown', scrollCapture, { capture: true });
     };
-  }, [setNodes, setEdges, focusNodeById, revealAndFocus, focusFromView, flowView, selectBand, setSelectedBand, addTextNodeInDirection, undo, redo, scheduleSave, setSearchOpen, setMarksOpen, closeKnowledge, pushHistory, handleCopy, pasteInternalClipboard, deleteSelectedNodes, performDelete, jumpToRegister, engineNodesOf, runEngineAfterMove, anchoredBy, runEngineForCells, withKeepRow, canvasPath, closeG, revealBox, closeJump, storedY, nodeShift, anchoredY]); // - nodesRef + spaceSelectedRef carry live state
+  }, [setNodes, setEdges, focusNodeById, revealAndFocus, focusFromView, flowView, selectBand, setSelectedBand, addTextNodeInDirection, addNodeAbove, undo, redo, scheduleSave, setSearchOpen, setMarksOpen, closeKnowledge, pushHistory, handleCopy, pasteInternalClipboard, deleteSelectedNodes, performDelete, jumpToRegister, engineNodesOf, runEngineAfterMove, anchoredBy, runEngineForCells, withKeepRow, canvasPath, closeG, revealBox, closeJump, storedY, nodeShift, anchoredY]); // - nodesRef + spaceSelectedRef carry live state
 
   // - expose a viewport snapshot for the AI companion (what the user actually sees:
   // - zoom, on-screen node labels, scroll position within the focused node)
@@ -4517,6 +4560,16 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     return () => window.removeEventListener('skena:addCodeBelow', handler);
   }, [engineNodesOf]);
 
+  // - vim `O` in a code cell → a new code cell above it (addNodeAbove)
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const src = nodesRef.current.find(n => n.id === (e as CustomEvent<{ sourceId: string }>).detail.sourceId);
+      if (src) addNodeAbove(src, 'code');
+    };
+    window.addEventListener('skena:addCodeAbove', handler);
+    return () => window.removeEventListener('skena:addCodeAbove', handler);
+  }, [addNodeAbove]);
+
   // - animate the edges from each running cell to its kernel, derived from lastStatus so it
   // - survives reopen. Cheap when nothing runs (early-return + same-ref no-op).
   useEffect(() => {
@@ -4645,6 +4698,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - never off the canvas: the add path centres on the click point, which can sit in the origin margin
       const c = clampToOrigin(seed.x, seed.y);
       seed = { ...seed, x: c.x, y: c.y };
+      // - added from another node, it keeps its spot and what it covers moves down (`kept`, below); but a node
+      //   that starts above that spot cannot move down past it, so the new node goes under such a node first
+      //   (a node added right of C17 sat across N36's lower end, between N36 and N40)
+      if (anchor) seed = { ...seed, y: belowNodesAbove(canvasRef.current.nodes, seed) };
 
       // - assign a reference label (N1, M3 …) if the node doesn't have one yet
       const cn: CanvasNode = assignLabel(seed, canvasRef.current.nodes);

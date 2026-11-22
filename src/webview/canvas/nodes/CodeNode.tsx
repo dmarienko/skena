@@ -610,6 +610,11 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
         e.preventDefault(); e.stopPropagation();
         window.dispatchEvent(new CustomEvent('skena:addCodeBelow', { detail: { sourceId: id } }));
       }
+      // - vim `O`: a new code cell in this one's place, chained into it; this one and what is under it move down
+      if (e.key === 'O' && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault(); e.stopPropagation();
+        window.dispatchEvent(new CustomEvent('skena:addCodeAbove', { detail: { sourceId: id } }));
+      }
     };
     window.addEventListener('keydown', onKey, { capture: true });
     return () => window.removeEventListener('keydown', onKey, { capture: true });
