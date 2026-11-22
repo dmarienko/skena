@@ -3257,7 +3257,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (!n || !wrapperRef.current) { closeJump(); revealAndFocus(id); return; }
       const area = paneArea(wrapperRef.current);
       const b = toNav(n);
-      const y0 = b.y + nodeShift(n.id);
+      // - drawn y at zoom 1, the preview's: the section bands above it shift it by an amount that depends on
+      //   the zoom, and the glass is open at another one
+      const y0 = b.y + nodeShift(n.id, 1);
       const margin = 24;
       const x = b.w > area.right - 2 * margin ? margin - b.x : area.right / 2 - (b.x + b.w / 2);
       const y = b.h > area.bottom - 2 * margin ? margin - y0 : area.bottom / 2 - (y0 + b.h / 2);
