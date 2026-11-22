@@ -21,6 +21,10 @@ let idleWait: { ms: number; timedOut: boolean } | null = null;
 let windowStart = 0;
 let longTasks: { start: number; ms: number }[] = [];
 let observer: PerformanceObserver | null = null;
+let frameObserver: PerformanceObserver | null = null;
+// - long animation frames (Chromium's LoAF): where a slow frame's time went, script by script and in rendering
+interface SlowFrame { start: number; ms: number; render: number; style: number; scripts: string }
+let slowFrames: SlowFrame[] = [];
 // - a node picture is being made (nodePictures.ts says so)
 let pictureBusy = false;
 
@@ -62,7 +66,11 @@ function onKey(e: KeyboardEvent): void {
         // - each long task as its length @ its start from the key: one at about +0 is the key's own handling
         const long = longTasks.filter(t => t.start + t.ms >= t0 && t.start <= done).map(t => `${Math.round(t.ms)}@${Math.round(t.start - t0)}`);
         const at = [...marks].map(([k, v]) => `${k}=+${Math.round(v - t0)}`).join(' ');
-        timingNote(`nav ${e.key} level=${level} pictureBusyAtKey=${busy} focusMoved=${Math.round(moved)}ms drawn=${Math.round(done - t0)}ms marks: ${at} longTasks=[${long.join(',')}]`);
+        // - each slow frame of the step: its length @ start, then render = style and layout and paint (from
+        //   renderStart to its end), style = style and layout alone, and the scripts that ran in it
+        const frames = slowFrames.filter(f => f.start + f.ms >= t0 && f.start <= done)
+          .map(f => `${Math.round(f.ms)}@${Math.round(f.start - t0)}(render ${Math.round(f.render)} style ${Math.round(f.style)}${f.scripts ? ` scripts ${f.scripts}` : ''})`);
+        timingNote(`nav ${e.key} level=${level} pictureBusyAtKey=${busy} focusMoved=${Math.round(moved)}ms drawn=${Math.round(done - t0)}ms marks: ${at} longTasks=[${long.join(',')}] frames=[${frames.join('; ')}]`);
       }));
       return;
     }
@@ -115,6 +123,21 @@ export function setTimingLog(enabled: boolean, send: Post): void {
       });
       observer.observe({ type: 'longtask', buffered: true });
     } catch { observer = null; }
+    try {
+      frameObserver = new PerformanceObserver(list => {
+        for (const e of list.getEntries() as unknown as {
+          startTime: number; duration: number; renderStart: number; styleAndLayoutStart: number;
+          scripts: { duration: number; invoker: string; sourceFunctionName: string; sourceURL: string; sourceCharPosition: number }[];
+        }[]) {
+          const end = e.startTime + e.duration;
+          const scripts = [...e.scripts].sort((a, b) => b.duration - a.duration).slice(0, 3)
+            .map(s => `${Math.round(s.duration)}ms ${s.invoker}${s.sourceFunctionName ? ` ${s.sourceFunctionName}` : ''}@${s.sourceCharPosition}`).join(', ');
+          slowFrames.push({ start: e.startTime, ms: e.duration, render: e.renderStart ? end - e.renderStart : 0, style: e.styleAndLayoutStart ? end - e.styleAndLayoutStart : 0, scripts });
+        }
+        if (slowFrames.length > 300) slowFrames = slowFrames.slice(-150);
+      });
+      frameObserver.observe({ type: 'long-animation-frame', buffered: true } as PerformanceObserverInit);
+    } catch { frameObserver = null; }
     timer = setInterval(() => {
       if (lines.length && post) { post({ type: 'timingLog', lines }); lines = []; }
     }, 2000);
@@ -127,6 +150,7 @@ export function setTimingLog(enabled: boolean, send: Post): void {
   } else {
     window.removeEventListener('keydown', onKey, { capture: true });
     observer?.disconnect();
+    frameObserver?.disconnect();
     observer = null;
     if (timer) clearInterval(timer);
     if (restTimer) clearInterval(restTimer);

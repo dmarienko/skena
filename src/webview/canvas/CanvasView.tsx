@@ -6,7 +6,7 @@
 
 import { makeSaveDelta, sameNodes } from '../../shared/saveDelta';
 import React, { useCallback, useState, useEffect, useLayoutEffect, useRef, useMemo, useSyncExternalStore } from 'react';
-import { timingMark } from '../timingLog';
+import { timingMark, timingNote } from '../timingLog';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -4764,6 +4764,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
       // - every creation path ends here (`o`, Alt+X, context menu, edge drop, host QuickPick, kernel
       //   node), so this is the one place the layout engine has to see a new node
+      timingNote(`add ${cn.nodeLabel ?? cn.id} ${cn.type} at (${cn.x},${cn.y}) from ${anchor ?? '-'}`);
       // - a node added from another one keeps the spot it was put at; what it covers moves (`kept`)
       runEngine({ nodeId: anchor ?? cn.id }, { moverIds: [cn.id], ...(anchor ? { extraIds: [cn.id], kept: [cn.id] } : {}), ...(anchor && inserted ? { insertedIds: [cn.id] } : {}) });
 
