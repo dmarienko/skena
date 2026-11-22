@@ -171,11 +171,27 @@ function belowNodesAbove(nodes: CanvasNode[], node: CanvasNode): number {
   return y;
 }
 
+// - paneArea's last answer, until the pane or the chat console changes size (a ResizeObserver says so): read
+//   on every focus move, the two rect reads forced the browser to lay the canvas out first (37 ms a step far out)
+let paneCache: { el: HTMLElement; chat: HTMLElement | null; area: Rect } | null = null;
+let paneWatch: ResizeObserver | null = null;
+/** - forget paneArea's cached answer: something changed the console that no resize reports at once */
+function forgetPaneArea(): void { paneCache = null; }
+
 function paneArea(el: HTMLElement): Rect {
+  const chatEl = document.querySelector('[data-skena-chat]') as HTMLElement | null;
+  if (paneCache && paneCache.el === el && paneCache.chat === chatEl) return paneCache.area;
   const pane = el.getBoundingClientRect();
   const area: Rect = { left: 0, top: 0, right: pane.width, bottom: pane.height };
-  const chatEl = document.querySelector('[data-skena-chat]') as HTMLElement | null;
   if (chatEl) area.bottom = focusAreaBottom(pane.height, chatEl.getBoundingClientRect().top - pane.top);
+  if (!paneWatch) {
+    paneWatch = new ResizeObserver(forgetPaneArea);
+    window.addEventListener('resize', forgetPaneArea);
+  }
+  paneWatch.disconnect();
+  paneWatch.observe(el);
+  if (chatEl) paneWatch.observe(chatEl);
+  paneCache = { el, chat: chatEl, area };
   return area;
 }
 
@@ -656,6 +672,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     jumpRef.current = null;
     document.documentElement.removeAttribute(G_BADGES_ATTR);
     document.documentElement.removeAttribute(GLASS_ATTR);
+    forgetPaneArea();
     setJumpShown(null);
     glassOpenRef.current = false;
     glassFullRef.current = null;
@@ -2044,6 +2061,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
    * in when the node+output pair fits at the current zoom. `forceCenter` (a cross-canvas jump)
    * centres the pair instead and zooms out to fit it — the only path here that changes the zoom.
    */
+  // - set while a focus reveal moves the camera (CAMERA_MS is 0, so its move start and end come inside the
+  //   call): such a move is no gesture, and toggling data-skena-interacting for it restyled the whole canvas
+  const revealingRef = useRef(false);
+  const asReveal = useCallback((move: () => void) => {
+    revealingRef.current = true;
+    try { move(); } finally { revealingRef.current = false; }
+  }, []);
+
   const revealNode = useCallback((id: string, forceCenter = false) => {
     // - a node added this tick is in the canvas mirror before it is in the RF array
     const lookup = (nid: string): Node | undefined => {
@@ -2088,15 +2113,15 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         (area.top + area.bottom) / 2 - ((b.y1 + b.y2) / 2) * fit,
         fit,
       );
-      rfRef.current.setViewport({ x: cForce.x, y: cForce.y, zoom: fit }, { duration: CAMERA_MS });
+      asReveal(() => rfRef.current.setViewport({ x: cForce.x, y: cForce.y, zoom: fit }, { duration: CAMERA_MS }));
       return;
     }
 
     const p = revealPan(nodeBox, pairBox, area, { x: vx, y: vy, zoom });
     if (!p) return;
     const cMin = clampCam(p.x, p.y, zoom);
-    rfRef.current.setViewport({ x: cMin.x, y: cMin.y, zoom }, { duration: CAMERA_MS });
-  }, [clampCam, nodeShift]); // - nodesRef / rfRef / wrapperRef are always current
+    asReveal(() => rfRef.current.setViewport({ x: cMin.x, y: cMin.y, zoom }, { duration: CAMERA_MS }));
+  }, [clampCam, nodeShift, asReveal]); // - nodesRef / rfRef / wrapperRef are always current
 
   /** Pan, keeping the zoom, by the smallest move that shows the whole box (flow coordinates). */
   const revealBox = useCallback((b: { x1: number; y1: number; x2: number; y2: number }) => {
@@ -2106,8 +2131,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     const p = revealPan(b, null, area, { x: vx, y: vy, zoom });
     if (!p) return;
     const c = clampCam(p.x, p.y, zoom);
-    rfRef.current.setViewport({ x: c.x, y: c.y, zoom }, { duration: CAMERA_MS });
-  }, [clampCam]);
+    asReveal(() => rfRef.current.setViewport({ x: c.x, y: c.y, zoom }, { duration: CAMERA_MS }));
+  }, [clampCam, asReveal]);
 
   /**
    * Stores the node focus is leaving in the `` ` `` register, so `` ` ` `` goes back to it.
@@ -2136,7 +2161,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     recordPreviousPosition(id);
     lastFocusedNodeId.set(canvasPath, id);
     setSelectedBand(null);
-    setNodes(nds => nds.map(n => ({ ...n, selected: n.id === id })));
+    // - new objects only for the nodes whose selection changes: React Flow rebuilds a node whose object changed
+    setNodes(nds => nds.map(n => (!!n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })));
     window.dispatchEvent(new CustomEvent('skena:focusNode', { detail: { id } }));
     revealNode(id, forceCenter);
   }, [setNodes, canvasPath, revealNode, recordPreviousPosition, setSelectedBand, noteJump]);
@@ -3180,6 +3206,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - the chat's conversation panel is hidden while the glass is open (chat-console.css), its own
       //   open or folded state untouched; before the area is measured, so the band gets its room
       document.documentElement.setAttribute(GLASS_ATTR, '1');
+      forgetPaneArea();
       // - the part of the pane above the chat console: markers under it could not be seen
       const area = paneArea(wrapperRef.current);
       const { x: tx, y: ty, zoom } = rfRef.current.getViewport();
@@ -4377,11 +4404,16 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     };
   }, [scheduleSave]);
   const onMoveStart = useCallback(() => {
-    gestureRef.current?.moveStart();
+    if (!revealingRef.current) gestureRef.current?.moveStart();
     // - the looking glass was laid out for the view it opened on; its own preview moves are not a pan
     if (glassOpenRef.current && !glassMovingRef.current) closeJump();
   }, [closeJump]);
-  const onMoveEnd = useCallback(() => gestureRef.current?.moveEnd(), []);
+  const onMoveEnd = useCallback(() => {
+    if (!revealingRef.current) { gestureRef.current?.moveEnd(); return; }
+    // - a focus reveal: no gesture, but the view it leaves is saved as a pan's is
+    canvasRef.current = { ...canvasRef.current, viewport: rfRef.current.getViewport() };
+    scheduleSave();
+  }, [scheduleSave]);
 
   // ─── custom wheel zoom (smaller step, cursor-centred) ────────────────────────
 
@@ -5319,10 +5351,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   );
 }
 
-export function CanvasView(props: CanvasViewProps): JSX.Element {
+// - memo: App keeps the focused node in its state for the chat, and re-rendered the whole canvas on every
+//   focus move; the props here do not change then
+export const CanvasView = React.memo(function CanvasView(props: CanvasViewProps): JSX.Element {
   return (
     <ReactFlowProvider>
       <CanvasViewInner {...props} />
     </ReactFlowProvider>
   );
-}
+});

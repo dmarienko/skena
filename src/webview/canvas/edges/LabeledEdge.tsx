@@ -129,27 +129,26 @@ export function LabeledEdgeComponent({
 
   const cancel = useCallback(() => setEditing(false), []);
 
-  const allNodes = useStore(s => s.nodes) as readonly StoreNode[];
-  // - one pass for everything this edge needs of the node array, off the subscription it already
-  //   holds: no second store selector and no context. `focusedId` is the node the keys are on;
-  //   `sourceNode` gives the edge its colour; `endMoving` is true while either end is being dragged —
-  //   CanvasView freezes the section pass for the length of a drag (one pass per frame is too slow),
-  //   so its polyline still points at where the node was, and this one edge routes itself instead.
-  //   The drop is a position change of its own, which re-runs the pass and puts the edge in its lane.
-  let focusedId: string | null = null;
-  let sourceNode: StoreNode | undefined;
-  let endMoving = false;
-  for (const n of allNodes) {
-    if (n.selected) focusedId = n.id;
-    if (n.id === source) sourceNode = n;
-    if (n.dragging === true && (n.id === source || n.id === target)) endMoving = true;
-  }
+  // - what this edge needs of its two nodes, each a plain value: a focus move re-renders only the edges of
+  //   the two nodes whose focus changed (subscribed to the whole node array, every edge re-rendered on
+  //   every step). `focused`: an end is the node the keys are on; the source's type and colour give the
+  //   edge its colour; `endMoving` is true while either end is being dragged — CanvasView freezes the
+  //   section pass for the length of a drag (one pass per frame is too slow), so its polyline still points
+  //   at where the node was, and this one edge routes itself instead. The drop is a position change of its
+  //   own, which re-runs the pass and puts the edge in its lane.
+  const focused = useStore(s => !!(s.nodeLookup.get(source)?.selected || s.nodeLookup.get(target)?.selected));
+  const endMoving = useStore(s => s.nodeLookup.get(source)?.dragging === true || s.nodeLookup.get(target)?.dragging === true);
+  const sourceType = useStore(s => s.nodeLookup.get(source)?.type);
+  const sourceAccent = useStore(s => (s.nodeLookup.get(source)?.data as { accentColor?: string } | undefined)?.accentColor);
   const route = useEdgeRoute(id);
+  const routed = !!route && !route.fallback && !endMoving && route.points.length >= 2;
+  // - only an edge the section pass did not draw routes itself, against every node, and so needs them all
+  const allNodes = useStore(s => (routed ? null : s.nodes)) as readonly StoreNode[] | null;
 
   // - the section pass drew this one; otherwise route it alone against every node as before
-  const pts = route && !route.fallback && !endMoving && route.points.length >= 2
-    ? route.points
-    : routeOrthogonal(sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, obstacles(allNodes));
+  const pts = routed
+    ? route!.points
+    : routeOrthogonal(sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition, obstacles(allNodes ?? []));
   const edgePath = waypointPath(pts, ORTHOGONAL_CORNER_R);
   const [labelX, labelY] = edgeLabelPoint(pts);
 
@@ -166,12 +165,11 @@ export function LabeledEdgeComponent({
   //   colour of the node it leaves, so a link reads as coming out of that node. The kind token is only
   //   the last resort, for a source React Flow does not have (an edge to another canvas's node).
   const baseColor = ((style as React.CSSProperties | undefined)?.stroke as string | undefined)
-    ?? nodeBorderColor(sourceNode?.type, sourceNode?.data?.accentColor)
+    ?? nodeBorderColor(sourceType, sourceAccent)
     ?? edgeKindColor(kind);
   // - running: this edge is on the path from a running cell to its kernel (spec §3)
   const edgeColor = animated ? lighten(baseColor, RUNNING_LIGHTEN) : baseColor;
   // - an edge of the focused node, then a running one, then the selected edge: each widens the last
-  const focused = focusedId !== null && (source === focusedId || target === focusedId);
   const widthFactor = (focused ? FOCUS_WIDTH : 1) * (animated ? RUNNING_WIDTH : 1);
   const dash = DASH_BY_KIND[kind];
   const lineStyle: React.CSSProperties = {
