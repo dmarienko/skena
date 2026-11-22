@@ -35,7 +35,11 @@ export interface Pair { column: Column; outputX: number; outputW: number; right:
 // - `insertedIds`: movers the operation put right under the node they were added from (`insertAfter`:
 //   `o`, a downward add, an MCP add with `after`). On a y tie with a node held to another row they go
 //   first, as a node the user dropped there does (§3.5).
-export interface LayoutOpts { moverIds?: Iterable<string>; columnX?: number; riders?: Map<string, string>; hanging?: Map<string, string[]>; draggedFrom?: Map<string, { x: number; y: number }>; insertedIds?: Iterable<string>; resized?: Iterable<string>; report?: { capped?: boolean }; maxSteps?: number }
+// - `kept`: new nodes that keep the x and y they were put at, as a resized node does: what they cover
+//   moves instead (a code cell with its output). A node added from another one (`o`, beside, a paste)
+//   lands exactly where it was put; without this, an output of another column on the slot sent it
+//   past every output below it (decided by the user 2026-11-22: every new node is placed predictably).
+export interface LayoutOpts { moverIds?: Iterable<string>; columnX?: number; riders?: Map<string, string>; hanging?: Map<string, string[]>; draggedFrom?: Map<string, { x: number; y: number }>; insertedIds?: Iterable<string>; resized?: Iterable<string>; kept?: Iterable<string>; report?: { capped?: boolean }; maxSteps?: number }
 
 // - what a column pack needs from the call around it (§3.5): `held` = the movers, their pair partners
 //   and the riders of the packed columns (a rider goes under these); `noBump` = the nodes no bump
@@ -874,7 +878,7 @@ function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Pa
   // - a resized node keeps its place, and so does the code cell of a resized output. The output of a
   //   resized code cell keeps its row but moves right when the cell grew onto it.
   const stays = new Set<string>();
-  for (const id of resized) if (map.has(id)) { stays.add(id); stays.add(owners.get(id) ?? id); }
+  for (const id of [...resized, ...(opts.kept ?? [])]) if (map.has(id)) { stays.add(id); stays.add(owners.get(id) ?? id); }
   // - the nodes the operation itself placed, before the pack adds its column: the only ones that
   //   yield downward to a node above them. A node that stays does not yield, nor does its output.
   const placed = new Set([...pinned].filter(id => !stays.has(id) && !stays.has(owners.get(id) ?? '')));

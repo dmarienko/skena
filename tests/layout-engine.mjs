@@ -2732,3 +2732,29 @@ test('a cell whose first output must clear the output above goes straight down, 
   ];
   settles(nodes, edges, ['O4'], { E4: { x: 800, y: 1200 }, O4: { x: 1600, y: 1200 }, I1: { x: 0, y: 1500 } });
 });
+
+// 164
+test('o on a cell that sits in another column\'s output column: the new cell keeps its slot right under it, the pairs it covers move down with their outputs', () => {
+  // - E70 (pasted into the output column of E65..E67's pairs) and the outputs under it, as on factors-essentials S8
+  const nodes = [
+    code('E65', 1300, 23400, 700), code('E70', 2200, 23400, 750),
+    code('E69', 1300, 24250, 150, 'C57'), cell('C57', 2100, 24250, 900, 700),
+    code('E67', 1300, 25050, 750, 'C60'), cell('C60', 2100, 25050, 900, 700),
+  ];
+  const edges = [{ id: 'e1', fromNode: 'E70', toNode: 'NEW', fromSide: 'bottom', toSide: 'top' }];
+  const slot = insertAfter(nodes, 'E70');
+  assert.deepEqual(slot, { x: 2200, y: 24250 });
+  const all = [...nodes, { ...code('NEW', slot.x, slot.y, 100) }];
+  const opts = { moverIds: ['NEW'], insertedIds: ['NEW'], riders: ridersOf(all, edges), hanging: hangingBelow(all, edges) };
+  // - without `kept` the new cell goes past every output below: what the user saw
+  const loose = apply(all, layoutSection(all, opts)).find(n => n.id === 'NEW');
+  assert.ok(loose.y > 25050 + 700, `new cell at ${loose.y}`);
+  const out = apply(all, layoutSection(all, { ...opts, kept: ['NEW'] }));
+  const at = id => out.find(n => n.id === id);
+  assert.deepEqual([at('NEW').x, at('NEW').y], [2200, 24250]);
+  // - each code cell keeps its output on its row, and nothing is too close to anything
+  assert.equal(at('E69').y, at('C57').y);
+  assert.equal(at('E67').y, at('C60').y);
+  assert.ok(at('C57').y >= at('NEW').y + at('NEW').h + GRID);
+  for (const a of out) for (const b of out) if (a.id < b.id) assert.ok(!tooClose(a, b), `${a.id} and ${b.id} too close`);
+});

@@ -2624,7 +2624,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     //   reached, as a move does — it lays out one section per call.
     if (topLeft) {
       const ids = newNodes.map(n => n.id);
-      if (anchor) runEngine({ nodeId: anchor.id }, { moverIds: ids, extraIds: ids });
+      if (anchor) runEngine({ nodeId: anchor.id }, { moverIds: ids, extraIds: ids, kept: ids });
       else {
         const lanes = deriveLanes(canvasRef.current.nodes, canvasRef.current.metadata?.sections ?? []);
         for (const moverIds of groupIdsByLane(lanes, ids).values()) runEngine({ nodeId: moverIds[0] }, { moverIds });
@@ -4690,7 +4690,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
       // - every creation path ends here (`o`, Alt+X, context menu, edge drop, host QuickPick, kernel
       //   node), so this is the one place the layout engine has to see a new node
-      runEngine({ nodeId: anchor ?? cn.id }, { moverIds: [cn.id], ...(anchor ? { extraIds: [cn.id] } : {}), ...(anchor && inserted ? { insertedIds: [cn.id] } : {}) });
+      // - a node added from another one keeps the spot it was put at; what it covers moves (`kept`)
+      runEngine({ nodeId: anchor ?? cn.id }, { moverIds: [cn.id], ...(anchor ? { extraIds: [cn.id], kept: [cn.id] } : {}), ...(anchor && inserted ? { insertedIds: [cn.id] } : {}) });
 
       // - select, then the minimal pan of §8.2 (centring on every new node broke the flow of working
       //   down a column); revealNode reads the mirror, so the node added this tick is found
