@@ -94,10 +94,22 @@ function switchTokenizer(next: CodeTokenizer | null): void {
   window.dispatchEvent(new CustomEvent(CODE_THEME_EVENT));
 }
 
+// - the theme's editor background, read once per theme: read on every code cell render, the computed style
+//   made the browser recalculate every style mid-render (17 ms a step between code cells, development build)
+let editorBg: string | null = null;
+let watchingTheme = false;
+
 /** The background the code cell editor paints (skena-code's editor.background). */
 export function codeCellBackground(dark: boolean): string {
-  const bg = getComputedStyle(document.body).getPropertyValue('--vscode-editor-background').trim();
-  return bg || (dark ? '#1e1e1e' : '#ffffff');
+  if (!watchingTheme) {
+    watchingTheme = true;
+    // - VS Code sets the theme's colours on <html> and its kind on <body>
+    const forget = new MutationObserver(() => { editorBg = null; });
+    forget.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+    forget.observe(document.body, { attributes: true, attributeFilter: ['style', 'class', 'data-vscode-theme-id'] });
+  }
+  if (editorBg === null) editorBg = getComputedStyle(document.body).getPropertyValue('--vscode-editor-background').trim();
+  return editorBg || (dark ? '#1e1e1e' : '#ffffff');
 }
 
 // - the note editors' themes as TextNode / ChatInput define them, and the code cell's arguments

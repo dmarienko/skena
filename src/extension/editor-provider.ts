@@ -414,7 +414,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             // - the code cells' colours, before the cells are drawn
             send({ type: 'codeConfig', config: getCodeConfig() });
             send({ type: 'nodePicturesConfig', on: nodePicturesOn() });
-            send({ type: 'timingLogConfig', on: vscode.workspace.getConfiguration('skena').get<boolean>('debug.timingLog') ?? false });
+            send({ type: 'timingLogConfig', on: this.timingLogOn() });
             // - the markdown theme and fonts, before the nodes are drawn: sent after the canvas, it waited
             //   behind the canvas's first render and every node showed the default theme meanwhile
             send({ type: 'markdownConfig', config: getMarkdownConfig() });
@@ -944,7 +944,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       if (e.affectsConfiguration('skena.lookingGlass')) send({ type: 'lookingGlassConfig', config: getLookingGlassConfig() });
       // - open code cells take the new colours
       if (e.affectsConfiguration('skena.code')) send({ type: 'codeConfig', config: getCodeConfig() });
-      if (e.affectsConfiguration('skena.debug.timingLog')) send({ type: 'timingLogConfig', on: vscode.workspace.getConfiguration('skena').get<boolean>('debug.timingLog') ?? false });
+      if (e.affectsConfiguration('skena.debug.timingLog')) send({ type: 'timingLogConfig', on: this.timingLogOn() });
       // - rendered markdown takes a new theme, width or font at once
       if (['skena.markdownTheme', 'skena.markdownMaxWidth', 'skena.markdownFontFamily', 'skena.markdownCodeFontFamily', 'skena.markdownFontSize', 'skena.notebook', 'markdown.preview', 'markdown.styles']
         .some(k => e.affectsConfiguration(k))) send({ type: 'markdownConfig', config: getMarkdownConfig() });
@@ -1125,6 +1125,12 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     }
   }
 
+  // - the timing log (/tmp/skena-timing-<user>.log): the setting, or always in an Extension Development Host
+  private timingLogOn(): boolean {
+    return (vscode.workspace.getConfiguration('skena').get<boolean>('debug.timingLog') ?? false)
+      || this.context.extensionMode === vscode.ExtensionMode.Development;
+  }
+
   private async handleSaveCanvas(
     msg:        MsgSaveCanvas,
     document:   SkenaDocument,
@@ -1176,8 +1182,12 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       // - refused (its base is older than the file): the webview merges its changes into the current canvas and saves again
       // - written as it was: the webview's base moves on; relabelled: it is sent what was written
       if (r.written && !relabelled) sendSaved(msg.seq ?? 0, r.version, r.prevVersion);
-      else if (r.written) sendLoaded(document.canvas, r.version);
-      else sendLoaded(r.canvas, r.version);
+      else {
+        // - the webview gets the whole canvas back and redraws it: say when and why
+        const c = r.written ? document.canvas : r.canvas;
+        skenaChannel().appendLine(`[save] ${new Date().toISOString()} save ${msg.seq ?? '-'} ${r.written ? 'written with labels changed' : `refused (based on v${msg.baseVersion ?? '-'}, file at v${r.version})`}: the whole canvas sent back, ${c.nodes.length} nodes`);
+        sendLoaded(c, r.version);
+      }
     } catch (e) {
       vscode.window.showErrorMessage(`Skena: failed to save canvas: ${e}`);
     }

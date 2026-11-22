@@ -34,8 +34,9 @@ const EDGE_STROKE = 'rgba(0, 200, 255, 0.5)';
  * on a jump, a key that is not a tag, a click or a pan.
  */
 
-/** - at most this many markers get a sharp picture per opening: each is a task of tens of ms */
-const SHARP_MARKERS = 16;
+/** - at most this many markers get a picture made per opening, biggest first: each is a task of tens of ms,
+ *  made while the glass is open and stopped when it closes */
+const SHARP_MARKERS = 80;
 export function LookingGlass({ shown }: { shown: GlassShown | null }): JSX.Element | null {
   return shown === null ? null : <GlassLayer shown={shown} />;
 }

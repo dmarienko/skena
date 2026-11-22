@@ -138,10 +138,17 @@ export function App(): JSX.Element {
     const handler = (event: MessageEvent<HostToWebview>) => {
       const msg = event.data;
       switch (msg.type) {
-        case 'canvasLoaded':
+        case 'canvasLoaded': {
+          // - how long the canvas takes to be drawn, every time the host sends one (an open, a reload, a save
+          //   sent back whole): written to the host's timing file whatever the timing-log setting
+          const t0 = performance.now();
           dispatch({ type: 'SET_CANVAS', canvas: msg.canvas, canvasPath: msg.canvasPath, refPath: msg.refPath, version: msg.version });
           setReady(true);
+          requestAnimationFrame(() => requestAnimationFrame(() => postMessage({
+            type: 'timingLog', lines: [`${new Date().toISOString()} canvas from the host (v${msg.version}): ${msg.canvas.nodes.length} nodes, drawn ${Math.round(performance.now() - t0)} ms after it arrived`],
+          })));
           break;
+        }
         case 'canvasChanged':
           setReady(false);
           break;
