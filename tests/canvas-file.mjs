@@ -233,3 +233,19 @@ test('a save whose canvas cannot be built (a delta that does not fit) is refused
   assert.equal(r.version, version);
   assert.equal(s.disk.writes, writes);
 });
+
+test('a save that only moves the view is not written; the next write and a flush carry it', async () => {
+  const s = setup({ nodes: [text('n')], edges: [], viewport: { x: 0, y: 0, zoom: 1 } });
+  const v0 = await s.file.load();
+  const writes = s.disk.writes;
+  const pan = await s.file.save(v0.version, () => ({ ...s.doc.canvas, viewport: { x: -500, y: -300, zoom: 1 } }), (c, h) => JSON.stringify({ ...c, viewport: 0 }) === JSON.stringify({ ...h, viewport: 0 }));
+  assert.equal(pan.written, true);
+  assert.equal(pan.version, v0.version);                  // - the webview's base stays the version on disk
+  assert.equal(s.disk.writes, writes);
+  assert.deepEqual(s.doc.canvas.viewport, { x: -500, y: -300, zoom: 1 });
+  await s.file.flush();
+  assert.equal(s.disk.writes, writes + 1);
+  assert.deepEqual(JSON.parse(s.disk.text).viewport, { x: -500, y: -300, zoom: 1 });
+  await s.file.flush();                                   // - nothing left: no second write
+  assert.equal(s.disk.writes, writes + 1);
+});

@@ -9,7 +9,7 @@
  * - File change notifications to webview
  */
 
-import { applySaveDelta } from '../shared/saveDelta';
+import { applySaveDelta, onlyViewportDiffers } from '../shared/saveDelta';
 import { skenaChannel } from './skenaLog';
 import * as vscode from 'vscode';
 import * as path from 'path';
@@ -973,6 +973,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       knowledgeRefreshRun?.cancel();
       manager.stopPolling();
       canvasWatcher.dispose();
+      // - the last view position, if only kept in memory since the last write
+      void file.flush().catch(() => undefined);
       workspaceWatcher.dispose();
       localSettingsWatcher.dispose();
       saveDisposable.dispose();
@@ -1169,7 +1171,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       };
     };
     try {
-      const r = await file.save(msg.baseVersion, build);
+      // - a save that only moved the view is kept in the host's canvas, not written (CanvasFile.save)
+      const r = await file.save(msg.baseVersion, build, onlyViewportDiffers);
       // - refused (its base is older than the file): the webview merges its changes into the current canvas and saves again
       // - written as it was: the webview's base moves on; relabelled: it is sent what was written
       if (r.written && !relabelled) sendSaved(msg.seq ?? 0, r.version, r.prevVersion);

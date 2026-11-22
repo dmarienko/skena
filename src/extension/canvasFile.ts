@@ -56,6 +56,8 @@ export class CanvasFile {
   // - the host's canvas at `version`, serialised: the base of a merge
   private knownJson = '';
   private chain: Promise<unknown> = Promise.resolve();
+  // - a save was taken into the host's canvas without being written (`save`'s keepInMemory)
+  private pending = false;
 
   constructor(
     private readonly fsPath: string,
@@ -151,10 +153,16 @@ export class CanvasFile {
   private async writeNow(c: CanvasData, held?: () => Promise<void>): Promise<{ version: number; prevVersion: number }> {
     const json = JSON.stringify(c, null, 2);
     await this.io.write(this.fsPath, json, held);
+    this.pending = false;
     this.knownRaw = json;
     this.knownJson = json;
     const prevVersion = this.version;
     return { version: ++this.version, prevVersion };
+  }
+
+  /** - write the host's canvas if a save was kept in memory since the last write (the editor is closing) */
+  flush(): Promise<void> {
+    return this.pending ? this.commit().then(() => undefined) : Promise.resolve();
   }
 
   /**
@@ -189,10 +197,21 @@ export class CanvasFile {
    * write, from the host's canvas as it is then, or null when it cannot). Otherwise nothing is written
    * and the current canvas comes back for the webview.
    */
-  save(baseVersion: number | undefined, build: () => CanvasData | null): Promise<Saved> {
+  save(baseVersion: number | undefined, build: () => CanvasData | null, keepInMemory?: (c: CanvasData, host: CanvasData) => boolean): Promise<Saved> {
     const t: OpTimes = { called: performance.now() };
     return this.serial((): Promise<Saved> => {
       t.started = performance.now();
+      // - a save `keepInMemory` lets wait (one that only moved the view): taken into the host's canvas, not
+      //   written, and the file not read; the next write carries it (`flush` on close). Written at once, every
+      //   focus move that panned rewrote the whole file (19.9 MB for factors-essentials, 250-390 ms each).
+      if (keepInMemory && baseVersion === this.version) {
+        const c = build();
+        if (c && keepInMemory(c, this.get())) {
+          this.set(c);
+          this.pending = true;
+          return Promise.resolve({ written: true as const, version: this.version, prevVersion: this.version });
+        }
+      }
       return this.locked(async (held): Promise<Saved> => {
         t.locked = performance.now();
         t.merged = (await this.absorbNow()) !== null;

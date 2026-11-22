@@ -1,7 +1,7 @@
 // - run: npx esbuild src/shared/saveDelta.ts --bundle --format=esm --platform=node --outfile=tests/.build/saveDelta.mjs && node --test tests/save-delta.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { makeSaveDelta, applySaveDelta, sameNodes } from './.build/saveDelta.mjs';
+import { makeSaveDelta, applySaveDelta, sameNodes, onlyViewportDiffers } from './.build/saveDelta.mjs';
 
 const big = 'x'.repeat(2_000_000);   // - an output cell's 2 MB of figure
 const base = () => ({
@@ -20,7 +20,8 @@ test('moving one node sends that node only, not the 2 MB output', () => {
   const b = base();
   const mine = { ...b, nodes: b.nodes.map(n => (n.id === 'n1' ? { ...n, y: 400 } : n)) };
   const d = makeSaveDelta(b, mine);
-  assert.deepEqual(d.upsert.map(n => n.id), ['n1']);
+  assert.deepEqual(d.upsert, []);
+  assert.deepEqual(d.moved, [{ id: 'n1', x: 0, y: 400, width: 700, height: 300 }]);
   assert.ok(JSON.stringify(d).length < 2_000, `${JSON.stringify(d).length} chars`);
   assert.deepEqual(roundTrip(b, mine), mine);
 });
@@ -64,4 +65,26 @@ test('sameNodes: the same nodes in the same order, whatever objects hold them; a
   assert.equal(sameNodes(b, { ...b, nodes: b.nodes.map(n => (n.id === 'n1' ? { ...n, y: 400 } : n)) }), false);
   assert.equal(sameNodes(b, { ...b, nodes: [...b.nodes].reverse() }), false);
   assert.equal(sameNodes(b, { ...b, nodes: b.nodes.slice(1) }), false);
+});
+
+test('a node that only moved or changed size is sent as its place, not whole; applied, the delta gives the saved canvas', () => {
+  const big = { id: 'c1', type: 'cell', x: 0, y: 0, width: 600, height: 300, outputs: 'x'.repeat(100000) };
+  const b = { nodes: [big, { id: 'n1', type: 'text', text: 'a', x: 0, y: 400, width: 300, height: 100 }], edges: [] };
+  const mine = { ...b, nodes: [{ ...big, y: 200, height: 400 }, { ...b.nodes[1], text: 'b' }] };
+  const d = makeSaveDelta(b, mine);
+  assert.deepEqual(d.moved, [{ id: 'c1', x: 0, y: 200, width: 600, height: 400 }]);
+  assert.deepEqual(d.upsert.map(n => n.id), ['n1']);
+  assert.ok(JSON.stringify(d).length < 1000, 'the big output is not sent');
+  assert.deepEqual(applySaveDelta(b, d), mine);
+  // - the host not holding the moved node: not the same version, refused
+  assert.equal(applySaveDelta({ ...b, nodes: [b.nodes[1]] }, d), null);
+});
+
+test('onlyViewportDiffers: a pan is; a moved node, an edge or a section change is not', () => {
+  const b = { nodes: [{ id: 'n1', type: 'text', text: 'a', x: 0, y: 0, width: 300, height: 100 }], edges: [{ id: 'e', fromNode: 'n1', toNode: 'n1' }], metadata: { sections: [{ id: 's', y: 0 }] }, viewport: { x: 0, y: 0, zoom: 1 } };
+  assert.equal(onlyViewportDiffers({ ...b, viewport: { x: 50, y: -20, zoom: 0.5 } }, b), true);
+  assert.equal(onlyViewportDiffers({ ...b, nodes: [{ ...b.nodes[0] }] }, b), true);
+  assert.equal(onlyViewportDiffers({ ...b, nodes: [{ ...b.nodes[0], y: 100 }] }, b), false);
+  assert.equal(onlyViewportDiffers({ ...b, edges: [] }, b), false);
+  assert.equal(onlyViewportDiffers({ ...b, metadata: { sections: [{ id: 's', y: 100 }] } }, b), false);
 });
