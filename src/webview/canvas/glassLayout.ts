@@ -395,7 +395,7 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
  * Neighbours on the canvas stay neighbours on the pane; rows and columns bend past the middle rectangle.
  */
 export interface FisheyeOptions { ring: number; core: number; gap: number; crossGap: number; crossScale: number; crossMax: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 1200, core: 0.7, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3 };
+export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.7, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3 };
 
 export interface Fisheye {
   /** - each node as drawn */
