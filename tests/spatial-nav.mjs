@@ -59,6 +59,25 @@ test('9. no sections at all: plain geometry', () => {
   assert.equal(findNearestNode(a, 'down', ctx({ lanes: [] })), 'b');
 });
 
+// - test/factors-essentials.canvas, 2026-11-23: N16 is the last node of its column in its section; the
+//   section below has nothing in that column; E48 sits in the column two sections down
+const FE_LANES = [lane('lit', 0), lane('prs', 6000), lane('raw', 8500)];
+const FE_N16 = { id: 'N16', x: 8500, y: 100, w: 700, h: 1100 };
+const FE_E15 = { id: 'E15', x: 9300, y: 1500, w: 700, h: 600 };
+const FE_W4 = { id: 'W4', x: 7700, y: 2200, w: 700, h: 1500 };
+const FE_PR = { id: 'PR', x: 0, y: 6200, w: 700, h: 300 };
+const FE_E48 = { id: 'E48', x: 8500, y: 12400, w: 700, h: 450 };
+
+test('9a. j at the end of a column takes the neighbouring column in the same section, not a far section', () => {
+  assert.equal(findNearestNode(FE_N16, 'down', { nodes: [FE_N16, FE_E15, FE_W4, FE_PR, FE_E48], lanes: FE_LANES }), 'E15');
+});
+
+test('9b. j never skips an open section: nothing near in the next one means no move', () => {
+  assert.equal(findNearestNode(FE_N16, 'down', { nodes: [FE_N16, FE_PR, FE_E48], lanes: FE_LANES }), null);
+  // - k from E48 likewise stops: the section above it holds nothing in reach
+  assert.equal(findNearestNode(FE_E48, 'up', { nodes: [FE_N16, FE_PR, FE_E48], lanes: FE_LANES }), null);
+});
+
 // - measured on test/H4.canvas: one column, an edge from the top node straight to the bottom one
 const E5 = node('E5', 8000, 500);
 const N8 = node('N8', 8000, 900);

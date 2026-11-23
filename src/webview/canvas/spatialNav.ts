@@ -75,19 +75,18 @@ function bestOf(from: NavNode, dir: NavDir, horiz: boolean, nodes: NavNode[], sc
 }
 
 /**
- * The node to focus when `dir` is pressed on `from`, or null when nothing qualifies. First, a
- * candidate that shares part of `from`'s span on the other axis — its row band for `h`/`l`, its
- * column for `j`/`k` — wired or not; a node connected elsewhere is reached with `g`, never with a
- * direction key. `left`/`right` stay in `from`'s section; `up`/`down` may cross into any open
- * section. When `from`'s own band holds nothing in `dir`, the next band over on either side is
- * tried instead — the neighbouring column for `j`/`k`, the neighbouring row for `h`/`l` — never a
- * band beyond that. A band is a grid-snapped x (`j`/`k`) or y (`h`/`l`) of a node in `from`'s
- * section that itself lies in `dir`; a node behind `from` draws no band; a fallback candidate is
- * any reachable node sitting exactly on one of those two bands, lying in `dir`, and within one grid
- * gap (`GRID`) of `from`'s span on the side (off) axis — a node on a neighbouring band that sits
- * further off to the side than that does not count, and no closer one means no move. Picked by gap
- * alone (no band-overlap term, since a fallback candidate is off `from`'s band by definition), then
- * by the same tie rules as the first pass.
+ * The node to focus when `dir` is pressed on `from`, or null when nothing qualifies. A direction key
+ * moves inside one section: first a candidate that shares part of `from`'s span on the other axis —
+ * its row band for `h`/`l`, its column for `j`/`k` — wired or not (a node connected elsewhere is
+ * reached with `g`, never with a direction key). When that band holds nothing in `dir`, the next band
+ * over on either side is tried — the neighbouring column for `j`/`k`, the neighbouring row for
+ * `h`/`l` — never a band beyond that. A band is a grid-snapped x (`j`/`k`) or y (`h`/`l`) of a node of
+ * the section that itself lies in `dir`; a node behind `from` draws no band; a fallback candidate sits
+ * exactly on one of those two bands, lies in `dir`, and is within one grid gap (`GRID`) of `from`'s
+ * span on the side axis. Picked by gap alone, then by the same tie rules as the first pass.
+ * `h`/`l` never leave `from`'s section. `j`/`k` leave it only when it holds nothing that way, and then
+ * only for the next section in `dir` that shows a node (a folded or empty one is passed over), where
+ * the same two passes run; nothing there means no move, never a section beyond it.
  */
 export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): string | null {
   const horiz = dir === 'left' || dir === 'right';
@@ -95,42 +94,52 @@ export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): st
   const pinned = pinnedLaneIndex(sorted);
   const laneOf = (n: NavNode) => (sorted.length ? laneIndexForNode(sorted, { id: n.id, y: n.y }, pinned) : -1);
   const fromLane = laneOf(from);
-  const reachable = (n: NavNode) => !pinned.has(n.id) && (!horiz || laneOf(n) === fromLane);
   const inDir = (gap: number) => gap >= -BEHIND_SLACK;
+  const shown = ctx.nodes.filter(n => n.id !== from.id && !pinned.has(n.id));
 
-  const inBand = ctx.nodes.filter(n => {
-    if (n.id === from.id || !reachable(n)) return false;
-    const { gap, overlap } = boxDelta(from, n, dir);
-    return overlap > 0 && inDir(gap);
-  });
-  const primary = bestOf(from, dir, horiz, inBand, n => navScore(from, n, dir));
-  if (primary !== null) return primary;
+  const inLane = (lane: number): string | null => {
+    const members = shown.filter(n => laneOf(n) === lane);
+    const inBand = members.filter(n => {
+      const { gap, overlap } = boxDelta(from, n, dir);
+      return overlap > 0 && inDir(gap);
+    });
+    const primary = bestOf(from, dir, horiz, inBand, n => navScore(from, n, dir));
+    if (primary !== null) return primary;
 
-  // - nothing in from's own band: the two bands next to it, on either side, drawn from the nodes
-  //   in from's own section that lie in the pressed direction — never a band further out than
-  //   that, and never a band a node BEHIND from would draw (it is not on the way there)
-  const bandOf = (n: NavNode) => snapGrid(horiz ? n.y : n.x);
-  const ownBand = bandOf(from);
-  let lowerBand = -Infinity;
-  let upperBand = Infinity;
-  for (const n of ctx.nodes) {
-    if (n.id === from.id || pinned.has(n.id) || laneOf(n) !== fromLane) continue;
-    if (!inDir(boxDelta(from, n, dir).gap)) continue;
-    const band = bandOf(n);
-    if (band < ownBand && band > lowerBand) lowerBand = band;
-    if (band > ownBand && band < upperBand) upperBand = band;
+    // - nothing in from's own band: the two bands next to it, on either side, drawn from the section's
+    //   nodes that lie in the pressed direction — never a band further out than that, and never a
+    //   band a node BEHIND from would draw (it is not on the way there)
+    const bandOf = (n: NavNode) => snapGrid(horiz ? n.y : n.x);
+    const ownBand = bandOf(from);
+    let lowerBand = -Infinity;
+    let upperBand = Infinity;
+    for (const n of members) {
+      if (!inDir(boxDelta(from, n, dir).gap)) continue;
+      const band = bandOf(n);
+      if (band < ownBand && band > lowerBand) lowerBand = band;
+      if (band > ownBand && band < upperBand) upperBand = band;
+    }
+    const neighbourBands = new Set([lowerBand, upperBand].filter(Number.isFinite));
+    if (neighbourBands.size === 0) return null;
+    const fallback = members.filter(n => {
+      if (!neighbourBands.has(bandOf(n))) return false;
+      const { gap, off } = boxDelta(from, n, dir);
+      // - a neighbouring-band node still has to sit within one grid gap, side to side, of from's own
+      //   span — a distant node on the same band is not a fallback target
+      return inDir(gap) && off <= GRID;
+    });
+    return bestOf(from, dir, horiz, fallback, n => boxDelta(from, n, dir).gap);
+  };
+
+  const own = inLane(fromLane);
+  if (own !== null || horiz || !sorted.length) return own;
+  // - the next section that way showing any node; a folded one shows none
+  const step = dir === 'down' ? 1 : -1;
+  const shownLanes = new Set(shown.map(laneOf));
+  for (let lane = fromLane + step; lane >= 0 && lane < sorted.length; lane += step) {
+    if (shownLanes.has(lane)) return inLane(lane);
   }
-  const neighbourBands = new Set([lowerBand, upperBand].filter(Number.isFinite));
-  if (neighbourBands.size === 0) return null;
-
-  const fallback = ctx.nodes.filter(n => {
-    if (n.id === from.id || !reachable(n) || !neighbourBands.has(bandOf(n))) return false;
-    const { gap, off } = boxDelta(from, n, dir);
-    // - a neighbouring-band node still has to sit within one grid gap, side to side, of from's own
-    //   span — a distant node on the same band is not a fallback target
-    return inDir(gap) && off <= GRID;
-  });
-  return bestOf(from, dir, horiz, fallback, n => boxDelta(from, n, dir).gap);
+  return null;
 }
 
 /** The box a delete leaves behind, with the section it sat in — both read before the removal. */
