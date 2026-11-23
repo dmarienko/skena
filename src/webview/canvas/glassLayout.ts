@@ -379,34 +379,36 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
  * around `at` magnified evenly, the rest squeezed in around it the farther out the more, every node at its own
  * shape:
  *
+ *  - distances are taken with the empty canvas squeezed out: along the ray from `at` to a node, of the stretches
+ *    no node in that direction (within `cone` radians) covers, each counts at most `gapCanvas` canvas px, so a
+ *    node with empty canvas between it and `at` is drawn as near as if that gap were small;
  *  - the lens is a rectangle of canvas around `at`, at least `ring` canvas px past its edges each way and the
  *    pane's shape, shown at one scale on `core` of the pane, so there the canvas is as it is, only bigger;
- *  - past that rectangle the canvas is squeezed logarithmically, the same along every ray from `at` (measured in
- *    multiples of the rectangle, so a ray reaches the pane's edge where the canvas ends), and continuous with the
- *    middle where they meet;
- *  - a node is drawn at the lens's scale where its centre lands, the smaller of how much the lens stretches
- *    distances along the ray there and across it, so it keeps its shape;
+ *  - the nodes past that rectangle fill the ring between it and the pane's edge: in order of how far out they are
+ *    (in rectangles, along their own direction), each takes its share of the ring by its drawn area, so the ring
+ *    fills evenly however far out they are on the canvas; drawn from `outer` of the middle's scale down to a
+ *    tenth of that, at most, so that together they cover `outerFill` of the ring;
  *  - `cross`, the nodes h/j/k/l go to, sit straight above, below, left and right of `at`, `crossGap` px from it,
  *    and stay there, each at least `crossScale` of `at`'s scale and at most `crossMax` of the pane each way; the
  *    bigger of two of these five that overlap is made smaller until none do;
- *  - then nodes that overlap are pushed apart, `gap` px between them, `at` and `cross` held; when some still
- *    overlap, every other node is made a tenth smaller and they are pushed again.
+ *  - then nodes that overlap are pushed apart, `gap` px between them, `at` and `cross` held; the ones that still
+ *    overlap are made a tenth smaller and pushed again.
  *
  * Neighbours on the canvas stay neighbours on the pane; rows and columns bend past the middle rectangle.
  */
-export interface FisheyeOptions { ring: number; core: number; gap: number; crossGap: number; crossScale: number; crossMax: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.7, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3 };
+export interface FisheyeOptions { ring: number; core: number; gap: number; crossGap: number; crossScale: number; crossMax: number; cone: number; gapCanvas: number; outer: number; outerFill: number }
+export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.7, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3, cone: 0.35, gapCanvas: 200, outer: 0.8, outerFill: 0.3 };
 
 export interface Fisheye {
   /** - each node as drawn */
   boxes: (GlassRect & { id: string })[];
 }
 
-/** - pairs of boxes (centres `p`, sizes `b`) that overlap with `gap` between them pushed apart once; how many were */
-function pushApart(p: [number, number][], b: { w: number; h: number }[], held: Set<number>, gap: number, W: number, H: number): number {
+/** - pairs of boxes (centres `p`, sizes `b`) that overlap with `gap` between them pushed apart once; the boxes that did */
+function pushApart(p: [number, number][], b: { w: number; h: number }[], held: Set<number>, gap: number, W: number, H: number): Set<number> {
   const n = p.length;
   const order = p.map((_, i) => i).sort((i, j) => p[i][0] - b[i].w / 2 - (p[j][0] - b[j].w / 2));
-  let moved = 0;
+  const moved = new Set<number>();
   for (let a = 0; a < n; a++) {
     const i = order[a];
     const right = p[i][0] + b[i].w / 2 + gap;
@@ -418,7 +420,8 @@ function pushApart(p: [number, number][], b: { w: number; h: number }[], held: S
       if (ox <= 0 || oy <= 0) continue;
       const hi = held.has(i), hj = held.has(j);
       if (hi && hj) continue;
-      moved++;
+      if (!hi) moved.add(i);
+      if (!hj) moved.add(j);
       const wi = hi ? 0 : hj ? 1 : 0.5, wj = 1 - wi;
       if (ox < oy) { const sg = p[i][0] < p[j][0] ? -1 : 1; p[i][0] += sg * ox * wi; p[j][0] -= sg * ox * wj; }
       else { const sg = p[i][1] < p[j][1] ? -1 : 1; p[i][1] += sg * oy * wi; p[j][1] -= sg * oy * wj; }
@@ -432,6 +435,49 @@ function pushApart(p: [number, number][], b: { w: number; h: number }[], held: S
   return moved;
 }
 
+/**
+ * Each node's centre offset from `at`'s centre, shortened along its own direction: walking out from `at`, the
+ * stretches of the ray covered by nodes in about that direction (within `cone` radians, `at` included) count
+ * in full, the stretches between them at most `gapCanvas`.
+ */
+function squeezedOffsets(nodes: GlassNode[], at: GlassRect, o: FisheyeOptions): [number, number][] {
+  const ax = at.x + at.w / 2, ay = at.y + at.h / 2;
+  const dir = nodes.map(nd => {
+    const dx = nd.x + nd.w / 2 - ax, dy = nd.y + nd.h / 2 - ay;
+    const r = Math.hypot(dx, dy);
+    return { dx, dy, r, a: Math.atan2(dy, dx) };
+  });
+  return nodes.map((nd, i) => {
+    const { dx, dy, r, a } = dir[i];
+    if (r < 1e-9) return [0, 0];
+    const ux = dx / r, uy = dy / r;
+    // - how far a box reaches along (ux, uy) from its centre
+    const half = (w: number, h: number) => (Math.abs(ux) * w + Math.abs(uy) * h) / 2;
+    const spans: [number, number][] = [[0, half(at.w, at.h)]];
+    for (let j = 0; j < nodes.length; j++) {
+      if (j === i) continue;
+      let da = Math.abs(dir[j].a - a);
+      if (da > Math.PI) da = 2 * Math.PI - da;
+      if (da > o.cone) continue;
+      const along = dir[j].dx * ux + dir[j].dy * uy, e = half(nodes[j].w, nodes[j].h);
+      if (along - e < r) spans.push([Math.max(0, along - e), along + e]);
+    }
+    spans.sort((p, q) => p[0] - q[0]);
+    // - walk to this node's own near edge: covered stretches in full, gaps capped
+    const stop = Math.max(0, r - half(nd.w, nd.h));
+    let reach = 0, length = 0;
+    for (const [lo, hi] of spans) {
+      if (lo >= stop) break;
+      if (lo > reach) { length += Math.min(lo - reach, o.gapCanvas); reach = lo; }
+      const to = Math.min(hi, stop);
+      if (to > reach) { length += to - reach; reach = to; }
+    }
+    if (stop > reach) length += Math.min(stop - reach, o.gapCanvas);
+    const k = (length + (r - stop)) / r;
+    return [dx * k, dy * k];
+  });
+}
+
 export function fisheye(nodes: GlassNode[], at: GlassRect & { id?: string }, W: number, H: number, cross: { dir: 'left' | 'right' | 'up' | 'down'; id: string }[] = [], o: FisheyeOptions = FISHEYE_DEFAULTS): Fisheye {
   if (nodes.length === 0) return { boxes: [] };
   const ax = at.x + at.w / 2, ay = at.y + at.h / 2;
@@ -439,34 +485,40 @@ export function fisheye(nodes: GlassNode[], at: GlassRect & { id?: string }, W: 
   // - the middle rectangle: half-sizes rx, ry on the canvas, shown at scale m on `core` of the pane
   const m = o.core * Math.min(cx / (at.w / 2 + o.ring), cy / (at.h / 2 + o.ring));
   const rx = (o.core * cx) / m, ry = (o.core * cy) / m;
-  // - rho: how many middle rectangles out from `at` a point is; the canvas reaches rhoMax
+  // - each node's offset from `at` with the empty canvas along its ray squeezed out (see the comment above)
+  const off = squeezedOffsets(nodes, at, o);
+  // - rho: how many middle rectangles out from `at` a point is
   const rho = (dx: number, dy: number) => Math.max(Math.abs(dx) / rx, Math.abs(dy) / ry);
-  const rhoMax = Math.max(1.0001, ...nodes.flatMap(nd => [rho(nd.x - ax, nd.y - ay), rho(nd.x + nd.w - ax, nd.y - ay), rho(nd.x - ax, nd.y + nd.h - ay), rho(nd.x + nd.w - ax, nd.y + nd.h - ay)]));
-  // - g: rho on the canvas to rho on the pane (1 / core at the pane's edge): rho inside, then
-  //   1 + c ln(1 + (rho - 1) / D) with slope 1 at rho = 1 (c = D) and g(rhoMax) = 1 / core
-  const rest = 1 / o.core - 1, a = rhoMax - 1;
-  let D = 1e12;
-  if (a > rest) {
-    let lo = 1e-9, hi = 1e12;
-    for (let i = 0; i < 200; i++) { const mid = Math.sqrt(lo * hi); if (mid * Math.log1p(a / mid) < rest) lo = mid; else hi = mid; }
-    D = Math.sqrt(lo * hi);
-  }
-  const g = (v: number) => (v <= 1 ? v : 1 + D * Math.log1p((v - 1) / D));
-  const gSlope = (v: number) => (v <= 1 ? 1 : 1 / (1 + (v - 1) / D));
   const focus = at.id === undefined ? -1 : nodes.findIndex(nd => nd.id === at.id);
   const crossIds = new Set(cross.map(c => c.id));
   const p: [number, number][] = nodes.map(() => [cx, cy]);
   const scale = nodes.map(() => m);
+  const v = off.map(([dx, dy]) => rho(dx, dy));
+  // - outside the middle rectangle: in order of rho, each takes its share of the ring between the middle and the
+  //   pane's edge by its area there, so the ring fills evenly; their scales fall from `outer` of m to a tenth
+  //   of that, set so they cover `outerFill` of the ring
+  const outside = nodes.map((_, i) => i).filter(i => i !== focus && v[i] > 1).sort((i, j) => v[i] - v[j]);
+  const ringArea = W * H * (1 - o.core * o.core);
+  const fall = outside.map((_, k) => 1 - 0.9 * (outside.length > 1 ? k / (outside.length - 1) : 0));
+  const canvasArea = outside.map(i => Math.max(1, nodes[i].w) * Math.max(1, nodes[i].h));
+  const want = outside.reduce((t, _, k) => t + fall[k] ** 2 * canvasArea[k], 0);
+  const q0 = Math.min(o.outer, Math.sqrt((o.outerFill * ringArea) / (m * m * (want || 1))));
+  const areaOf = outside.map((_, k) => (m * q0 * fall[k]) ** 2 * canvasArea[k]);
+  const total = areaOf.reduce((t, x) => t + x, 0) || 1;
+  const edge2 = 1 / (o.core * o.core);
+  let before = 0;
+  outside.forEach((i, k) => {
+    const share = (before + areaOf[k] / 2) / total;
+    before += areaOf[k];
+    const to = Math.sqrt(1 + (edge2 - 1) * share);
+    const [dx, dy] = off[i];
+    p[i] = [cx + (dx / v[i]) * to * m, cy + (dy / v[i]) * to * m];
+    scale[i] = m * q0 * fall[k];
+  });
   for (let i = 0; i < nodes.length; i++) {
     if (i === focus) continue;
-    const nd = nodes[i];
-    const dx = nd.x + nd.w / 2 - ax, dy = nd.y + nd.h / 2 - ay;
-    const v = rho(dx, dy);
-    const k = v > 1e-9 ? g(v) / v : 1;
-    p[i] = [cx + dx * k * m, cy + dy * k * m];
-    // - along the ray the lens stretches by g', across it by g / rho; both 1 in the middle
-    scale[i] = m * Math.min(gSlope(v), k);
-    if (crossIds.has(nd.id)) scale[i] = Math.max(scale[i], o.crossScale * m);
+    if (v[i] <= 1) p[i] = [cx + off[i][0] * m, cy + off[i][1] * m];
+    if (crossIds.has(nodes[i].id)) scale[i] = Math.max(scale[i], o.crossScale * m);
   }
   const size = nodes.map((nd, i) => ({ w: scale[i] * nd.w, h: scale[i] * nd.h }));
   const held = new Set<number>(focus >= 0 ? [focus] : []);
@@ -512,11 +564,24 @@ export function fisheye(nodes: GlassNode[], at: GlassRect & { id?: string }, W: 
     placeCross();
   }
   for (let round = 0; round < 12; round++) {
-    let left = 1;
-    for (let k = 0; k < 60 && left; k++) left = pushApart(p, size, held, o.gap, W, H);
-    if (!left) break;
-    // - the focused node and the cross keep their size and place
-    size.forEach((z, i) => { if (!held.has(i)) { z.w *= 0.9; z.h *= 0.9; } });
+    let left = new Set<number>();
+    for (let k = 0; k < 60; k++) { left = pushApart(p, size, held, o.gap, W, H); if (left.size === 0) break; }
+    if (left.size === 0) break;
+    // - only the nodes still caught; the focused node and the cross keep their size and place
+    for (const i of left) { size[i].w *= 0.9; size[i].h *= 0.9; }
+  }
+  // - a node still caught on the focused node or the cross (pushed back and forth between two of them): moved
+  //   out from the middle until it is clear of them
+  const heldList = [...held];
+  const onHeld = (i: number) => heldList.some(j => j !== i
+    && (size[i].w + size[j].w) / 2 + o.gap > Math.abs(p[i][0] - p[j][0])
+    && (size[i].h + size[j].h) / 2 + o.gap > Math.abs(p[i][1] - p[j][1]));
+  for (let i = 0; i < nodes.length; i++) {
+    if (held.has(i) || !onHeld(i)) continue;
+    let ux = p[i][0] - cx, uy = p[i][1] - cy;
+    const len = Math.hypot(ux, uy) || 1;
+    ux /= len; uy /= len;
+    for (let step = 0; step < 400 && onHeld(i); step++) { p[i][0] += ux * 4; p[i][1] += uy * 4; }
   }
   return { boxes: nodes.map((nd, i) => ({ id: nd.id, x: p[i][0] - size[i].w / 2, y: p[i][1] - size[i].h / 2, w: size[i].w, h: size[i].h })) };
 }
