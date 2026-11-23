@@ -375,71 +375,133 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
 }
 
 /**
- * The whole canvas on the pane, the space shared out where the nodes are, the nodes near the focused one (`at`)
- * bigger, every node at its own shape:
+ * The whole canvas on the pane, the focused node (`at`) in its middle, the nodes near it big, the pane filled:
  *
- *  - each axis has its own map, cut at every node edge: a stretch some node covers gets room in proportion to its
- *    canvas length times the largest nearness of the nodes covering it, nearness (1 / (1 + d / radius))^gamma for
- *    d the node's edge-to-edge distance from `at` on the canvas, never below `least` (so far nodes keep some room); a stretch no node covers (a gap) counts at most
- *    `gapCanvas` canvas px, at the nearness of its distance from `at` along the axis, and takes at most `gapPx`;
- *  - the stretches are scaled to fill the pane exactly, so empty canvas takes little room and the nodes spread
- *    over the pane; the focused node lands where its share puts it;
- *  - a node is drawn at the smaller of its two axes' scales, centred in the box its edges map to.
+ *  - each node gets one scale, `S` times its nearness (1 / (1 + d / radius))^gamma (never below `least`), for d its
+ *    edge-to-edge distance from `at` on the canvas; `S` makes the nodes cover `fill` of the pane, `at` at most
+ *    `focusMax` of it on the axis it fills most; every node keeps its shape;
+ *  - `cross`, the nodes h/j/k/l go to, sit straight above, below, left and right of `at`, `crossGap` px from it,
+ *    and stay there, each at least `crossScale` of `at`'s scale;
+ *  - every other node keeps its direction from `at` (centre to centre), and lies out along it as far as the area the nodes
+ *    nearer `at` take: with a share q of all the area nearer, at sqrt(q) of the way from the middle to the pane's
+ *    edge, so the pane fills evenly whatever the distances on the canvas;
+ *  - then nodes that overlap are pushed apart, `gap` px between them, `at` and `cross` held; when some still
+ *    overlap, every other node is made a tenth smaller and they are pushed again.
  *
- * Both maps only ever grow, so every pair of nodes keeps its left/right and above/below order, and nodes apart on
- * the canvas stay apart on the pane.
+ * Rows and columns of the canvas do not stay straight; directions from `at` and the order of distance do, up to
+ * those pushes.
  */
-export interface FisheyeOptions { radius: number; gamma: number; least: number; gapCanvas: number; gapPx: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { radius: 1500, gamma: 2, least: 0.05, gapCanvas: 150, gapPx: 12 };
+export interface FisheyeOptions { radius: number; gamma: number; least: number; fill: number; focusMax: number; gap: number; crossGap: number; crossScale: number }
+export const FISHEYE_DEFAULTS: FisheyeOptions = { radius: 1500, gamma: 1, least: 0.08, fill: 0.35, focusMax: 0.4, gap: 3, crossGap: 36, crossScale: 0.5 };
 
 export interface Fisheye {
   /** - each node as drawn */
   boxes: (GlassRect & { id: string })[];
-  mapX: (x: number) => number;
-  mapY: (y: number) => number;
 }
 
 const clearance = (a: number, al: number, b: number, bl: number) => Math.max(0, a - (b + bl), b - (a + al));
 
-/** - canvas -> pane along one axis, 0..L */
-function axisMap(spans: [number, number][], nearness: number[], centre: number, L: number, o: FisheyeOptions): (v: number) => number {
-  const cuts = [...new Set(spans.flat())].sort((p, q) => p - q);
-  const n = cuts.length - 1;
-  if (n < 1) return () => L / 2;
-  const index = new Map(cuts.map((v, i) => [v, i]));
-  const near = new Array<number>(n).fill(0);
-  spans.forEach(([a, b], j) => { for (let i = index.get(a)!; i < index.get(b)!; i++) near[i] = Math.max(near[i], nearness[j]); });
-  const weight = near.map((v, i) => {
-    const len = cuts[i + 1] - cuts[i];
-    if (v > 0) return len * v;
-    const d = Math.max(0, cuts[i] - centre, centre - cuts[i + 1]);
-    return Math.min(len, o.gapCanvas) * Math.pow(1 / (1 + d / o.radius), o.gamma);
-  });
-  const piece = (k: number, i: number) => (near[i] > 0 ? k * weight[i] : Math.min(k * weight[i], o.gapPx));
-  const total = (k: number) => { let t = 0; for (let i = 0; i < n; i++) t += piece(k, i); return t; };
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 80 && total(hi) < L; i++) hi *= 2;
-  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (total(mid) < L) lo = mid; else hi = mid; }
-  const at = [0];
-  for (let i = 0; i < n; i++) at.push(at[i] + piece(hi, i));
-  return (v: number) => {
-    if (v <= cuts[0]) return 0;
-    if (v >= cuts[n]) return at[n];
-    let a = 0, b = n;
-    while (b - a > 1) { const m = (a + b) >> 1; if (cuts[m] <= v) a = m; else b = m; }
-    return at[a] + ((v - cuts[a]) / (cuts[b] - cuts[a])) * (at[b] - at[a]);
-  };
+/** - pairs of boxes (centres `p`, sizes `b`) that overlap with `gap` between them pushed apart once; how many were */
+function pushApart(p: [number, number][], b: { w: number; h: number }[], held: Set<number>, gap: number, W: number, H: number): number {
+  const n = p.length;
+  const order = p.map((_, i) => i).sort((i, j) => p[i][0] - b[i].w / 2 - (p[j][0] - b[j].w / 2));
+  let moved = 0;
+  for (let a = 0; a < n; a++) {
+    const i = order[a];
+    const right = p[i][0] + b[i].w / 2 + gap;
+    for (let c = a + 1; c < n; c++) {
+      const j = order[c];
+      if (p[j][0] - b[j].w / 2 >= right) break;
+      const ox = (b[i].w + b[j].w) / 2 + gap - Math.abs(p[i][0] - p[j][0]);
+      const oy = (b[i].h + b[j].h) / 2 + gap - Math.abs(p[i][1] - p[j][1]);
+      if (ox <= 0 || oy <= 0) continue;
+      const hi = held.has(i), hj = held.has(j);
+      if (hi && hj) continue;
+      moved++;
+      const wi = hi ? 0 : hj ? 1 : 0.5, wj = 1 - wi;
+      if (ox < oy) { const sg = p[i][0] < p[j][0] ? -1 : 1; p[i][0] += sg * ox * wi; p[j][0] -= sg * ox * wj; }
+      else { const sg = p[i][1] < p[j][1] ? -1 : 1; p[i][1] += sg * oy * wi; p[j][1] -= sg * oy * wj; }
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    if (held.has(i)) continue;
+    p[i][0] = Math.min(W - b[i].w / 2, Math.max(b[i].w / 2, p[i][0]));
+    p[i][1] = Math.min(H - b[i].h / 2, Math.max(b[i].h / 2, p[i][1]));
+  }
+  return moved;
 }
 
-export function fisheye(nodes: GlassNode[], at: GlassRect, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS): Fisheye {
-  const nearness = nodes.map(nd => Math.max(o.least, Math.pow(1 / (1 + Math.hypot(clearance(nd.x, nd.w, at.x, at.w), clearance(nd.y, nd.h, at.y, at.h)) / o.radius), o.gamma)));
-  const mapX = axisMap(nodes.map(nd => [nd.x, nd.x + nd.w]), nearness, at.x + at.w / 2, W, o);
-  const mapY = axisMap(nodes.map(nd => [nd.y, nd.y + nd.h]), nearness, at.y + at.h / 2, H, o);
-  const boxes = nodes.map(nd => {
-    const x1 = mapX(nd.x), x2 = mapX(nd.x + nd.w), y1 = mapY(nd.y), y2 = mapY(nd.y + nd.h);
-    const s = Math.min((x2 - x1) / Math.max(1, nd.w), (y2 - y1) / Math.max(1, nd.h));
-    const w = s * nd.w, h = s * nd.h;
-    return { id: nd.id, x: x1 + (x2 - x1 - w) / 2, y: y1 + (y2 - y1 - h) / 2, w, h };
+export function fisheye(nodes: GlassNode[], at: GlassRect & { id?: string }, W: number, H: number, cross: { dir: 'left' | 'right' | 'up' | 'down'; id: string }[] = [], o: FisheyeOptions = FISHEYE_DEFAULTS): Fisheye {
+  if (nodes.length === 0) return { boxes: [] };
+  const ax = at.x + at.w / 2, ay = at.y + at.h / 2;
+  const d = nodes.map(nd => Math.hypot(clearance(nd.x, nd.w, at.x, at.w), clearance(nd.y, nd.h, at.y, at.h)));
+  const near = d.map(v => Math.max(o.least, Math.pow(1 / (1 + v / o.radius), o.gamma)));
+  let S = Math.sqrt((o.fill * W * H) / nodes.reduce((t, nd, i) => t + near[i] ** 2 * Math.max(1, nd.w) * Math.max(1, nd.h), 0));
+  if (at.w > 0 && at.h > 0) S = Math.min(S, o.focusMax * Math.min(W / at.w, H / at.h));
+  const focus = at.id === undefined ? -1 : nodes.findIndex(nd => nd.id === at.id);
+  const crossIds = new Set(cross.map(c => c.id));
+  const size = nodes.map((nd, i) => {
+    const k = S * (crossIds.has(nd.id) ? Math.max(near[i], o.crossScale) : near[i]);
+    return { w: k * nd.w, h: k * nd.h };
   });
-  return { boxes, mapX, mapY };
+  const held = new Set<number>(focus >= 0 ? [focus] : []);
+  const area = size.map(z => z.w * z.h);
+  const total = area.reduce((t, v) => t + v, 0) || 1;
+  const centreDist = (nd: GlassNode) => Math.hypot(nd.x + nd.w / 2 - ax, nd.y + nd.h / 2 - ay);
+  const order = nodes.map((_, i) => i).sort((i, j) => d[i] - d[j] || centreDist(nodes[i]) - centreDist(nodes[j]));
+  const cx = W / 2, cy = H / 2;
+  const p: [number, number][] = nodes.map(() => [cx, cy]);
+  let nearer = 0;
+  for (const i of order) {
+    const q = Math.sqrt((nearer + area[i] / 2) / total);
+    nearer += area[i];
+    if (i === focus) continue;
+    const nd = nodes[i];
+    let ux = nd.x + nd.w / 2 - ax, uy = nd.y + nd.h / 2 - ay;
+    const len = Math.hypot(ux, uy);
+    if (len < 1e-9) { ux = 0; uy = 1; } else { ux /= len; uy /= len; }
+    // - from the middle to the pane's edge along (ux, uy)
+    const edge = Math.min(Math.abs(ux) > 1e-9 ? cx / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-9 ? cy / Math.abs(uy) : Infinity);
+    p[i] = [cx + ux * q * edge, cy + uy * q * edge];
+  }
+  // - the cross: each target straight out from the focused node's side, kept inside the pane
+  const crossAt: [number, 'left' | 'right' | 'up' | 'down'][] = [];
+  for (const { dir, id } of cross) {
+    const i = nodes.findIndex(nd => nd.id === id);
+    if (i < 0 || held.has(i)) continue;
+    crossAt.push([i, dir]);
+    held.add(i);
+  }
+  const placeCross = () => {
+    const fw = focus >= 0 ? size[focus].w : 0, fh = focus >= 0 ? size[focus].h : 0;
+    for (const [i, dir] of crossAt) {
+      const { w, h } = size[i];
+      const x = dir === 'right' ? cx + fw / 2 + o.crossGap + w / 2 : dir === 'left' ? cx - fw / 2 - o.crossGap - w / 2 : cx;
+      const y = dir === 'down' ? cy + fh / 2 + o.crossGap + h / 2 : dir === 'up' ? cy - fh / 2 - o.crossGap - h / 2 : cy;
+      p[i] = [Math.min(W - w / 2, Math.max(w / 2, x)), Math.min(H - h / 2, Math.max(h / 2, y))];
+    }
+  };
+  placeCross();
+  for (let round = 0; round < 12; round++) {
+    let left = 1;
+    for (let k = 0; k < 60 && left; k++) left = pushApart(p, size, held, o.gap, W, H);
+    if (!left) break;
+    // - the focused node and the cross keep their size and place
+    size.forEach((z, i) => { if (!held.has(i)) { z.w *= 0.9; z.h *= 0.9; } });
+  }
+  return { boxes: nodes.map((nd, i) => ({ id: nd.id, x: p[i][0] - size[i].w / 2, y: p[i][1] - size[i].h / 2, w: size[i].w, h: size[i].h })) };
+}
+
+/**
+ * A line between two nodes as drawn in the glass: from the middle of `from`'s side `fromSide` to the middle of
+ * `to`'s side `toSide`, right-angled, leaving and entering each side square to it.
+ */
+export function connector(a: GlassRect, aSide: GlassSide, b: GlassRect, bSide: GlassSide): [number, number][] {
+  const mid = (r: GlassRect, side: GlassSide): [number, number] =>
+    side === 'left' ? [r.x, r.y + r.h / 2] : side === 'right' ? [r.x + r.w, r.y + r.h / 2] : side === 'top' ? [r.x + r.w / 2, r.y] : [r.x + r.w / 2, r.y + r.h];
+  const [sx, sy] = mid(a, aSide), [ex, ey] = mid(b, bSide);
+  const across = (side: GlassSide) => side === 'left' || side === 'right';
+  if (across(aSide) && across(bSide)) { const mx = (sx + ex) / 2; return [[sx, sy], [mx, sy], [mx, ey], [ex, ey]]; }
+  if (!across(aSide) && !across(bSide)) { const my = (sy + ey) / 2; return [[sx, sy], [sx, my], [ex, my], [ex, ey]]; }
+  return across(aSide) ? [[sx, sy], [ex, sy], [ex, ey]] : [[sx, sy], [sx, ey], [ex, ey]];
 }

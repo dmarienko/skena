@@ -87,6 +87,15 @@ test('9c. with skipSections (the looking glass) j passes a section with nothing 
   assert.equal(findNearestNode(FE_N16, 'down', { nodes: [...nodes, near], lanes: FE_LANES, skipSections: true }), 'NEAR');
 });
 
+test('9d. with anyLast (the looking glass) a key with nothing in reach still goes to the best node that way', () => {
+  const nodes = [FE_N16, FE_PR];
+  assert.equal(findNearestNode(FE_N16, 'down', { nodes, lanes: FE_LANES, skipSections: true }), null);
+  assert.equal(findNearestNode(FE_N16, 'down', { nodes, lanes: FE_LANES, skipSections: true, anyLast: true }), 'PR');
+  assert.equal(findNearestNode(FE_N16, 'left', { nodes, lanes: FE_LANES, anyLast: true }), 'PR');
+  // - nothing at all that way: still no move
+  assert.equal(findNearestNode(FE_N16, 'up', { nodes, lanes: FE_LANES, skipSections: true, anyLast: true }), null);
+});
+
 // - measured on test/H4.canvas: one column, an edge from the top node straight to the bottom one
 const E5 = node('E5', 8000, 500);
 const N8 = node('N8', 8000, 900);

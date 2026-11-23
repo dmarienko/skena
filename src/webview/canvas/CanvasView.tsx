@@ -72,7 +72,7 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { fisheye, placeTags, routeInBand, type GlassNode, type GlassRect, type GlassSide } from './glassLayout';
+import { connector, fisheye, placeTags, type GlassNode, type GlassRect } from './glassLayout';
 import { assignJumpTags } from './nodeJumpTags';
 import { emptyHistory, recordJump, stepBack, stepForward, type JumpHistory } from './jumpHistory';
 import { addMark, nextMark, readMarkLists, removeMark, type MarkLists } from './markLists';
@@ -3216,6 +3216,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     // - leader leader a: the looking glass (LookingGlass.tsx, glassLayout.ts fisheye): the whole canvas on the
     //   pane, the nodes nearer the focused one (or the middle of the view) bigger, every node but the focused
     //   one tagged. h/j/k/l move the focus there as on the canvas, so no tag uses them.
+    // - where h/j/k/l go from `from` in the glass: the whole canvas is in view, so j/k go on past sections with
+    //   nothing in reach, and failing all else to any node that way
+    const glassTarget = (from: Node, dir: NavDir) =>
+      findNearestNode(toNav(from), dir, { nodes: nodesRef.current.map(toNav), lanes: lanesRef.current, skipSections: true, anyLast: true });
+    const glassTargets = (from: Node) => (['left', 'right', 'up', 'down'] as const).flatMap(dir => {
+      const id = glassTarget(from, dir);
+      return id ? [{ dir, id }] : [];
+    });
     const glassTags = (boxes: { id: string; x: number; y: number }[], labelOf: Map<string, string>, typed: string, W: number, H: number) =>
       // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag),
       //   at its node's top-left corner, moved up or down off the tags placed before it
@@ -3240,31 +3248,25 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - a step in the glass names the node it focused: the nodes' selection has not been drawn yet
       const focusedId = focusId ?? nodesRef.current.find(n => n.selected)?.id ?? null;
       const at = gnodes.find(g => g.id === focusedId) ?? { x: (W / 2 - tx) / zoom, y: (H / 2 - ty) / zoom, w: 0, h: 0 };
+      // - where h/j/k/l go from the focused node, placed straight around it, an arrow to each
+      const focusNode = focusedId ? nodesRef.current.find(n => n.id === focusedId) : undefined;
+      const shownIds = new Set(gnodes.map(g => g.id));
+      const next = focusNode ? glassTargets(focusNode).filter(t => shownIds.has(t.id)) : [];
       const t0 = performance.now();
-      const fe = fisheye(gnodes, at, W, H);
+      const fe = fisheye(gnodes, at, W, H, next);
       const t1 = performance.now();
-      // - the edges along the routes the canvas draws (the section pass's, or for an edge it leaves alone the
-      //   per-edge router's, as LabeledEdge draws it), each point mapped as the nodes are, each end moved onto
-      //   its node as drawn
+      // - the edges between the nodes as drawn, square out of and into the sides the canvas draws them on
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
       const boxOf = new Map(fe.boxes.map(b => [b.id, b]));
-      const onNode = (id: string, side?: GlassSide) => ({ rect: boxOf.get(id)!, node: gnodeOf.get(id)!, side });
       const paths: [number, number][][] = [];
       for (const e of edgesRef.current) {
         const sg = gnodeOf.get(e.source), tg = gnodeOf.get(e.target);
-        if (!sg || !tg) continue;
+        const sb = boxOf.get(e.source), tb = boxOf.get(e.target);
+        if (!sg || !tg || !sb || !tb) continue;
         const route = drawnRoutesRef.current.get(e.id);
-        if (route && !route.fallback && route.points.length >= 2) {
-          paths.push(routeInBand(route.points as [number, number][], fe, onNode(e.source, route.sourceSide), onNode(e.target, route.targetSide)));
-          continue;
-        }
         const sSide = route?.sourceSide ?? sideOfHandle(e.sourceHandle) ?? facingSide(sg, tg);
         const tSide = route?.targetSide ?? sideOfHandle(e.targetHandle) ?? facingSide(tg, sg);
-        const sidePoint = (g: GlassNode, side: GlassSide): [number, number] =>
-          side === 'left' ? [g.x, g.y + g.h / 2] : side === 'right' ? [g.x + g.w, g.y + g.h / 2]
-            : side === 'top' ? [g.x + g.w / 2, g.y] : [g.x + g.w / 2, g.y + g.h];
-        const [sx, sy] = sidePoint(sg, sSide), [ex, ey] = sidePoint(tg, tSide);
-        paths.push(routeInBand(routeOrthogonal(sx, sy, sSide, ex, ey, tSide, gnodes) as [number, number][], fe, onNode(e.source, sSide), onNode(e.target, tSide)));
+        paths.push(connector(sb, sSide, tb, tSide));
       }
       const t2 = performance.now();
       // - every node's own tag, kept in the .canvas file: the nodes without one get one now (nodeJumpTags.ts),
@@ -3286,15 +3288,6 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         setNodes(nds => nds.map(n => (tags.has(n.id) && tags.get(n.id) !== (n.data as { jumpTag?: string }).jumpTag ? { ...n, data: { ...n.data, jumpTag: tags.get(n.id) } } : n)));
         scheduleSave();
       }
-      // - where h/j/k/l go from the focused node: an arrow to each, drawn by the glass
-      const focusNode = focusedId ? nodesRef.current.find(n => n.id === focusedId) : undefined;
-      const navNodes = nodesRef.current.map(toNav);
-      const next = focusNode
-        ? (['left', 'right', 'up', 'down'] as const).flatMap(dir => {
-          const id = findNearestNode(toNav(focusNode), dir, { nodes: navNodes, lanes: lanesRef.current, skipSections: true });
-          return id && boxOf.has(id) ? [{ dir, id }] : [];
-        })
-        : [];
       // - one-key tags first, then the bigger nodes, so they take their spots before the rest crowd them
       const targets = fe.boxes.filter(b => b.id !== focusedId && tags.has(b.id))
         .sort((a, b) => tags.get(a.id)!.length - tags.get(b.id)!.length || b.w * b.h - a.w * a.h);
@@ -3407,8 +3400,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         // - the glass's own focused node: steps typed faster than React draws the selection start from it
         const focusId = glassFullRef.current?.shown.focusedId;
         const current = nodesRef.current.find(n => (focusId ? n.id === focusId : n.selected));
-        // - in the glass the whole canvas is in view: j/k go on past sections with nothing in reach
-        const target = dir && current ? findNearestNode(toNav(current), dir, { nodes: nodesRef.current.map(toNav), lanes: lanesRef.current, skipSections: true }) : null;
+        const target = dir && current ? glassTarget(current, dir) : null;
         if (target) {
           glassMovingRef.current = true;
           try { focusNodeById(target); } finally { glassMovingRef.current = false; }

@@ -15,8 +15,11 @@ import { laneIndexForNode, pinnedLaneIndex, sortLanes, type SectionLane } from '
 export type NavDir = 'left' | 'right' | 'up' | 'down';
 export interface NavNode { id: string; x: number; y: number; w: number; h: number }
 export interface NavEdge { id?: string; source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }
-/** - `skipSections`: j/k pass over a section with nothing in reach instead of stopping there (the looking glass) */
-export interface NavContext { nodes: NavNode[]; lanes: SectionLane[]; skipSections?: boolean }
+/**
+ * - `skipSections`: j/k pass over a section with nothing in reach instead of stopping there; `anyLast`: when all of
+ *   that finds nothing, the node anywhere that way with the best navScore (both for the looking glass)
+ */
+export interface NavContext { nodes: NavNode[]; lanes: SectionLane[]; skipSections?: boolean; anyLast?: boolean }
 
 // - ranking: aligned beats near
 const CROSS_WEIGHT = 2.5;
@@ -88,7 +91,8 @@ function bestOf(from: NavNode, dir: NavDir, horiz: boolean, nodes: NavNode[], sc
  * `h`/`l` never leave `from`'s section. `j`/`k` leave it only when it holds nothing that way, and then
  * only for the next section in `dir` that shows a node (a folded or empty one is passed over), where
  * the same two passes run; nothing there means no move, never a section beyond it, unless
- * `skipSections` is set: then on to the next section that way with a node in reach.
+ * `skipSections` is set: then on to the next section that way with a node in reach. With `anyLast`, when
+ * nothing is found that way, any shown node that lies that way, by navScore, in any section.
  */
 export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): string | null {
   const horiz = dir === 'left' || dir === 'right';
@@ -133,17 +137,24 @@ export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): st
     return bestOf(from, dir, horiz, fallback, n => boxDelta(from, n, dir).gap);
   };
 
+  const anywhere = (): string | null => {
+    if (!ctx.anyLast) return null;
+    const ahead = shown.filter(n => inDir(boxDelta(from, n, dir).gap));
+    return bestOf(from, dir, horiz, ahead, n => navScore(from, n, dir));
+  };
   const own = inLane(fromLane);
-  if (own !== null || horiz || !sorted.length) return own;
+  if (own !== null) return own;
+  if (horiz || !sorted.length) return anywhere();
   // - the next section that way showing any node; a folded one shows none
   const step = dir === 'down' ? 1 : -1;
   const shownLanes = new Set(shown.map(laneOf));
   for (let lane = fromLane + step; lane >= 0 && lane < sorted.length; lane += step) {
     if (!shownLanes.has(lane)) continue;
     const hit = inLane(lane);
-    if (hit !== null || !ctx.skipSections) return hit;
+    if (hit !== null) return hit;
+    if (!ctx.skipSections) break;
   }
-  return null;
+  return anywhere();
 }
 
 /** The box a delete leaves behind, with the section it sat in — both read before the removal. */
