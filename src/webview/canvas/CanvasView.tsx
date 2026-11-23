@@ -3286,6 +3286,15 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         setNodes(nds => nds.map(n => (tags.has(n.id) && tags.get(n.id) !== (n.data as { jumpTag?: string }).jumpTag ? { ...n, data: { ...n.data, jumpTag: tags.get(n.id) } } : n)));
         scheduleSave();
       }
+      // - where h/j/k/l go from the focused node: an arrow to each, drawn by the glass
+      const focusNode = focusedId ? nodesRef.current.find(n => n.id === focusedId) : undefined;
+      const navNodes = nodesRef.current.map(toNav);
+      const next = focusNode
+        ? (['left', 'right', 'up', 'down'] as const).flatMap(dir => {
+          const id = findNearestNode(toNav(focusNode), dir, { nodes: navNodes, lanes: lanesRef.current });
+          return id && boxOf.has(id) ? [{ dir, id }] : [];
+        })
+        : [];
       // - one-key tags first, then the bigger nodes, so they take their spots before the rest crowd them
       const targets = fe.boxes.filter(b => b.id !== focusedId && tags.has(b.id))
         .sort((a, b) => tags.get(a.id)!.length - tags.get(b.id)!.length || b.w * b.h - a.w * a.h);
@@ -3303,6 +3312,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         })),
         paths,
         focusedId,
+        next,
         tags: glassTags(targets, labelOf, '', W, H),
         typed: '',
       };
@@ -3323,7 +3333,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const kept = gnodes.filter(g => g.id === shown.focusedId || labelOf.get(g.id)?.startsWith(prefix));
       const fe = fisheye(kept, at, W, H);
       const targets = fe.boxes.filter(b => labelOf.get(b.id)?.startsWith(prefix));
-      return { ...shown, boxes: fe.boxes, paths: [], tags: glassTags(targets, labelOf, prefix, W, H), typed: prefix };
+      return { ...shown, boxes: fe.boxes, paths: [], next: [], tags: glassTags(targets, labelOf, prefix, W, H), typed: prefix };
     };
 
     // - a key while the tags are shown: a whole label focuses its node as h/j/k/l would, a first
@@ -3376,7 +3386,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       //   underneath, the step goes into the focus history) and the glass is laid out again around it
       if (glassOpenRef.current && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (GLASS_NAV_KEYS.has(e.key) || e.key.startsWith('Arrow'))) {
         const dir = keyToDir(e.key);
-        const current = nodesRef.current.find(n => n.selected);
+        // - the glass's own focused node: steps typed faster than React draws the selection start from it
+        const focusId = glassFullRef.current?.shown.focusedId;
+        const current = nodesRef.current.find(n => (focusId ? n.id === focusId : n.selected));
         const target = dir && current ? findNearestNode(toNav(current), dir, { nodes: nodesRef.current.map(toNav), lanes: lanesRef.current }) : null;
         if (target) {
           glassMovingRef.current = true;

@@ -49,6 +49,12 @@ export async function sharpSnapshot(id: string, scale: number): Promise<Snapshot
     style: { transform: 'none', position: 'relative', left: '0', top: '0' },
     // - the focused node is drawn in the glass too; its picture is kept for when it no longer is
     dropClasses: ['selected'],
+    // - zoomed far out a node's content is hidden under its far-zoom picture (nodePictures.ts): drawn as it is
+    //   it came out an empty box
+    adjust: copy => copy.querySelectorAll<HTMLElement>('.skena-pictured').forEach(e => {
+      e.classList.remove('skena-pictured');
+      e.style.backgroundImage = 'none';
+    }),
   });
   const took = performance.now() - t0;
   timingNote(`snapshot ${id} ${Math.round(took)}ms ${canvas ? '' : 'failed'}`);

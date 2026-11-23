@@ -14,6 +14,8 @@ export interface GlassShown {
   paths: [number, number][][];
   /** - the focused node, framed red */
   focusedId: string | null;
+  /** - the node each of h/j/k/l would focus from it: an arrow to each, and each framed */
+  next: { dir: 'left' | 'right' | 'up' | 'down'; id: string }[];
   /** - a jump tag per node, in pane px */
   tags: { id: string; label: string; x: number; y: number }[];
   typed: string;
@@ -23,6 +25,7 @@ const PANE_FILL = 'rgb(2, 5, 9)';
 const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
 const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
 const FOCUS_LINE = 'rgba(255, 64, 64, 0.85)';
+const NEXT_LINE = 'rgba(255, 196, 64, 0.95)';
 const EDGE_STROKE = 'rgba(0, 200, 255, 0.4)';
 /** - a node at least this big (pane px) gets the glowing frame with corner marks */
 const FRAMED_W = 60, FRAMED_H = 30;
@@ -52,16 +55,29 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
   useEffect(() => {
     let closed = false;
     const dpr = window.devicePixelRatio || 1;
-    // - picture px per canvas px each node is drawn at, biggest first; only those the kept picture undersells
-    const wants = boxes
-      .map(r => { const n = nodes.get(r.id); return n ? { id: r.id, scale: (r.w / n.w) * dpr, n } : null; })
-      .filter((x): x is { id: string; scale: number; n: { w: number; h: number; type: string } } => x !== null)
-      .filter(x => { const have = snapshotOf(x.id, x.n.w, x.n.h); return !have || have.scale < x.scale * 0.9; })
-      .sort((a, b) => b.scale - a.scale)
-      .slice(0, SHARP_MARKERS);
+    const tried = new Set<string>();
+    // - picture px per canvas px a node is drawn at; the biggest node whose kept picture undersells it (or that
+    //   has none), chosen again before each picture: a focus step changes the nodes it leaves and lands on, and
+    //   a changed node loses its picture after the glass was drawn
+    const nextWanted = () => {
+      let best: { id: string; scale: number } | null = null;
+      for (const r of boxes) {
+        const n = nodes.get(r.id);
+        if (!n || tried.has(r.id)) continue;
+        const scale = (r.w / n.w) * dpr;
+        const have = snapshotOf(r.id, n.w, n.h);
+        if (have && have.scale >= scale * 0.9) continue;
+        if (!best || scale > best.scale) best = { id: r.id, scale };
+      }
+      return best;
+    };
     void (async () => {
-      for (const x of wants) {
-        if (closed) return;
+      // - one frame first, so the node changes of this step have dropped their pictures
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      for (let made = 0; made < SHARP_MARKERS && !closed; made++) {
+        const x = nextWanted();
+        if (!x) return;
+        tried.add(x.id);
         const snap = await sharpSnapshot(x.id, x.scale);
         if (!closed && snap) setSharpened(k => k + 1);
       }
@@ -147,7 +163,45 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
         ctx.strokeRect(r.x + 0.5, r.y + 0.5, Math.max(1, r.w - 1), Math.max(1, r.h - 1));
       }
     }
-  }, [boxes, nodes, paths, sharpened, shown.focusedId]);
+
+    // - where h/j/k/l go: a thin glowing arrow from the focused node's side to each, and each framed
+    const boxOf = new Map(boxes.map(r => [r.id, r]));
+    if (focus) {
+      ctx.save();
+      ctx.strokeStyle = NEXT_LINE;
+      ctx.fillStyle = NEXT_LINE;
+      ctx.shadowColor = NEXT_LINE;
+      ctx.shadowBlur = 8;
+      for (const { dir, id } of shown.next) {
+        const t = boxOf.get(id);
+        if (!t) continue;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(t.x - 1.5, t.y - 1.5, t.w + 3, t.h + 3);
+        const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+        // - from the middle of the focused node's side that way to the nearest point of the target's facing side
+        const [ax, ay, bx, by] =
+          dir === 'right' ? [focus.x + focus.w, fy, t.x, clamp(fy, t.y, t.y + t.h)]
+          : dir === 'left' ? [focus.x, fy, t.x + t.w, clamp(fy, t.y, t.y + t.h)]
+          : dir === 'down' ? [fx, focus.y + focus.h, clamp(fx, t.x, t.x + t.w), t.y]
+          : [fx, focus.y, clamp(fx, t.x, t.x + t.w), t.y + t.h];
+        const len = Math.hypot(bx - ax, by - ay);
+        if (len < 4) continue;
+        const ux = (bx - ax) / len, uy = (by - ay) / len, head = Math.min(9, len / 3);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx - ux * head, by - uy * head);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx - ux * head - uy * head * 0.5, by - uy * head + ux * head * 0.5);
+        ctx.lineTo(bx - ux * head + uy * head * 0.5, by - uy * head - ux * head * 0.5);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }, [boxes, nodes, paths, sharpened, shown.focusedId, shown.next]);
 
   return (
     <div className="skena-looking-glass" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6, overflow: 'hidden' }}>

@@ -94,6 +94,8 @@ export interface PictureOptions {
   style?: Record<string, string>;
   /** - classes taken off the copy */
   dropClasses?: string[];
+  /** - any other change to the copy before it is drawn */
+  adjust?: (copy: HTMLElement) => void;
 }
 
 /** - `el` as it is drawn, on a canvas `width * scale` by `height * scale` px; null when it cannot be drawn */
@@ -112,6 +114,7 @@ export async function pictureCanvas(el: HTMLElement, o: PictureOptions): Promise
   const clone = el.cloneNode(true) as HTMLElement;
   Object.assign(clone.style, o.style ?? {});
   for (const c of o.dropClasses ?? []) clone.classList.remove(c);
+  o.adjust?.(clone);
   // - an image from anywhere but a data: url would not load in the SVG: its box stays, filled grey
   const live = el.querySelectorAll('img');
   const k = el.getBoundingClientRect().width / w || 1;
