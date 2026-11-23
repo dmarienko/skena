@@ -1,7 +1,7 @@
 /**
  * The looking glass's jump tags: one per node, kept in the .canvas file as the node's `jumpTag`, so a
  * node keeps its tag from one opening to the next. Tags are made of the jump-label keys (skena.vim.
- * jumpLabels without the leader), one or two of them, and no tag starts with another (typing one is never
+ * jumpLabels without the leader and without h/j/k/l, which move the focus in the glass), one or two of them, and no tag starts with another (typing one is never
  * the start of typing another).
  *
  * Every opening hands out tags to the nodes that have none, in reading order (top to bottom, then left to

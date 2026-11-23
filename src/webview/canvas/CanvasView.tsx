@@ -531,6 +531,8 @@ const lastFocusedNodeId = new Map<string, string>();
 const jumpHistories = new Map<string, JumpHistory>();
 // - set on the page while the looking glass is open
 const GLASS_ATTR = 'data-skena-glass';
+/** - the keys that move the focus inside the looking glass: never part of a tag */
+const GLASS_NAV_KEYS = new Set(['h', 'j', 'k', 'l']);
 
 /** - the jump tag each node last had, per canvas, for a node an undo brings back without it (nodeJumpTags.ts) */
 const jumpTagMemory = new Map<string, Map<string, string>>();
@@ -3213,14 +3215,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
 
     // - leader leader a: the looking glass (LookingGlass.tsx, glassLayout.ts fisheye): the whole canvas on the
     //   pane, the nodes nearer the focused one (or the middle of the view) bigger, every node but the focused
-    //   one tagged
+    //   one tagged. h/j/k/l move the focus there as on the canvas, so no tag uses them.
     const glassTags = (boxes: { id: string; x: number; y: number }[], labelOf: Map<string, string>, typed: string, W: number, H: number) =>
       // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag),
       //   at its node's top-left corner, moved up or down off the tags placed before it
       placeTags(boxes.map(b => ({ id: b.id, x: b.x + 1, y: b.y + 1, w: (labelOf.get(b.id)!.length - typed.length) * 7.3 + 8, h: 16, axis: 'y' as const })), W, H)
         .map((t, i) => ({ id: boxes[i].id, label: labelOf.get(boxes[i].id)!, x: t.x, y: t.y }));
 
-    const showGlass = () => {
+    const showGlass = (focusId?: string) => {
       if (!wrapperRef.current) return;
       // - the chat's conversation panel is hidden while the glass is open (chat-console.css), its own
       //   open or folded state untouched; before the area is measured, so the glass gets its room
@@ -3235,7 +3237,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         const b = toNav(n);
         return { id: n.id, x: b.x, y: b.y + nodeShift(n.id), w: b.w, h: b.h };
       });
-      const focusedId = nodesRef.current.find(n => n.selected)?.id ?? null;
+      // - a step in the glass names the node it focused: the nodes' selection has not been drawn yet
+      const focusedId = focusId ?? nodesRef.current.find(n => n.selected)?.id ?? null;
       const at = gnodes.find(g => g.id === focusedId) ?? { x: (W / 2 - tx) / zoom, y: (H / 2 - ty) / zoom, w: 0, h: 0 };
       const t0 = performance.now();
       const fe = fisheye(gnodes, at, W, H);
@@ -3267,8 +3270,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - every node's own tag, kept in the .canvas file: the nodes without one get one now (nodeJumpTags.ts),
       //   and the file is saved once with them
       const { leader, jumpLabels } = vimSettings();
-      const own = usableChars(jumpLabels, leader);
-      const keys = own.length >= 2 ? own : usableChars(DEFAULT_JUMP_LABELS, leader);
+      const notNav = (chars: string[]) => chars.filter(c => !GLASS_NAV_KEYS.has(c));
+      const own = notNav(usableChars(jumpLabels, leader));
+      const keys = own.length >= 2 ? own : notNav(usableChars(DEFAULT_JUMP_LABELS, leader));
       const tagged = canvasRef.current.nodes.filter(n => !isGroup(n));
       let memory = jumpTagMemory.get(canvasPath);
       if (!memory) jumpTagMemory.set(canvasPath, memory = new Map());
@@ -3365,6 +3369,19 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           glassCamera(preview.back);
           jumpRef.current = { ...shown, typed: '' };
           setGlassShown(glassFullRef.current?.shown ?? null);
+        }
+        return;
+      }
+      // - h/j/k/l (and the arrows) in the looking glass: the focus moves as on the canvas (the view follows it
+      //   underneath, the step goes into the focus history) and the glass is laid out again around it
+      if (glassOpenRef.current && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (GLASS_NAV_KEYS.has(e.key) || e.key.startsWith('Arrow'))) {
+        const dir = keyToDir(e.key);
+        const current = nodesRef.current.find(n => n.selected);
+        const target = dir && current ? findNearestNode(toNav(current), dir, { nodes: nodesRef.current.map(toNav), lanes: lanesRef.current }) : null;
+        if (target) {
+          glassMovingRef.current = true;
+          try { focusNodeById(target); } finally { glassMovingRef.current = false; }
+          showGlass(target);
         }
         return;
       }

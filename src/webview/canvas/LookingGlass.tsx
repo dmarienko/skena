@@ -31,8 +31,9 @@ const FRAMED_W = 60, FRAMED_H = 30;
  * The looking glass: over the whole pane, every node a small picture of itself (nodeSnapshots.ts; a box in its
  * colour until it has one), the nearer the focused node the bigger, the edges as lines, and a jump tag on every
  * node. Drawn when it opens, on one canvas, with the pictures there are; a node drawn bigger than its picture
- * then gets a sharp one made at its size, the biggest first, and the canvas is drawn again as they come. It
- * closes on a jump, a key that is not a tag, a click or a pan.
+ * then gets a sharp one made at its size, the biggest first, and the canvas is drawn again as they come.
+ * h/j/k/l move the focus as on the canvas and the glass is laid out again around it. It closes on a jump, a
+ * key that is not a tag, a click or a pan.
  */
 
 /** - at most this many nodes get a picture made per opening, biggest first: each is a task of tens of ms,
