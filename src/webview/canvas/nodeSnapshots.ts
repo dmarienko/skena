@@ -41,12 +41,14 @@ export async function sharpSnapshot(id: string, scale: number): Promise<Snapshot
   if (have && have.scale >= want * 0.95) return have;
   if (slow.has(id)) return null;
   const el = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
-  if (!el || el.offsetParent === null || el.classList.contains('selected')) return null;
+  if (!el || el.offsetParent === null) return null;
   const w = el.offsetWidth, h = el.offsetHeight;
   const t0 = performance.now();
   const canvas = await pictureCanvas(el, {
     width: w, height: h, scale: want, background: 'transparent',
     style: { transform: 'none', position: 'relative', left: '0', top: '0' },
+    // - the focused node is drawn in the glass too; its picture is kept for when it no longer is
+    dropClasses: ['selected'],
   });
   const took = performance.now() - t0;
   timingNote(`snapshot ${id} ${Math.round(took)}ms ${canvas ? '' : 'failed'}`);

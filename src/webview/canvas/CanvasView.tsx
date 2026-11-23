@@ -72,8 +72,7 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { focusIntoMiddle, glassLayout, glassProjection, placeTags, routeInBand, stretchBands, tagAt, type GlassNode, type GlassSide } from './glassLayout';
-import { glassSettings } from './glassSettings';
+import { fisheye, placeTags, type GlassNode, type GlassRect, type GlassSide } from './glassLayout';
 import { assignJumpTags } from './nodeJumpTags';
 import { emptyHistory, recordJump, stepBack, stepForward, type JumpHistory } from './jumpHistory';
 import { addMark, nextMark, readMarkLists, removeMark, type MarkLists } from './markLists';
@@ -648,7 +647,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const [glassShown, setGlassShown] = useState<GlassShown | null>(null);
   // - the looking glass as it opened, and its pane size: a first key narrows it, Backspace or Esc from a
   //   preview bring this back
-  const glassFullRef = useRef<{ shown: GlassShown; W: number; H: number } | null>(null);
+  const glassFullRef = useRef<{ shown: GlassShown; W: number; H: number; gnodes: GlassNode[]; at: GlassRect; labelOf: Map<string, string> } | null>(null);
   const glassOpenRef = useRef(false);
   // - a tag typed in the looking glass first previews its node (centred at zoom 1, the glass hidden):
   //   the node, and the camera to go back to on Esc
@@ -3212,66 +3211,57 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       setJumpShown({ tags: targets.map((n, i) => ({ id: n.id, label: labels[i], x: n.x, y: n.y + nodeShift(n.id) })), typed: '' });
     };
 
-    // - leader leader a: the looking glass (LookingGlass.tsx, glassLayout.ts). Every node in the band (not
-    //   hidden by a fold, not in the middle) gets a tag, the nearer the view the shorter its label.
+    // - leader leader a: the looking glass (LookingGlass.tsx, glassLayout.ts fisheye): the whole canvas on the
+    //   pane, the nodes nearer the focused one (or the middle of the view) bigger, every node but the focused
+    //   one tagged
+    const glassTags = (boxes: { id: string; x: number; y: number }[], labelOf: Map<string, string>, typed: string, W: number, H: number) =>
+      // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag),
+      //   at its node's top-left corner, moved up or down off the tags placed before it
+      placeTags(boxes.map(b => ({ id: b.id, x: b.x + 1, y: b.y + 1, w: (labelOf.get(b.id)!.length - typed.length) * 7.3 + 8, h: 16, axis: 'y' as const })), W, H)
+        .map((t, i) => ({ id: boxes[i].id, label: labelOf.get(boxes[i].id)!, x: t.x, y: t.y }));
+
     const showGlass = () => {
       if (!wrapperRef.current) return;
       // - the chat's conversation panel is hidden while the glass is open (chat-console.css), its own
-      //   open or folded state untouched; before the area is measured, so the band gets its room
+      //   open or folded state untouched; before the area is measured, so the glass gets its room
       document.documentElement.setAttribute(GLASS_ATTR, '1');
       forgetPaneArea();
-      // - the part of the pane above the chat console: markers under it could not be seen
+      // - the part of the pane above the chat console: nodes under it could not be seen
       const area = paneArea(wrapperRef.current);
+      const W = area.right, H = area.bottom;
       const { x: tx, y: ty, zoom } = rfRef.current.getViewport();
       const shownNodes = nodesRef.current.filter(n => !hiddenByFoldRef.current.has(n.id));
       const gnodes: GlassNode[] = shownNodes.map(n => {
         const b = toNav(n);
         return { id: n.id, x: b.x, y: b.y + nodeShift(n.id), w: b.w, h: b.h };
       });
-      const opts = glassSettings();
-      // - the focused node on screen but not all in the middle: the view moved first so that it is
       const focusedId = nodesRef.current.find(n => n.selected)?.id ?? null;
-      const focus = focusedId ? gnodes.find(g => g.id === focusedId) : undefined;
-      const start = { width: area.right, height: area.bottom, tx, ty, zoom };
-      const view = focus ? focusIntoMiddle(gnodes, start, opts, focus) : start;
-      if (view.tx !== tx || view.ty !== ty) glassCamera({ x: view.tx, y: view.ty, zoom });
-      const layout = glassLayout(gnodes, view, opts);
-      // - the edges with an end in the band, along the routes the canvas draws: the section pass's, or for
-      //   an edge it leaves alone (one between two sections, a fallback) the per-edge router's, as
-      //   LabeledEdge draws it
-      const proj = glassProjection(gnodes, view, opts);
+      const at = gnodes.find(g => g.id === focusedId) ?? { x: (W / 2 - tx) / zoom, y: (H / 2 - ty) / zoom, w: 0, h: 0 };
+      const t0 = performance.now();
+      const fe = fisheye(gnodes, at, W, H);
+      const t1 = performance.now();
+      // - the edges along the routes the canvas draws (the section pass's, or for an edge it leaves alone the
+      //   per-edge router's, as LabeledEdge draws it), each point mapped as the nodes are: the ends land on
+      //   the nodes' sides
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
-      // - an edge end on a marker is drawn onto it
-      const markerOf = new Map<string, { x: number; y: number; w: number; h: number }>(layout.markers.map(m => [m.id, m] as const));
-      const placed = new Map<string, { x: number; y: number; w: number; h: number }>([...layout.inView.map(r => [r.id, r] as const), ...layout.markers.map(r => [r.id, r] as const)]);
       const paths: [number, number][][] = [];
+      const onPane = (pts: number[][]) => pts.map(([x, y]) => [fe.mapX(x), fe.mapY(y)] as [number, number]);
       for (const e of edgesRef.current) {
-        if (!markerOf.has(e.source) && !markerOf.has(e.target)) continue;
-        const a = placed.get(e.source), b = placed.get(e.target);
-        if (!a || !b) continue;
-        const route = drawnRoutesRef.current.get(e.id);
-        const end = (id: string, side?: GlassSide) => {
-          const m = markerOf.get(id), g = gnodeOf.get(id);
-          return m && g ? { rect: m, node: g, side } : undefined;
-        };
-        if (route && !route.fallback && route.points.length >= 2) {
-          paths.push(routeInBand(route.points as [number, number][], proj, end(e.source, route.sourceSide), end(e.target, route.targetSide)));
-          continue;
-        }
         const sg = gnodeOf.get(e.source), tg = gnodeOf.get(e.target);
         if (!sg || !tg) continue;
+        const route = drawnRoutesRef.current.get(e.id);
+        if (route && !route.fallback && route.points.length >= 2) { paths.push(onPane(route.points)); continue; }
         const sSide = route?.sourceSide ?? sideOfHandle(e.sourceHandle) ?? facingSide(sg, tg);
         const tSide = route?.targetSide ?? sideOfHandle(e.targetHandle) ?? facingSide(tg, sg);
-        const at = (g: GlassNode, side: GlassSide): [number, number] =>
+        const end = (g: GlassNode, side: GlassSide): [number, number] =>
           side === 'left' ? [g.x, g.y + g.h / 2] : side === 'right' ? [g.x + g.w, g.y + g.h / 2]
             : side === 'top' ? [g.x + g.w / 2, g.y] : [g.x + g.w / 2, g.y + g.h];
-        const [sx, sy] = at(sg, sSide), [ex, ey] = at(tg, tSide);
-        const pts = routeOrthogonal(sx, sy, sSide, ex, ey, tSide, gnodes);
-        paths.push(routeInBand(pts as [number, number][], proj, end(e.source, sSide), end(e.target, tSide)));
+        const [sx, sy] = end(sg, sSide), [ex, ey] = end(tg, tSide);
+        paths.push(onPane(routeOrthogonal(sx, sy, sSide, ex, ey, tSide, gnodes)));
       }
+      const t2 = performance.now();
       // - every node's own tag, kept in the .canvas file: the nodes without one get one now (nodeJumpTags.ts),
-      //   and the file is saved once with them. Shown on the markers only: a node in the middle (or the
-      //   focused one, kept live) is already in view.
+      //   and the file is saved once with them
       const { leader, jumpLabels } = vimSettings();
       const own = usableChars(jumpLabels, leader);
       const keys = own.length >= 2 ? own : usableChars(DEFAULT_JUMP_LABELS, leader);
@@ -3288,45 +3278,44 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         setNodes(nds => nds.map(n => (tags.has(n.id) && tags.get(n.id) !== (n.data as { jumpTag?: string }).jumpTag ? { ...n, data: { ...n.data, jumpTag: tags.get(n.id) } } : n)));
         scheduleSave();
       }
-      // - one-key tags first, so they take their spots before the two-key ones crowd them
-      const targets = layout.markers.filter(m => tags.has(m.id)).sort((a, b) => tags.get(a.id)!.length - tags.get(b.id)!.length || b.scale - a.scale);
+      // - one-key tags first, then the bigger nodes, so they take their spots before the rest crowd them
+      const targets = fe.boxes.filter(b => b.id !== focusedId && tags.has(b.id))
+        .sort((a, b) => tags.get(a.id)!.length - tags.get(b.id)!.length || b.w * b.h - a.w * a.h);
       if (targets.length === 0) { document.documentElement.removeAttribute(GLASS_ATTR); return; }
       const labels = targets.map(t => tags.get(t.id)!);
       jumpRef.current = { labels, ids: targets.map(t => t.id), typed: '' };
       document.documentElement.setAttribute(G_BADGES_ATTR, '1');
       glassOpenRef.current = true;
+      const labelOf = new Map(targets.map((t, i) => [t.id, labels[i]]));
       const full: GlassShown = {
-        layout,
+        boxes: fe.boxes,
         nodes: new Map(shownNodes.map(n => {
           const b = toNav(n);
           return [n.id, { w: b.w, h: b.h, type: n.type ?? '', color: (n.data as { accentColor?: string }).accentColor }];
         })),
         paths,
         focusedId,
-        // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag)
-        tags: placeTags(targets.map((t, i) => ({ id: t.id, ...tagAt(t, layout.middle, labels[i].length * 7.3 + 8, 16) })), area.right, area.bottom, layout.middle)
-          .map((t, i) => ({ id: t.id, label: labels[i], x: t.x, y: t.y })),
+        tags: glassTags(targets, labelOf, '', W, H),
         typed: '',
       };
-      glassFullRef.current = { shown: full, W: area.right, H: area.bottom };
+      glassFullRef.current = { shown: full, W, H, gnodes, at, labelOf };
+      if (timingOn()) timingNote(`glass open: ${gnodes.length} nodes, layout ${Math.round(t1 - t0)} ms, ${paths.length} edges ${Math.round(t2 - t1)} ms, tags ${Math.round(performance.now() - t2)} ms`);
       setGlassShown(full);
     };
 
     /**
-     * The looking glass after the first key of a two-key tag: only the markers whose tag starts with it,
-     * stretched to fill their bands (stretchBands), their tags laid out again; the edges in the band left
-     * out, as their routes no longer meet the markers.
+     * The looking glass after the first key of a two-key tag: only the nodes whose tag starts with it (and the
+     * focused one), laid out again on the whole pane, so they come out bigger; no edges, as most of their
+     * ends are gone.
      */
     const narrowGlass = (prefix: string): GlassShown | null => {
       const full = glassFullRef.current;
       if (!full) return null;
-      const { shown, W, H } = full;
-      const labelOf = new Map(shown.tags.map(t => [t.id, t.label]));
-      const kept = shown.layout.markers.filter(m => labelOf.get(m.id)?.startsWith(prefix));
-      const markers = stretchBands(kept, shown.layout.middle, W, H);
-      const tags = placeTags(markers.map(m => ({ id: m.id, ...tagAt(m, shown.layout.middle, (labelOf.get(m.id)!.length - prefix.length) * 7.3 + 8, 16) })), W, H, shown.layout.middle)
-        .map((t, i) => ({ id: markers[i].id, label: labelOf.get(markers[i].id)!, x: t.x, y: t.y }));
-      return { ...shown, layout: { ...shown.layout, markers }, paths: [], tags, typed: prefix };
+      const { shown, W, H, gnodes, at, labelOf } = full;
+      const kept = gnodes.filter(g => g.id === shown.focusedId || labelOf.get(g.id)?.startsWith(prefix));
+      const fe = fisheye(kept, at, W, H);
+      const targets = fe.boxes.filter(b => labelOf.get(b.id)?.startsWith(prefix));
+      return { ...shown, boxes: fe.boxes, paths: [], tags: glassTags(targets, labelOf, prefix, W, H), typed: prefix };
     };
 
     // - a key while the tags are shown: a whole label focuses its node as h/j/k/l would, a first
