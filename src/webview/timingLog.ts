@@ -75,7 +75,7 @@ function onKey(e: KeyboardEvent): void {
         //   renderStart to its end), style = style and layout alone, and the scripts that ran in it
         const frames = slowFrames.filter(f => f.start + f.ms >= t0 && f.start <= done)
           .map(f => `${Math.round(f.ms)}@${Math.round(f.start - t0)}(render ${Math.round(f.render)} style ${Math.round(f.style)}${f.scripts ? ` scripts ${f.scripts}` : ''})`);
-        timingNote(`nav ${e.key} level=${level} pictureBusyAtKey=${busy} focusMoved=${Math.round(moved)}ms drawn=${Math.round(done - t0)}ms marks: ${at} longTasks=[${long.join(',')}] frames=[${frames.join('; ')}]`);
+        timingNote(`nav ${e.key} from=${before} to=${selectedId()} level=${level} pictureBusyAtKey=${busy} focusMoved=${Math.round(moved)}ms drawn=${Math.round(done - t0)}ms marks: ${at} longTasks=[${long.join(',')}] frames=[${frames.join('; ')}]`);
       }));
       return;
     }

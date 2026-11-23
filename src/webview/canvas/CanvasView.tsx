@@ -1391,7 +1391,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     const x2 = Math.max(...boxes.map(b => b.x + b.w));
     const y2 = Math.max(...boxes.map(b => b.y + b.h));
     const deletedIds = new Set(deleted.map(n => n.id));
-    return focusAfterDelete(
+    const next = focusAfterDelete(
       // - a multi-section delete picks the first deleted node's section
       { x: x1, y: y1, w: x2 - x1, h: y2 - y1, sectionId: sectionOf.get(deleted[0].id) },
       nodesRef.current
@@ -1400,6 +1400,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         .filter(n => !deletedIds.has(n.id) && n.type !== 'kernel')
         .map(n => ({ id: n.id, ...geom(n), hidden: hiddenByFoldRef.current.has(n.id), sectionId: sectionOf.get(n.id) })),
     );
+    if (timingOn()) {
+      const label = (n: Node | undefined) => ((n?.data as { nodeLabel?: string } | undefined)?.nodeLabel ?? n?.id ?? '-');
+      timingNote(`delete ${deleted.map(label).join(',')} -> focus ${next ? label(nodesRef.current.find(n => n.id === next)) : '-'}`);
+    }
+    return next;
   }, []); // - nodesRef / hiddenByFoldRef are refs, always current
 
   // - a deleted node must not stay in a fold list: it would pin a lane to an id that no longer exists

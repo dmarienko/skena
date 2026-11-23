@@ -163,17 +163,33 @@ function nearestBox(from: DeletedBox, candidates: FocusCandidate[]): string | nu
   return best;
 }
 
+// - the nearest of `column` above or below the hole; at an equal distance the one above wins
+function nearestInColumn(from: DeletedBox, column: FocusCandidate[]): string | null {
+  let best: string | null = null;
+  let bestGap = Infinity;
+  let bestAbove = false;
+  for (const c of column) {
+    const d = spanGap(from.y, from.h, c.y, c.h);
+    const above = c.y < from.y;
+    if (d < bestGap || (d === bestGap && above && !bestAbove)) { bestGap = d; best = c.id; bestAbove = above; }
+  }
+  return best;
+}
+
 /**
- * The node to focus once `deleted` is gone: the nearest one still on screen in the section the
- * deleted node sat in, else the nearest on screen anywhere, else null. Staying in the section comes
- * first whatever the distance, so a delete never throws the focus into a neighbouring section while
- * the current one still has content. Folded nodes are never chosen; the caller leaves band nodes
- * and kernel badges out of `candidates` altogether.
+ * The node to focus once `deleted` is gone, from the section the deleted node sat in (else from
+ * anywhere on screen): the nearest node above or below it in its own column — one sharing part of
+ * its x-span — and only when the column has none, the nearest box in any direction. Else null.
+ * Staying in the section comes first whatever the distance, so a delete never throws the focus into
+ * a neighbouring section while the current one still has content. Folded nodes are never chosen;
+ * the caller leaves band nodes and kernel badges out of `candidates` altogether.
  */
 export function focusAfterDelete(deleted: DeletedBox, candidates: FocusCandidate[]): string | null {
   const onScreen = candidates.filter(c => !c.hidden);
   const sameSection = onScreen.filter(c => c.sectionId === deleted.sectionId);
-  return nearestBox(deleted, sameSection.length ? sameSection : onScreen);
+  const pool = sameSection.length ? sameSection : onScreen;
+  const column = pool.filter(c => Math.min(deleted.x + deleted.w, c.x + c.w) - Math.max(deleted.x, c.x) > 0);
+  return column.length ? nearestInColumn(deleted, column) : nearestBox(deleted, pool);
 }
 
 export interface Box { x1: number; y1: number; x2: number; y2: number }

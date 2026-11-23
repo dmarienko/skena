@@ -331,6 +331,23 @@ test('39. inside the section the nearest box wins, measured edge to edge', () =>
   assert.equal(focusAfterDelete(GONE, [wide, tall]), 'tall');
 });
 
+test('39a. the deleted node\'s column comes first: the node above it, not a side node as near', () => {
+  // - E83 goes; E82 sits 100 above it, N38 100 to its left, C13 500 below
+  const gone = { x: 11700, y: 11300, w: 700, h: 100, sectionId: 'S1' };
+  const n38 = { id: 'N38', x: 11000, y: 10520, w: 600, h: 800, hidden: false, sectionId: 'S1' };
+  const e82 = { id: 'E82', x: 11700, y: 11100, w: 700, h: 100, hidden: false, sectionId: 'S1' };
+  const c13 = { id: 'C13', x: 11800, y: 11900, w: 900, h: 500, hidden: false, sectionId: 'S1' };
+  assert.equal(focusAfterDelete(gone, [n38, c13, e82]), 'E82');
+  // - with nothing above, the column still beats the nearer side node
+  assert.equal(focusAfterDelete(gone, [n38, c13]), 'C13');
+});
+
+test('39b. in the column, a node above and one below at the same distance: the one above', () => {
+  const below = surv('below', 0, 200, 'S1');
+  const above = surv('above', 0, -200, 'S1');
+  assert.equal(focusAfterDelete(GONE, [below, above]), 'above');
+});
+
 // - j / k stay in the focused node's column: a candidate has to share part of its x-span. The boxes
 //   are H3's as the layout suite's h3Case keeps them (tests/layout-engine.mjs, test 74).
 const E10 = node('E10', 2400, 3700);
