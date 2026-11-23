@@ -16,8 +16,8 @@ export interface GlassShown {
   focusedId: string | null;
   /** - the node each of h/j/k/l would focus from it: an arrow to each, and each framed */
   next: { dir: 'left' | 'right' | 'up' | 'down'; id: string }[];
-  /** - a jump tag per node, in pane px */
-  tags: { id: string; label: string; x: number; y: number }[];
+  /** - a jump tag per node, in pane px; `nav`: one of the cross, labelled with the key h/j/k/l that goes there */
+  tags: { id: string; label: string; x: number; y: number; nav?: boolean }[];
   typed: string;
 }
 
@@ -243,12 +243,12 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     <div className="skena-looking-glass" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 6, overflow: 'hidden' }}>
       <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
       {shown.tags.flatMap(t => {
-        const rest = labelRest(t.label, shown.typed);
+        const rest = t.nav ? (shown.typed === '' ? t.label : null) : labelRest(t.label, shown.typed);
         return rest === null ? [] : [
           <div
             key={t.id}
             data-node={t.id}
-            className="skena-jump-tag"
+            className={t.nav ? 'skena-jump-tag skena-jump-tag--nav' : 'skena-jump-tag'}
             style={{
               left: `clamp(0px, ${t.x}px, calc(100% - ${rest.length}ch - 8px))`,
               top: `clamp(0px, ${t.y}px, calc(100% - 16px))`,

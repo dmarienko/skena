@@ -401,6 +401,13 @@ body.vscode-dark, body.vscode-high-contrast {
   user-select: none;
 }
 
+/* - in the looking glass, the nodes h/j/k/l go to: their key, green like the arrows to them */
+.skena-jump-tag--nav {
+  background: #1fbf6a;
+  color: #04140b;
+  box-shadow: 0 0 6px rgba(64, 255, 150, 0.8);
+}
+
 /* - leader g's note in a code cell (CodeNode.tsx): over the editor's bottom right, above the 14px vim
    - status line; pointer-transparent, gone on the next key */
 .skena-code-def-note {

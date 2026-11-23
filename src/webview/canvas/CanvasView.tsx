@@ -3224,10 +3224,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const id = glassTarget(from, dir);
       return id ? [{ dir, id }] : [];
     });
-    const glassTags = (boxes: { id: string; x: number; y: number }[], labelOf: Map<string, string>, typed: string, W: number, H: number) =>
+    const glassTags = (boxes: { id: string; x: number; y: number }[], labelOf: Map<string, string>, typed: string, W: number, H: number, avoid: GlassRect[] = []) =>
       // - a tag is its label's characters of 12px monospace plus 8px of padding wide, 16px high (.skena-jump-tag),
-      //   at its node's top-left corner, moved up or down off the tags placed before it
-      placeTags(boxes.map(b => ({ id: b.id, x: b.x + 1, y: b.y + 1, w: (labelOf.get(b.id)!.length - typed.length) * 7.3 + 8, h: 16, axis: 'y' as const })), W, H)
+      //   at its node's top-left corner, moved up or down off the tags placed before it and off `avoid`
+      placeTags(boxes.map(b => ({ id: b.id, x: b.x + 1, y: b.y + 1, w: (labelOf.get(b.id)!.length - typed.length) * 7.3 + 8, h: 16, axis: 'y' as const })), W, H, undefined, 16, avoid)
         .map((t, i) => ({ id: boxes[i].id, label: labelOf.get(boxes[i].id)!, x: t.x, y: t.y }));
 
     const showGlass = (focusId?: string) => {
@@ -3289,9 +3289,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         scheduleSave();
       }
       // - one-key tags first, then the bigger nodes, so they take their spots before the rest crowd them
-      const targets = fe.boxes.filter(b => b.id !== focusedId && tags.has(b.id))
+      // - the cross shows the key that goes there in place of its own tag
+      const navKey = { left: 'h', down: 'j', up: 'k', right: 'l' } as const;
+      const navLabel = new Map(next.map(t => [t.id, navKey[t.dir]]));
+      const targets = fe.boxes.filter(b => b.id !== focusedId && !navLabel.has(b.id) && tags.has(b.id))
         .sort((a, b) => tags.get(a.id)!.length - tags.get(b.id)!.length || b.w * b.h - a.w * a.h);
-      if (targets.length === 0) { document.documentElement.removeAttribute(GLASS_ATTR); return; }
+      if (targets.length === 0 && next.length === 0) { document.documentElement.removeAttribute(GLASS_ATTR); return; }
       const labels = targets.map(t => tags.get(t.id)!);
       jumpRef.current = { labels, ids: targets.map(t => t.id), typed: '' };
       document.documentElement.setAttribute(G_BADGES_ATTR, '1');
@@ -3306,7 +3309,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         paths,
         focusedId,
         next,
-        tags: glassTags(targets, labelOf, '', W, H),
+        // - the cross's own key tags at their top-left corners; no other tag over the focused node or the cross
+        tags: [
+          ...fe.boxes.filter(b => navLabel.has(b.id)).map(b => ({ id: b.id, label: navLabel.get(b.id)!, x: b.x + 1, y: b.y + 1, nav: true })),
+          ...glassTags(targets, labelOf, '', W, H, fe.boxes.filter(b => b.id === focusedId || navLabel.has(b.id))),
+        ],
         typed: '',
       };
       glassFullRef.current = { shown: full, W, H, gnodes, at, labelOf };

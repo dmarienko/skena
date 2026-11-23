@@ -311,17 +311,17 @@ export function tagAt(m: GlassRect & { cx?: number; cy?: number }, middle: Glass
  * Tags moved off each other: in each band the farthest out first (by `depth`; tags without one after them, in
  * the order given), each takes the first spot along its own axis, in steps of its size, nearest first and
  * toward the middle first, that no tag placed before covers, inside the pane and out of `middle`, and that
- * keeps the order across the band with the placed tags of its band it shares a stretch with; one with no
- * such spot within `reach` steps stays where it was. Returned in the order given.
+ * keeps the order across the band with the placed tags of its band it shares a stretch with, and off every
+ * rect of `avoid`; one with no such spot within `reach` steps stays where it was. Returned in the order given.
  */
-export function placeTags(tags: TagBox[], W: number, H: number, middle?: GlassRect, reach = 16): TagBox[] {
+export function placeTags(tags: TagBox[], W: number, H: number, middle?: GlassRect, reach = 16, avoid: GlassRect[] = []): TagBox[] {
   const placed: TagBox[] = [];
   const across = (r: TagBox) => (r.inward ?? 1) * (r.axis === 'y' ? r.y : r.x);
   const share = (a: TagBox, b: TagBox) => a.axis === 'y' ? a.x < b.x + b.w && a.x + a.w > b.x : a.y < b.y + b.h && a.y + a.h > b.y;
   const inOrder = (r: TagBox, p: TagBox) => r.depth === undefined || p.depth === undefined || p.axis !== r.axis
     || p.inward !== r.inward || !share(r, p) || (r.depth - p.depth) * (across(r) - across(p)) >= 0;
   const free = (r: TagBox): boolean => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= H
-    && !(middle && overlaps(r, middle)) && !placed.some(p => overlaps(r, p) || !inOrder(r, p));
+    && !(middle && overlaps(r, middle)) && !avoid.some(a => overlaps(r, a)) && !placed.some(p => overlaps(r, p) || !inOrder(r, p));
   const out: TagBox[] = new Array(tags.length);
   const band = (t: TagBox) => t.depth === undefined ? 4 : (t.axis === 'y' ? 0 : 2) + ((t.inward ?? 1) === 1 ? 0 : 1);
   const order = tags.map((_, i) => i).sort((a, b) => band(tags[a]) - band(tags[b]) || (tags[a].depth ?? 0) - (tags[b].depth ?? 0) || a - b);
