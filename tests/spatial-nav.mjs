@@ -78,6 +78,15 @@ test('9b. j never skips an open section: nothing near in the next one means no m
   assert.equal(findNearestNode(FE_E48, 'up', { nodes: [FE_N16, FE_PR, FE_E48], lanes: FE_LANES }), null);
 });
 
+test('9c. with skipSections (the looking glass) j passes a section with nothing in reach', () => {
+  const nodes = [FE_N16, FE_PR, FE_E48];
+  assert.equal(findNearestNode(FE_N16, 'down', { nodes, lanes: FE_LANES, skipSections: true }), 'E48');
+  assert.equal(findNearestNode(FE_E48, 'up', { nodes, lanes: FE_LANES, skipSections: true }), 'N16');
+  // - a section in between with a node in reach still takes the step
+  const near = { id: 'NEAR', x: 8500, y: 6400, w: 700, h: 300 };
+  assert.equal(findNearestNode(FE_N16, 'down', { nodes: [...nodes, near], lanes: FE_LANES, skipSections: true }), 'NEAR');
+});
+
 // - measured on test/H4.canvas: one column, an edge from the top node straight to the bottom one
 const E5 = node('E5', 8000, 500);
 const N8 = node('N8', 8000, 900);

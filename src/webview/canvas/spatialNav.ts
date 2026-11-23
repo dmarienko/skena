@@ -15,7 +15,8 @@ import { laneIndexForNode, pinnedLaneIndex, sortLanes, type SectionLane } from '
 export type NavDir = 'left' | 'right' | 'up' | 'down';
 export interface NavNode { id: string; x: number; y: number; w: number; h: number }
 export interface NavEdge { id?: string; source: string; target: string; sourceHandle?: string | null; targetHandle?: string | null }
-export interface NavContext { nodes: NavNode[]; lanes: SectionLane[] }
+/** - `skipSections`: j/k pass over a section with nothing in reach instead of stopping there (the looking glass) */
+export interface NavContext { nodes: NavNode[]; lanes: SectionLane[]; skipSections?: boolean }
 
 // - ranking: aligned beats near
 const CROSS_WEIGHT = 2.5;
@@ -86,7 +87,8 @@ function bestOf(from: NavNode, dir: NavDir, horiz: boolean, nodes: NavNode[], sc
  * span on the side axis. Picked by gap alone, then by the same tie rules as the first pass.
  * `h`/`l` never leave `from`'s section. `j`/`k` leave it only when it holds nothing that way, and then
  * only for the next section in `dir` that shows a node (a folded or empty one is passed over), where
- * the same two passes run; nothing there means no move, never a section beyond it.
+ * the same two passes run; nothing there means no move, never a section beyond it, unless
+ * `skipSections` is set: then on to the next section that way with a node in reach.
  */
 export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): string | null {
   const horiz = dir === 'left' || dir === 'right';
@@ -137,7 +139,9 @@ export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): st
   const step = dir === 'down' ? 1 : -1;
   const shownLanes = new Set(shown.map(laneOf));
   for (let lane = fromLane + step; lane >= 0 && lane < sorted.length; lane += step) {
-    if (shownLanes.has(lane)) return inLane(lane);
+    if (!shownLanes.has(lane)) continue;
+    const hit = inLane(lane);
+    if (hit !== null || !ctx.skipSections) return hit;
   }
   return null;
 }

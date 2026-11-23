@@ -3291,7 +3291,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const navNodes = nodesRef.current.map(toNav);
       const next = focusNode
         ? (['left', 'right', 'up', 'down'] as const).flatMap(dir => {
-          const id = findNearestNode(toNav(focusNode), dir, { nodes: navNodes, lanes: lanesRef.current });
+          const id = findNearestNode(toNav(focusNode), dir, { nodes: navNodes, lanes: lanesRef.current, skipSections: true });
           return id && boxOf.has(id) ? [{ dir, id }] : [];
         })
         : [];
@@ -3407,7 +3407,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         // - the glass's own focused node: steps typed faster than React draws the selection start from it
         const focusId = glassFullRef.current?.shown.focusedId;
         const current = nodesRef.current.find(n => (focusId ? n.id === focusId : n.selected));
-        const target = dir && current ? findNearestNode(toNav(current), dir, { nodes: nodesRef.current.map(toNav), lanes: lanesRef.current }) : null;
+        // - in the glass the whole canvas is in view: j/k go on past sections with nothing in reach
+        const target = dir && current ? findNearestNode(toNav(current), dir, { nodes: nodesRef.current.map(toNav), lanes: lanesRef.current, skipSections: true }) : null;
         if (target) {
           glassMovingRef.current = true;
           try { focusNodeById(target); } finally { glassMovingRef.current = false; }
