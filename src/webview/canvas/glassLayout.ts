@@ -383,7 +383,8 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
  *    no node in that direction (within `cone` radians) covers, each counts at most `gapCanvas` canvas px, so a
  *    node with empty canvas between it and `at` is drawn as near as if that gap were small;
  *  - the lens is a rectangle of canvas around `at`, at least `ring` canvas px past its edges each way and the
- *    pane's shape, shown at one scale on `core` of the pane, so there the canvas is as it is, only bigger;
+ *    pane's shape, shown at one scale on `core` of the pane, so there the canvas is as it is, only bigger; `at`
+ *    itself `focusBoost` times that;
  *  - the nodes past that rectangle fill the ring between it and the pane's edge: in order of how far out they are
  *    (in rectangles, along their own direction), each takes its share of the ring by its drawn area, so the ring
  *    fills evenly however far out they are on the canvas; drawn from `outer` of the middle's scale down to a
@@ -396,8 +397,8 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
  *
  * Neighbours on the canvas stay neighbours on the pane; rows and columns bend past the middle rectangle.
  */
-export interface FisheyeOptions { ring: number; core: number; gap: number; crossGap: number; crossScale: number; crossMax: number; cone: number; gapCanvas: number; outer: number; outerFill: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.7, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3, cone: 0.35, gapCanvas: 200, outer: 0.8, outerFill: 0.3 };
+export interface FisheyeOptions { ring: number; core: number; gap: number; crossGap: number; crossScale: number; crossMax: number; cone: number; gapCanvas: number; outer: number; outerFill: number; focusBoost: number }
+export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.7, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3, cone: 0.35, gapCanvas: 200, outer: 0.8, outerFill: 0.3, focusBoost: 1.08 };
 
 export interface Fisheye {
   /** - each node as drawn */
@@ -520,6 +521,8 @@ export function fisheye(nodes: GlassNode[], at: GlassRect & { id?: string }, W: 
     if (v[i] <= 1) p[i] = [cx + off[i][0] * m, cy + off[i][1] * m];
     if (crossIds.has(nodes[i].id)) scale[i] = Math.max(scale[i], o.crossScale * m);
   }
+  // - the focused node a little bigger than the middle's scale, to catch the eye
+  if (focus >= 0) scale[focus] = m * o.focusBoost;
   const size = nodes.map((nd, i) => ({ w: scale[i] * nd.w, h: scale[i] * nd.h }));
   const held = new Set<number>(focus >= 0 ? [focus] : []);
   // - the cross: each target straight out from the focused node's side, kept inside the pane

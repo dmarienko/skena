@@ -71,3 +71,10 @@ test('the four around the focused node never overlap each other or it, however b
   }
 });
 
+test('the focused node is drawn focusBoost times the scale of its neighbours in the middle', () => {
+  const f = fisheye(GRID, AT, 1600, 1000, CROSS);
+  // - n1-2 is up and left of the focus, inside the middle rectangle, not in the cross: the middle's own scale
+  const ratio = box(f, AT.id).w / box(f, 'n1-2').w;
+  assert.ok(Math.abs(ratio - FISHEYE_DEFAULTS.focusBoost) < 1e-6, `${ratio}`);
+});
+
