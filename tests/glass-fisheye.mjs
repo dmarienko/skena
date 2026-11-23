@@ -58,3 +58,16 @@ test('a connector leaves and enters square to the sides', () => {
   assert.deepEqual(connector(a, 'bottom', b, 'top'), [[50, 50], [50, 125], [350, 125], [350, 200]]);
   assert.deepEqual(connector(a, 'right', b, 'top'), [[100, 25], [350, 25], [350, 200]]);
 });
+
+test('the four around the focused node never overlap each other or it, however big they are', () => {
+  // - a wide tall node above, tall ones left and right, a small focused node
+  const at = node('at', 5000, 5000, 700, 100);
+  const nodes = [at, node('up', 3500, 2000, 4000, 2900), node('left', 3000, 4000, 1800, 2500), node('right', 5800, 4000, 1800, 2500), node('down', 5000, 5200, 900, 600), ...GRID];
+  const cross = [{ dir: 'up', id: 'up' }, { dir: 'left', id: 'left' }, { dir: 'right', id: 'right' }, { dir: 'down', id: 'down' }];
+  for (const [W, H] of [[1960, 1100], [1600, 1000], [1200, 1200]]) {
+    const f = fisheye(nodes, at, W, H, cross);
+    const five = ['at', 'up', 'left', 'right', 'down'].map(id => box(f, id));
+    for (let i = 0; i < 5; i++) for (let j = i + 1; j < 5; j++) assert.ok(!overlap(five[i], five[j]), `${five[i].id} ${five[j].id} on ${W}x${H}`);
+  }
+});
+

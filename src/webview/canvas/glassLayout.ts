@@ -381,7 +381,8 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
  *    edge-to-edge distance from `at` on the canvas; `S` makes the nodes cover `fill` of the pane, `at` at most
  *    `focusMax` of it on the axis it fills most; every node keeps its shape;
  *  - `cross`, the nodes h/j/k/l go to, sit straight above, below, left and right of `at`, `crossGap` px from it,
- *    and stay there, each at least `crossScale` of `at`'s scale;
+ *    and stay there, each at least `crossScale` of `at`'s scale and at most `crossMax` of the pane each way; the
+ *    bigger of two of these five that overlap is made smaller until none do;
  *  - every other node keeps its direction from `at` (centre to centre), and lies out along it as far as the area the nodes
  *    nearer `at` take: with a share q of all the area nearer, at sqrt(q) of the way from the middle to the pane's
  *    edge, so the pane fills evenly whatever the distances on the canvas;
@@ -391,8 +392,8 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
  * Rows and columns of the canvas do not stay straight; directions from `at` and the order of distance do, up to
  * those pushes.
  */
-export interface FisheyeOptions { radius: number; gamma: number; least: number; fill: number; focusMax: number; gap: number; crossGap: number; crossScale: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { radius: 1500, gamma: 1, least: 0.08, fill: 0.35, focusMax: 0.4, gap: 3, crossGap: 36, crossScale: 0.5 };
+export interface FisheyeOptions { radius: number; gamma: number; least: number; fill: number; focusMax: number; gap: number; crossGap: number; crossScale: number; crossMax: number }
+export const FISHEYE_DEFAULTS: FisheyeOptions = { radius: 1500, gamma: 1, least: 0.08, fill: 0.35, focusMax: 0.4, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3 };
 
 export interface Fisheye {
   /** - each node as drawn */
@@ -481,7 +482,30 @@ export function fisheye(nodes: GlassNode[], at: GlassRect & { id?: string }, W: 
       p[i] = [Math.min(W - w / 2, Math.max(w / 2, x)), Math.min(H - h / 2, Math.max(h / 2, y))];
     }
   };
+  for (const [i] of crossAt) {
+    const k = Math.min(1, (o.crossMax * W) / size[i].w, (o.crossMax * H) / size[i].h);
+    size[i].w *= k;
+    size[i].h *= k;
+  }
   placeCross();
+  // - the five in the middle apart from each other: the bigger of an overlapping pair a tenth smaller (never the
+  //   focused node), the cross placed again
+  const middle = [...(focus >= 0 ? [focus] : []), ...crossAt.map(([i]) => i)];
+  const box = (i: number) => ({ x: p[i][0] - size[i].w / 2, y: p[i][1] - size[i].h / 2, w: size[i].w, h: size[i].h });
+  for (let round = 0; round < 60; round++) {
+    let shrunk = false;
+    for (let a = 0; a < middle.length; a++) for (let b = a + 1; b < middle.length; b++) {
+      const i = middle[a], j = middle[b];
+      const A = box(i), B = box(j);
+      if (Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x) <= -o.gap || Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y) <= -o.gap) continue;
+      const k = i === focus ? j : j === focus ? i : A.w * A.h >= B.w * B.h ? i : j;
+      size[k].w *= 0.9;
+      size[k].h *= 0.9;
+      shrunk = true;
+    }
+    if (!shrunk) break;
+    placeCross();
+  }
   for (let round = 0; round < 12; round++) {
     let left = 1;
     for (let k = 0; k < 60 && left; k++) left = pushApart(p, size, held, o.gap, W, H);
