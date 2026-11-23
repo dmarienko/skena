@@ -24,7 +24,7 @@ export interface GlassShown {
 const PANE_FILL = 'rgb(2, 5, 9)';
 const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
 const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
-const FOCUS_LINE = 'rgba(255, 64, 64, 0.85)';
+const FOCUS_LINE = 'rgb(255, 72, 72)';
 const NEXT_LINE = 'rgba(64, 255, 150, 0.95)';
 const EDGE_STROKE = 'rgba(0, 200, 255, 0.4)';
 /** - a node at least this big (pane px) gets the glowing frame with corner marks */
@@ -202,6 +202,26 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
         ctx.closePath();
         ctx.fill();
       }
+      ctx.restore();
+    }
+    // - the focused node over everything, brighter than the targets: a wide glowing frame just outside it, drawn
+    //   twice for a stronger glow, and long corner marks
+    if (focus) {
+      ctx.save();
+      ctx.strokeStyle = FOCUS_LINE;
+      ctx.shadowColor = FOCUS_LINE;
+      ctx.shadowBlur = 22;
+      ctx.lineWidth = 2.5;
+      for (let i = 0; i < 2; i++) ctx.strokeRect(focus.x - 3, focus.y - 3, focus.w + 6, focus.h + 6);
+      ctx.lineWidth = 4;
+      const c = Math.min(28, focus.w / 3, focus.h / 3);
+      ctx.beginPath();
+      for (const [x, y, dx, dy] of [[focus.x - 3, focus.y - 3, 1, 1], [focus.x + focus.w + 3, focus.y - 3, -1, 1], [focus.x - 3, focus.y + focus.h + 3, 1, -1], [focus.x + focus.w + 3, focus.y + focus.h + 3, -1, -1]]) {
+        ctx.moveTo(x + dx * c, y);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x, y + dy * c);
+      }
+      ctx.stroke();
       ctx.restore();
     }
   }, [boxes, nodes, paths, sharpened, shown.focusedId, shown.next]);
