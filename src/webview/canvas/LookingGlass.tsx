@@ -25,7 +25,7 @@ const PANE_FILL = 'rgb(2, 5, 9)';
 const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
 const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
 const FOCUS_LINE = 'rgba(255, 64, 64, 0.85)';
-const NEXT_LINE = 'rgba(255, 196, 64, 0.95)';
+const NEXT_LINE = 'rgba(64, 255, 150, 0.95)';
 const EDGE_STROKE = 'rgba(0, 200, 255, 0.4)';
 /** - a node at least this big (pane px) gets the glowing frame with corner marks */
 const FRAMED_W = 60, FRAMED_H = 30;
@@ -164,7 +164,8 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
       }
     }
 
-    // - where h/j/k/l go: a thin glowing arrow from the focused node's side to each, and each framed
+    // - where h/j/k/l go: a thin dashed glowing arrow from the middle of the focused node's side that way to the
+    //   middle of the target's facing side, and each target framed
     const boxOf = new Map(boxes.map(r => [r.id, r]));
     if (focus) {
       ctx.save();
@@ -176,22 +177,24 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
         const t = boxOf.get(id);
         if (!t) continue;
         ctx.lineWidth = 1.5;
+        ctx.setLineDash([]);
         ctx.strokeRect(t.x - 1.5, t.y - 1.5, t.w + 3, t.h + 3);
-        const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-        // - from the middle of the focused node's side that way to the nearest point of the target's facing side
+        const tx = t.x + t.w / 2, ty = t.y + t.h / 2;
         const [ax, ay, bx, by] =
-          dir === 'right' ? [focus.x + focus.w, fy, t.x, clamp(fy, t.y, t.y + t.h)]
-          : dir === 'left' ? [focus.x, fy, t.x + t.w, clamp(fy, t.y, t.y + t.h)]
-          : dir === 'down' ? [fx, focus.y + focus.h, clamp(fx, t.x, t.x + t.w), t.y]
-          : [fx, focus.y, clamp(fx, t.x, t.x + t.w), t.y + t.h];
+          dir === 'right' ? [focus.x + focus.w, fy, t.x, ty]
+          : dir === 'left' ? [focus.x, fy, t.x + t.w, ty]
+          : dir === 'down' ? [fx, focus.y + focus.h, tx, t.y]
+          : [fx, focus.y, tx, t.y + t.h];
         const len = Math.hypot(bx - ax, by - ay);
         if (len < 4) continue;
         const ux = (bx - ax) / len, uy = (by - ay) / len, head = Math.min(9, len / 3);
         ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 4]);
         ctx.beginPath();
         ctx.moveTo(ax, ay);
         ctx.lineTo(bx - ux * head, by - uy * head);
         ctx.stroke();
+        ctx.setLineDash([]);
         ctx.beginPath();
         ctx.moveTo(bx, by);
         ctx.lineTo(bx - ux * head - uy * head * 0.5, by - uy * head + ux * head * 0.5);

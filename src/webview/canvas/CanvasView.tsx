@@ -3382,6 +3382,24 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         }
         return;
       }
+      // - Enter in the looking glass: it closes with the view centred on its focused node, at the zoom it has
+      if (glassOpenRef.current && e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+        const id = glassFullRef.current?.shown.focusedId;
+        closeJump();
+        const n = id ? nodesRef.current.find(x => x.id === id) : undefined;
+        if (n && wrapperRef.current) {
+          const area = paneArea(wrapperRef.current);
+          const { zoom } = rfRef.current.getViewport();
+          const b = toNav(n);
+          const c = clampCam(
+            (area.left + area.right) / 2 - (b.x + b.w / 2) * zoom,
+            (area.top + area.bottom) / 2 - (b.y + nodeShift(n.id) + b.h / 2) * zoom,
+            zoom,
+          );
+          asReveal(() => rfRef.current.setViewport({ x: c.x, y: c.y, zoom }, { duration: CAMERA_MS }));
+        }
+        return;
+      }
       // - h/j/k/l (and the arrows) in the looking glass: the focus moves as on the canvas (the view follows it
       //   underneath, the step goes into the focus history) and the glass is laid out again around it
       if (glassOpenRef.current && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (GLASS_NAV_KEYS.has(e.key) || e.key.startsWith('Arrow'))) {
