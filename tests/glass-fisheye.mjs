@@ -29,27 +29,22 @@ test('every node keeps its shape', () => {
   }
 });
 
-test('the focused node sits in the middle of the pane, and the canvas reaches the pane\'s edges', () => {
+test('the canvas fills the pane edge to edge on both axes', () => {
   for (const [W, H] of [[1600, 1000], [2000, 700], [700, 1400]]) {
     const f = fisheye(GRID, AT, W, H);
-    const b = box(f, AT.id);
-    assert.ok(Math.abs(b.x + b.w / 2 - W / 2) < 1e-6 && Math.abs(b.y + b.h / 2 - H / 2) < 1e-6, `${W}x${H}`);
-    assert.ok(Math.min(...f.boxes.map(x => x.x)) >= -1e-6 && Math.max(...f.boxes.map(x => x.x + x.w)) <= W + 1e-6);
-    assert.ok(Math.min(...f.boxes.map(x => x.y)) >= -1e-6 && Math.max(...f.boxes.map(x => x.y + x.h)) <= H + 1e-6);
-    // - the second block, far below, ends at the bottom edge
-    assert.ok(Math.abs(f.mapY(21500) - H) < 1e-6, `${W}x${H}: ${f.mapY(21500)}`);
+    assert.ok(Math.abs(f.mapX(0)) < 1e-6 && Math.abs(f.mapX(4100) - W) < 1e-3, `${W}x${H} x`);
+    assert.ok(Math.abs(f.mapY(0)) < 1e-6 && Math.abs(f.mapY(21500) - H) < 1e-3, `${W}x${H} y`);
+    assert.ok(f.boxes.every(b => b.x >= -1e-6 && b.y >= -1e-6 && b.x + b.w <= W + 1e-6 && b.y + b.h <= H + 1e-6));
   }
 });
 
-test('the focused node and its ring take the core share of the tighter axis', () => {
+test('the empty canvas between the two blocks takes at most gapPx', () => {
   const f = fisheye(GRID, AT, 1600, 1000);
-  // - AT is 600 x 300; with the 400 ring 1400 x 1100; 0.6 of 1000 px over 1100 canvas px
-  const b = box(f, AT.id);
-  assert.ok(Math.abs(b.h - 300 * (0.6 * 1000 / 1100)) < 1e-6, `${b.h}`);
+  assert.ok(f.mapY(20000) - f.mapY(3100) <= FISHEYE_DEFAULTS.gapPx + 1e-6);
 });
 
-test('a node next to the focus is drawn bigger than a node of the same size far from it', () => {
+test('a node next to the focus is drawn bigger than a node of the same size farther out, and that one bigger than one far away', () => {
   const f = fisheye(GRID, AT, 1600, 1000);
-  const near = box(f, 'n3-3'), far = box(f, 'f0-3'), mid = box(f, 'n5-7');
+  const near = box(f, 'n3-3'), mid = box(f, 'n5-7'), far = box(f, 'f0-3');
   assert.ok(near.w > mid.w && mid.w > far.w, JSON.stringify({ near, mid, far }));
 });

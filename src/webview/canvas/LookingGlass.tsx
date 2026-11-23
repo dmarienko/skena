@@ -180,18 +180,31 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
         ctx.setLineDash([]);
         ctx.strokeRect(t.x - 1.5, t.y - 1.5, t.w + 3, t.h + 3);
         const tx = t.x + t.w / 2, ty = t.y + t.h / 2;
-        const [ax, ay, bx, by] =
-          dir === 'right' ? [focus.x + focus.w, fy, t.x, ty]
-          : dir === 'left' ? [focus.x, fy, t.x + t.w, ty]
-          : dir === 'down' ? [fx, focus.y + focus.h, tx, t.y]
-          : [fx, focus.y, tx, t.y + t.h];
-        const len = Math.hypot(bx - ax, by - ay);
-        if (len < 4) continue;
-        const ux = (bx - ax) / len, uy = (by - ay) / len, head = Math.min(9, len / 3);
+        // - a right-angled path: from the middle of the focused node's side straight on that way to just short of
+        //   the target, across to the middle of its facing side, and into it (a straight line cut across the nodes
+        //   between them)
+        const horiz = dir === 'left' || dir === 'right';
+        const sign = dir === 'right' || dir === 'down' ? 1 : -1;
+        const [ax, ay] = dir === 'right' ? [focus.x + focus.w, fy] : dir === 'left' ? [focus.x, fy] : dir === 'down' ? [fx, focus.y + focus.h] : [fx, focus.y];
+        const [bx, by] = dir === 'right' ? [t.x, ty] : dir === 'left' ? [t.x + t.w, ty] : dir === 'down' ? [tx, t.y] : [tx, t.y + t.h];
+        const pts: [number, number][] = [[ax, ay]];
+        if (horiz && Math.abs(by - ay) > 1) {
+          const ex = sign > 0 ? Math.max(ax + 6, bx - 12) : Math.min(ax - 6, bx + 12);
+          pts.push([ex, ay], [ex, by]);
+        } else if (!horiz && Math.abs(bx - ax) > 1) {
+          const ey = sign > 0 ? Math.max(ay + 6, by - 12) : Math.min(ay - 6, by + 12);
+          pts.push([ax, ey], [bx, ey]);
+        }
+        pts.push([bx, by]);
+        const [px, py] = pts[pts.length - 2];
+        const len = Math.hypot(bx - px, by - py);
+        if (len < 2) continue;
+        const ux = (bx - px) / len, uy = (by - py) / len, head = Math.min(9, len);
         ctx.lineWidth = 1.5;
         ctx.setLineDash([6, 4]);
         ctx.beginPath();
-        ctx.moveTo(ax, ay);
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length - 1; i++) ctx.lineTo(pts[i][0], pts[i][1]);
         ctx.lineTo(bx - ux * head, by - uy * head);
         ctx.stroke();
         ctx.setLineDash([]);
