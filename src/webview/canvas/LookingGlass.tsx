@@ -19,7 +19,7 @@ export interface GlassShown {
   typed: string;
 }
 
-const PANE_FILL = 'rgba(2, 5, 9, 0.97)';
+const PANE_FILL = 'rgb(2, 5, 9)';
 const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
 const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
 const FOCUS_LINE = 'rgba(255, 64, 64, 0.85)';

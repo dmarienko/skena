@@ -72,7 +72,7 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { fisheye, placeTags, type GlassNode, type GlassRect, type GlassSide } from './glassLayout';
+import { fisheye, placeTags, routeInBand, type GlassNode, type GlassRect, type GlassSide } from './glassLayout';
 import { assignJumpTags } from './nodeJumpTags';
 import { emptyHistory, recordJump, stepBack, stepForward, type JumpHistory } from './jumpHistory';
 import { addMark, nextMark, readMarkLists, removeMark, type MarkLists } from './markLists';
@@ -3241,23 +3241,27 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const fe = fisheye(gnodes, at, W, H);
       const t1 = performance.now();
       // - the edges along the routes the canvas draws (the section pass's, or for an edge it leaves alone the
-      //   per-edge router's, as LabeledEdge draws it), each point mapped as the nodes are: the ends land on
-      //   the nodes' sides
+      //   per-edge router's, as LabeledEdge draws it), each point mapped as the nodes are, each end moved onto
+      //   its node as drawn
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
+      const boxOf = new Map(fe.boxes.map(b => [b.id, b]));
+      const onNode = (id: string, side?: GlassSide) => ({ rect: boxOf.get(id)!, node: gnodeOf.get(id)!, side });
       const paths: [number, number][][] = [];
-      const onPane = (pts: number[][]) => pts.map(([x, y]) => [fe.mapX(x), fe.mapY(y)] as [number, number]);
       for (const e of edgesRef.current) {
         const sg = gnodeOf.get(e.source), tg = gnodeOf.get(e.target);
         if (!sg || !tg) continue;
         const route = drawnRoutesRef.current.get(e.id);
-        if (route && !route.fallback && route.points.length >= 2) { paths.push(onPane(route.points)); continue; }
+        if (route && !route.fallback && route.points.length >= 2) {
+          paths.push(routeInBand(route.points as [number, number][], fe, onNode(e.source, route.sourceSide), onNode(e.target, route.targetSide)));
+          continue;
+        }
         const sSide = route?.sourceSide ?? sideOfHandle(e.sourceHandle) ?? facingSide(sg, tg);
         const tSide = route?.targetSide ?? sideOfHandle(e.targetHandle) ?? facingSide(tg, sg);
-        const end = (g: GlassNode, side: GlassSide): [number, number] =>
+        const sidePoint = (g: GlassNode, side: GlassSide): [number, number] =>
           side === 'left' ? [g.x, g.y + g.h / 2] : side === 'right' ? [g.x + g.w, g.y + g.h / 2]
             : side === 'top' ? [g.x + g.w / 2, g.y] : [g.x + g.w / 2, g.y + g.h];
-        const [sx, sy] = end(sg, sSide), [ex, ey] = end(tg, tSide);
-        paths.push(onPane(routeOrthogonal(sx, sy, sSide, ex, ey, tSide, gnodes)));
+        const [sx, sy] = sidePoint(sg, sSide), [ex, ey] = sidePoint(tg, tSide);
+        paths.push(routeInBand(routeOrthogonal(sx, sy, sSide, ex, ey, tSide, gnodes) as [number, number][], fe, onNode(e.source, sSide), onNode(e.target, tSide)));
       }
       const t2 = performance.now();
       // - every node's own tag, kept in the .canvas file: the nodes without one get one now (nodeJumpTags.ts),

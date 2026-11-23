@@ -351,7 +351,7 @@ export type GlassSide = 'top' | 'right' | 'bottom' | 'left';
  */
 export interface RouteEnd { rect: GlassRect; node: GlassNode; side?: GlassSide }
 
-export function routeInBand(points: [number, number][], p: GlassProjection, from?: RouteEnd, to?: RouteEnd): [number, number][] {
+export function routeInBand(points: [number, number][], p: Pick<GlassProjection, 'mapX' | 'mapY'>, from?: RouteEnd, to?: RouteEnd): [number, number][] {
   if (points.length < 2) return [];
   const out = points.map(([x, y]) => [p.mapX(x), p.mapY(y)] as [number, number]);
   const attach = (canvasEnd: [number, number], next: [number, number], at: RouteEnd): [number, number][] => {
@@ -375,78 +375,60 @@ export function routeInBand(points: [number, number][], p: GlassProjection, from
 }
 
 /**
- * The whole canvas on the pane, each axis by its own map (so rows and columns stay straight, every node keeps
- * its left/right and above/below order to every other, and nodes that do not overlap on the canvas do not
- * overlap on the pane), the nodes nearer `at` drawn bigger:
+ * The whole canvas on the pane, the focused node (`at`) in the middle, the nodes around it big, the rest smaller
+ * the farther out, every node at its own shape:
  *
- *  - an axis is cut at every node edge; each piece gets room in proportion to its canvas length times the
- *    largest nearness of the nodes covering it, nearness 1 / (1 + d / radius) for d the node's edge-to-edge
- *    distance from `at` on the canvas;
- *  - a piece no node covers (a gap) counts at most `gapCanvas` canvas px and takes at most `gapPx` on the pane;
- *  - every node gets at least `minW` x `minH` (shrunk evenly when the pane cannot give that much);
- *  - the pieces are then scaled to fill the pane exactly.
+ *  - each axis has its own map, centred on `at`: within `ring` canvas px of `at`'s edges it is linear, at the
+ *    scale that makes `at` with that ring take `core` of the pane on the tighter axis; beyond, on each side,
+ *    logarithmic with the same slope where the two meet, so the canvas's far edge on that side lands on the
+ *    pane's edge (a side that fits at the linear scale stays linear);
+ *  - a node is drawn at the smaller of its two axes' scales, centred in the box its edges map to.
+ *
+ * Both maps only ever grow, so every pair of nodes keeps its left/right and above/below order, and nodes apart on
+ * the canvas stay apart on the pane.
  */
-export interface FisheyeOptions { radius: number; minW: number; minH: number; gapCanvas: number; gapPx: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { radius: 800, minW: 12, minH: 5, gapCanvas: 150, gapPx: 16 };
+export interface FisheyeOptions { ring: number; core: number }
+export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 400, core: 0.6 };
 
 export interface Fisheye {
+  /** - each node as drawn */
   boxes: (GlassRect & { id: string })[];
   mapX: (x: number) => number;
   mapY: (y: number) => number;
 }
 
-const clearance = (a: number, al: number, b: number, bl: number) => Math.max(0, a - (b + bl), b - (a + al));
+/** - one side of an axis: 0..dmax canvas px onto 0..L pane px, at slope m up to r0 and logarithmic beyond */
+function sideMap(dmax: number, r0: number, L: number, m: number): (d: number) => number {
+  if (dmax <= 0 || m * dmax <= L) return d => m * d;
+  const rest = L - m * r0, a = dmax - r0;
+  // - the core alone overflows the side: all of it at one scale
+  if (rest <= 0 || a <= 0) return d => (L * d) / dmax;
+  // - D with m D ln(1 + a / D) = rest: the left side grows with D from 0 to m a, which is past rest
+  let lo = 1e-6, hi = 1e12;
+  for (let i = 0; i < 200; i++) { const D = Math.sqrt(lo * hi); if (m * D * Math.log1p(a / D) < rest) lo = D; else hi = D; }
+  const D = Math.sqrt(lo * hi);
+  return d => (d <= r0 ? m * d : m * r0 + m * D * Math.log1p((d - r0) / D));
+}
 
-/** - canvas -> pane along one axis, piecewise linear between the node edges */
-function axisMap(spans: [number, number][], nearness: number[], centre: number, paneLen: number, minPx: number, o: FisheyeOptions): (v: number) => number {
-  const cuts = [...new Set(spans.flat())].sort((p, q) => p - q);
-  if (cuts.length < 2) return () => paneLen / 2;
-  const index = new Map(cuts.map((v, i) => [v, i]));
-  const n = cuts.length - 1;
-  const covered = new Array<boolean>(n).fill(false);
-  const floor = new Array<number>(n).fill(0);
-  const near = new Array<number>(n).fill(0);
-  spans.forEach(([a, b], j) => {
-    const i0 = index.get(a)!, i1 = index.get(b)!;
-    // - a node's minimum spread over the pieces it covers, so their sum reaches it
-    for (let i = i0; i < i1; i++) {
-      covered[i] = true;
-      floor[i] = Math.max(floor[i], minPx / (i1 - i0));
-      near[i] = Math.max(near[i], nearness[j]);
-    }
-  });
-  const floors = floor.reduce((t, f) => t + f, 0);
-  // - the minimums alone overflow: shrink them to leave the pane a fifth for the rest
-  const fit = floors > paneLen * 0.8 ? (paneLen * 0.8) / floors : 1;
-  const weight = cuts.slice(0, n).map((a, i) => {
-    const b = cuts[i + 1];
-    if (covered[i]) return (b - a) * near[i];
-    const d = Math.max(0, a - centre, centre - b);
-    return Math.min(b - a, o.gapCanvas) / (1 + d / o.radius);
-  });
-  const piece = (k: number, i: number) => (covered[i] ? Math.max(k * weight[i], floor[i] * fit) : Math.min(k * weight[i], o.gapPx));
-  const total = (k: number) => { let t = 0; for (let i = 0; i < n; i++) t += piece(k, i); return t; };
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 60 && total(hi) < paneLen; i++) hi *= 2;
-  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (total(mid) < paneLen) lo = mid; else hi = mid; }
-  const at = [0];
-  for (let i = 0; i < n; i++) at.push(at[i] + piece(hi, i));
-  return (v: number) => {
-    if (v <= cuts[0]) return 0;
-    if (v >= cuts[n]) return at[n];
-    let a = 0, b = n;
-    while (b - a > 1) { const m = (a + b) >> 1; if (cuts[m] <= v) a = m; else b = m; }
-    return at[a] + ((v - cuts[a]) / (cuts[b] - cuts[a])) * (at[b] - at[a]);
-  };
+function axisMap(centre: number, lo: number, hi: number, r0: number, half: number, m: number): (v: number) => number {
+  const neg = sideMap(centre - lo, r0, half, m), pos = sideMap(hi - centre, r0, half, m);
+  return v => (v >= centre ? half + pos(v - centre) : half - neg(centre - v));
 }
 
 export function fisheye(nodes: GlassNode[], at: GlassRect, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS): Fisheye {
-  const nearness = nodes.map(nd => 1 / (1 + Math.hypot(clearance(nd.x, nd.w, at.x, at.w), clearance(nd.y, nd.h, at.y, at.h)) / o.radius));
-  const mapX = axisMap(nodes.map(nd => [nd.x, nd.x + nd.w]), nearness, at.x + at.w / 2, W, o.minW, o);
-  const mapY = axisMap(nodes.map(nd => [nd.y, nd.y + nd.h]), nearness, at.y + at.h / 2, H, o.minH, o);
-  const boxes = nodes.map(nd => {
-    const x = mapX(nd.x), y = mapY(nd.y);
-    return { id: nd.id, x, y, w: mapX(nd.x + nd.w) - x, h: mapY(nd.y + nd.h) - y };
+  if (nodes.length === 0) return { boxes: [], mapX: () => W / 2, mapY: () => H / 2 };
+  const rx = at.w / 2 + o.ring, ry = at.h / 2 + o.ring;
+  const m = o.core * Math.min(W / (2 * rx), H / (2 * ry));
+  const cx = at.x + at.w / 2, cy = at.y + at.h / 2;
+  const left = Math.min(...nodes.map(n => n.x)), right = Math.max(...nodes.map(n => n.x + n.w));
+  const top = Math.min(...nodes.map(n => n.y)), bottom = Math.max(...nodes.map(n => n.y + n.h));
+  const mapX = axisMap(cx, left, right, rx, W / 2, m);
+  const mapY = axisMap(cy, top, bottom, ry, H / 2, m);
+  const boxes = nodes.map(n => {
+    const x1 = mapX(n.x), x2 = mapX(n.x + n.w), y1 = mapY(n.y), y2 = mapY(n.y + n.h);
+    const s = Math.min((x2 - x1) / Math.max(1, n.w), (y2 - y1) / Math.max(1, n.h));
+    const w = s * n.w, h = s * n.h;
+    return { id: n.id, x: x1 + (x2 - x1 - w) / 2, y: y1 + (y2 - y1 - h) / 2, w, h };
   });
   return { boxes, mapX, mapY };
 }
