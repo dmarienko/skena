@@ -28,6 +28,7 @@ import { applyVimClipboard, patchVimNewlineAndIndent, patchVimLastLine, patchVim
 import { installJumpLabels, moveVimCursor } from '../editorJumpLabels';
 import { isVsCodeKey, releaseVsCodeKeys } from '../vscodeKeys';
 import { dropStrayCaret } from '../strayCaret';
+import { bindEditorKey } from '../monacoKeys';
 import { dropLookup, requestDefinition, requestReferences } from './cellDefinition';
 import { closeReferencePeek, openReferencePeek, referencePeekOpen } from './referencePeek';
 import { openCellUri, peekBoxHeight, type ReferencesAnswer } from '../../../shared/findReferences';
@@ -259,7 +260,7 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
     vscodePostMessage({ type: 'runCell', cellNodeId: id, code, upstream, sentAt: Date.now() });
   }, [bound, id, code]);
 
-  // - addCommand captures its callback once at mount, so route through a ref
+  // - the editor's key bindings capture their callback once at mount, so route through a ref
   // - kept fresh with the latest `run` (which closes over bound/code).
   const runRef = useRef(run);
   useEffect(() => { runRef.current = run; }, [run]);
@@ -383,11 +384,11 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
     };
     editorInstance.onDidChangeModelContent(refreshMagic);
     refreshMagic();
-    // - run bindings (per-instance, safe): fire from ANY vim mode and do NOT change it,
+    // - run bindings (this editor only, monacoKeys): fire from ANY vim mode and do NOT change it,
     // - so you can type in insert mode, run, and keep typing. Shift+Enter / Ctrl+Enter /
     // - Alt+R / Alt+J run the cell alone; Alt+Shift+J runs the cells feeding it first. Only here, in
     // - the editor: on a selected cell Shift+Alt+J pans the canvas (CanvasView panCapture).
-    const bindRun = (keybinding: number, upstream = false) => editorInstance.addCommand(keybinding, () => runRef.current(upstream));
+    const bindRun = (keybinding: number, upstream = false) => bindEditorKey(editorInstance, keybinding, () => runRef.current(upstream));
     bindRun(monacoInstance.KeyMod.Shift   | monacoInstance.KeyCode.Enter);
     bindRun(monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.Enter);
     bindRun(monacoInstance.KeyMod.Alt     | monacoInstance.KeyCode.KeyR);
@@ -580,7 +581,7 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
 
   // - while the node is selected (preview mode): Enter → edit; the run combos run in
   // - place. Capture phase so Alt+J/R beat the spatial-nav handler. (In edit mode the
-  // - Monaco addCommands above handle the same combos.)
+  // - editor's own key bindings above handle the same combos.)
   useEffect(() => {
     if (!selected || editing) return;
     const onKey = (e: KeyboardEvent) => {

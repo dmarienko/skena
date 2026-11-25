@@ -47,6 +47,7 @@ import { installJumpLabels } from '../editorJumpLabels';
 import { defineEditorTheme } from '../codeCellTheme';
 import { isVsCodeKey, releaseVsCodeKeys } from '../vscodeKeys';
 import { dropStrayCaret } from '../strayCaret';
+import { bindEditorKey } from '../monacoKeys';
 
 function vscodePostMessage(msg: unknown) {
   (window as unknown as Record<string, { postMessage: (m: unknown) => void }>)['vscodeApi']?.postMessage(msg);
@@ -929,7 +930,7 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
     }
 
     // - Ctrl/Cmd+Enter → save and close from any mode
-    editorInstance.addCommand(monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.Enter, () => {
+    bindEditorKey(editorInstance, monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.Enter, () => {
       commitEdit(editorInstance.getValue());
     });
 
@@ -946,14 +947,14 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
 
     // ─── Ctrl+V fallback paste (fires only when vim doesn't intercept it) ──
     // - in vim NORMAL mode Ctrl+V = visual block (vim wins); in non-vim / insert
-    // - contexts Monaco's addCommand fires and we relay through the host.
-    editorInstance.addCommand(monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.KeyV, () => {
+    // - contexts this editor's binding fires and we relay through the host.
+    bindEditorKey(editorInstance, monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.KeyV, () => {
       pendingPaste = true;
       vscodePostMessage({ type: 'requestClipboardRead' });
     });
 
     // - Ctrl+C fallback copy — fires when vim doesn't intercept (e.g. Monaco-only context)
-    editorInstance.addCommand(monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.KeyC, () => {
+    bindEditorKey(editorInstance, monacoInstance.KeyMod.CtrlCmd | monacoInstance.KeyCode.KeyC, () => {
       const sel   = editorInstance.getSelection();
       const model = editorInstance.getModel();
       if (!sel || !model) return;

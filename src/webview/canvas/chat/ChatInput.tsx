@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState, type RefObject } from 'react';
 import Editor, { type BeforeMount, type OnMount } from '@monaco-editor/react';
 import type { editor as MonacoEditor } from 'monaco-editor';
+import { bindEditorKey } from '../monacoKeys';
 import { initVimMode } from 'monaco-vim';
 import { patchVimDeleteLastLine, patchVimExternalSelection, patchVimLastLine, patchVimBlockCursorBlink, patchVimVisualCursor, bindSuggestNav } from '../nodes/TextNode';
 import {
@@ -70,7 +71,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(p
     return () => window.removeEventListener('skena:clipboardContent', handler);
   }, []);
 
-  // - Ctrl+Enter in the capture phase: Monaco's addCommand drops other bindings once Ctrl+V and Ctrl+C are bound
+  // - Ctrl+Enter sends, read in the capture phase before Monaco and vim see it
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (inJumpLabels(e)) return;
@@ -232,11 +233,11 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput(p
     });
 
     // - Ctrl+V outside vim normal mode pastes the host clipboard; navigator.clipboard is blocked here
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyV, () => {
+    bindEditorKey(editor, monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyV, () => {
       pendingPasteRef.current = true;
       vscodePostMessage({ type: 'requestClipboardRead' });
     });
-    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyC, () => {
+    bindEditorKey(editor, monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyC, () => {
       const sel   = editor.getSelection();
       const model = editor.getModel();
       if (!sel || !model) return;
