@@ -1145,8 +1145,8 @@ export interface MsgTimingLogConfig {
   on:   boolean;
 }
 
-/** - skena.lookingGlass.*: the looking glass's band width, least start scale and least marker size */
-export interface LookingGlassConfig { band: number; startScale: number; minMarker: number }
+/** - skena.lookingGlass.*: how much canvas the glass's middle magnifies, the focused node's size and its frame's colour */
+export interface LookingGlassConfig { reach: number; focusScale: number; focusColor: string }
 
 /** - Host → Webview: skena.lookingGlass.* (glassSettings.ts) */
 export interface MsgLookingGlassConfig {

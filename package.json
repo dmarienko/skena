@@ -358,28 +358,26 @@
           "markdownDescription": "Base text size in px of rendered markdown under `skena.markdownTheme` `factors`; headings, code and tables keep their proportions to it. 0: 13 px. Applies at once.",
           "scope": "window"
         },
-        "skena.lookingGlass.band": {
+        "skena.lookingGlass.reach": {
           "type": "number",
-          "default": 0.2,
-          "minimum": 0.05,
-          "maximum": 0.4,
-          "markdownDescription": "Looking glass (leader leader a): the band's width on each side, as a share of the pane's width and height. Applies the next time it opens.",
+          "default": 600,
+          "minimum": 100,
+          "maximum": 4000,
+          "markdownDescription": "Looking glass (leader leader a): how much canvas around the focused node its middle shows magnified, in canvas px past the focused node's edges. Smaller zooms in more. Applies the next time it opens or steps.",
           "scope": "window"
         },
-        "skena.lookingGlass.startScale": {
+        "skena.lookingGlass.focusScale": {
           "type": "number",
-          "default": 0.25,
-          "minimum": 0.02,
-          "maximum": 1,
-          "markdownDescription": "Looking glass: the least scale the band starts at, as a share of the view's zoom. Smaller leaves more room for what is far; 1 shows what is next to the view at the view's size. Applies the next time it opens.",
+          "default": 1.08,
+          "minimum": 1,
+          "maximum": 2,
+          "markdownDescription": "Looking glass: how many times bigger the focused node is drawn than the canvas around it.",
           "scope": "window"
         },
-        "skena.lookingGlass.minMarker": {
-          "type": "number",
-          "default": 10,
-          "minimum": 2,
-          "maximum": 60,
-          "markdownDescription": "Looking glass: the least size of a node's picture in the band, px, on its short side. Applies the next time it opens.",
+        "skena.lookingGlass.focusColor": {
+          "type": "string",
+          "default": "#ff4848",
+          "markdownDescription": "Looking glass: the colour of the focused node's frame and glow, any CSS colour (`#ff4848`, `gold`, `rgb(255, 72, 72)`).",
           "scope": "window"
         },
         "skena.nodePictures": {

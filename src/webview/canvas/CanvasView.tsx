@@ -72,7 +72,8 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { connector, fisheye, placeTags, type GlassNode, type GlassRect } from './glassLayout';
+import { connector, fisheye, placeTags, FISHEYE_DEFAULTS, type GlassNode, type GlassRect } from './glassLayout';
+import { glassSettings } from './glassSettings';
 import { assignJumpTags } from './nodeJumpTags';
 import { emptyHistory, recordJump, stepBack, stepForward, type JumpHistory } from './jumpHistory';
 import { addMark, nextMark, readMarkLists, removeMark, type MarkLists } from './markLists';
@@ -533,6 +534,8 @@ const jumpHistories = new Map<string, JumpHistory>();
 const GLASS_ATTR = 'data-skena-glass';
 /** - the keys that move the focus inside the looking glass: never part of a tag */
 const GLASS_NAV_KEYS = new Set(['h', 'j', 'k', 'l']);
+/** - the looking glass's lens with skena.lookingGlass.reach and .focusScale as set */
+const glassLens = () => { const s = glassSettings(); return { ...FISHEYE_DEFAULTS, ring: s.reach, focusBoost: s.focusScale }; };
 
 /** - the jump tag each node last had, per canvas, for a node an undo brings back without it (nodeJumpTags.ts) */
 const jumpTagMemory = new Map<string, Map<string, string>>();
@@ -3261,7 +3264,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const shownIds = new Set(gnodes.map(g => g.id));
       const next = focusNode ? glassTargets(focusNode).filter(t => shownIds.has(t.id)) : [];
       const t0 = performance.now();
-      const fe = fisheye(gnodes, at, W, H, next);
+      const fe = fisheye(gnodes, at, W, H, next, glassLens());
       const t1 = performance.now();
       // - the edges between the nodes as drawn, square out of and into the sides the canvas draws them on
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
@@ -3339,7 +3342,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (!full) return null;
       const { shown, W, H, gnodes, at, labelOf } = full;
       const kept = gnodes.filter(g => g.id === shown.focusedId || labelOf.get(g.id)?.startsWith(prefix));
-      const fe = fisheye(kept, at, W, H);
+      const fe = fisheye(kept, at, W, H, [], glassLens());
       const targets = fe.boxes.filter(b => labelOf.get(b.id)?.startsWith(prefix));
       return { ...shown, boxes: fe.boxes, paths: [], next: [], tags: glassTags(targets, labelOf, prefix, W, H), typed: prefix };
     };

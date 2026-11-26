@@ -1,20 +1,23 @@
 import type { LookingGlassConfig } from '../../shared/types';
-import { GLASS_DEFAULTS, type GlassOptions } from './glassLayout';
+import { FISHEYE_DEFAULTS } from './glassLayout';
 
-/** - skena.lookingGlass.*, as the host last sent them, kept in range; read when the looking glass opens */
-let current: GlassOptions = GLASS_DEFAULTS;
+/** - skena.lookingGlass.*, as the host last sent them, kept in range; read when the looking glass opens and draws */
+export interface GlassSettings { reach: number; focusScale: number; focusColor: string }
+
+const DEFAULTS: GlassSettings = { reach: FISHEYE_DEFAULTS.ring, focusScale: FISHEYE_DEFAULTS.focusBoost, focusColor: '#ff4848' };
+let current: GlassSettings = DEFAULTS;
 
 const within = (v: unknown, lo: number, hi: number, fallback: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
 
-export function glassSettings(): GlassOptions {
+export function glassSettings(): GlassSettings {
   return current;
 }
 
 export function setGlassSettings(c: LookingGlassConfig): void {
   current = {
-    band:  within(c.band, 0.05, 0.4, GLASS_DEFAULTS.band),
-    start: within(c.startScale, 0.02, 1, GLASS_DEFAULTS.start),
-    minPx: within(c.minMarker, 2, 60, GLASS_DEFAULTS.minPx),
+    reach:      within(c.reach, 100, 4000, DEFAULTS.reach),
+    focusScale: within(c.focusScale, 1, 2, DEFAULTS.focusScale),
+    focusColor: typeof c.focusColor === 'string' && c.focusColor.trim() ? c.focusColor.trim() : DEFAULTS.focusColor,
   };
 }

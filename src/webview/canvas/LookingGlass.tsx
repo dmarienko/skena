@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { labelRest } from './jumpLabels';
 import { sharpSnapshot, snapshotOf } from './nodeSnapshots';
 import { nodeBorderColor } from './palette';
+import { glassSettings } from './glassSettings';
 import type { GlassRect } from './glassLayout';
 
 /** - what leader leader a puts on screen (CanvasView builds it from glassLayout's fisheye) */
@@ -24,7 +25,6 @@ export interface GlassShown {
 const PANE_FILL = 'rgb(2, 5, 9)';
 const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
 const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
-const FOCUS_LINE = 'rgb(255, 72, 72)';
 const NEXT_LINE = 'rgba(64, 255, 150, 0.95)';
 const EDGE_STROKE = 'rgba(0, 200, 255, 0.4)';
 /** - a node at least this big (pane px) gets the glowing frame with corner marks */
@@ -96,6 +96,8 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // - skena.lookingGlass.focusColor
+    const focusLine = glassSettings().focusColor;
     // - the pane: near black over the live canvas, a faint grid, darker away from the focused node
     ctx.fillStyle = PANE_FILL;
     ctx.fillRect(0, 0, W, H);
@@ -131,7 +133,7 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
       const n = nodes.get(r.id);
       if (!n) continue;
       const focused = r.id === shown.focusedId;
-      const line = focused ? FOCUS_LINE : nodeBorderColor(n.type, n.color) ?? '#888';
+      const line = focused ? focusLine : nodeBorderColor(n.type, n.color) ?? '#888';
       const snap = snapshotOf(r.id, n.w, n.h);
       if (snap) {
         ctx.drawImage(snap.picture, r.x, r.y, r.w, r.h);
@@ -221,8 +223,8 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     //   twice for a stronger glow, and long corner marks
     if (focus) {
       ctx.save();
-      ctx.strokeStyle = FOCUS_LINE;
-      ctx.shadowColor = FOCUS_LINE;
+      ctx.strokeStyle = focusLine;
+      ctx.shadowColor = focusLine;
       ctx.shadowBlur = 22;
       ctx.lineWidth = 2.5;
       for (let i = 0; i < 2; i++) ctx.strokeRect(focus.x - 3, focus.y - 3, focus.w + 6, focus.h + 6);

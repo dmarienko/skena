@@ -161,9 +161,9 @@ export function getVimConfig(): VimConfig {
 export function getLookingGlassConfig(): LookingGlassConfig {
   const cfg = vscode.workspace.getConfiguration('skena.lookingGlass');
   return {
-    band:       cfg.get<number>('band') ?? 0.2,
-    startScale: cfg.get<number>('startScale') ?? 0.25,
-    minMarker:  cfg.get<number>('minMarker') ?? 10,
+    reach:      cfg.get<number>('reach') ?? 600,
+    focusScale: cfg.get<number>('focusScale') ?? 1.08,
+    focusColor: cfg.get<string>('focusColor') ?? '#ff4848',
   };
 }
 
