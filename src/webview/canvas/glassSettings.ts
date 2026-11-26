@@ -4,7 +4,7 @@ import { FISHEYE_DEFAULTS } from './glassLayout';
 /** - skena.lookingGlass.*, as the host last sent them, kept in range; read when the looking glass opens and draws */
 export interface GlassSettings { reach: number; focusScale: number; focusColor: string }
 
-const DEFAULTS: GlassSettings = { reach: FISHEYE_DEFAULTS.ring, focusScale: FISHEYE_DEFAULTS.focusBoost, focusColor: '#ff4848' };
+const DEFAULTS: GlassSettings = { reach: FISHEYE_DEFAULTS.ring, focusScale: FISHEYE_DEFAULTS.focusBoost, focusColor: '#00a048' };
 let current: GlassSettings = DEFAULTS;
 
 const within = (v: unknown, lo: number, hi: number, fallback: number): number =>

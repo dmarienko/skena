@@ -398,7 +398,7 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
  * Neighbours on the canvas stay neighbours on the pane; rows and columns bend past the middle rectangle.
  */
 export interface FisheyeOptions { ring: number; core: number; gap: number; crossGap: number; crossScale: number; crossMax: number; cone: number; gapCanvas: number; outer: number; outerFill: number; focusBoost: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.7, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3, cone: 0.35, gapCanvas: 200, outer: 0.8, outerFill: 0.3, focusBoost: 1.08 };
+export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.7, gap: 3, crossGap: 36, crossScale: 0.5, crossMax: 0.3, cone: 0.35, gapCanvas: 200, outer: 0.8, outerFill: 0.3, focusBoost: 1.8 };
 
 export interface Fisheye {
   /** - each node as drawn */
@@ -584,7 +584,13 @@ export function fisheye(nodes: GlassNode[], at: GlassRect & { id?: string }, W: 
     let ux = p[i][0] - cx, uy = p[i][1] - cy;
     const len = Math.hypot(ux, uy) || 1;
     ux /= len; uy /= len;
-    for (let step = 0; step < 400 && onHeld(i); step++) { p[i][0] += ux * 4; p[i][1] += uy * 4; }
+    const inside = () => {
+      p[i][0] = Math.min(W - size[i].w / 2, Math.max(size[i].w / 2, p[i][0]));
+      p[i][1] = Math.min(H - size[i].h / 2, Math.max(size[i].h / 2, p[i][1]));
+    };
+    for (let step = 0; step < 400 && onHeld(i); step++) { p[i][0] += ux * 4; p[i][1] += uy * 4; inside(); }
+    // - held in by the pane's edge: smaller until it is clear
+    for (let k = 0; k < 30 && onHeld(i); k++) { size[i].w *= 0.85; size[i].h *= 0.85; inside(); }
   }
   return { boxes: nodes.map((nd, i) => ({ id: nd.id, x: p[i][0] - size[i].w / 2, y: p[i][1] - size[i].h / 2, w: size[i].w, h: size[i].h })) };
 }

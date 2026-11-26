@@ -2,7 +2,7 @@
   "name": "skena",
   "displayName": "Skena",
   "description": "Visual research canvas for VS Code — renders JSON Canvas files as interactive node graphs with rich content previews, a canvas-aware AI companion (Claude Code, Anthropic, or any OpenAI-compatible backend), and a markdown knowledge vault.",
-  "version": "0.17.151",
+  "version": "0.17.152",
   "publisher": "DmitryMarienko",
   "license": "MIT",
   "repository": {
@@ -368,7 +368,7 @@
         },
         "skena.lookingGlass.focusScale": {
           "type": "number",
-          "default": 1.08,
+          "default": 1.8,
           "minimum": 1,
           "maximum": 2,
           "markdownDescription": "Looking glass: how many times bigger the focused node is drawn than the canvas around it.",
@@ -376,8 +376,8 @@
         },
         "skena.lookingGlass.focusColor": {
           "type": "string",
-          "default": "#ff4848",
-          "markdownDescription": "Looking glass: the colour of the focused node's frame and glow, any CSS colour (`#ff4848`, `gold`, `rgb(255, 72, 72)`).",
+          "default": "#00a048",
+          "markdownDescription": "Looking glass: the colour of the focused node's frame and glow, any CSS colour (`#00a048`, `gold`, `rgb(255, 72, 72)`).",
           "scope": "window"
         },
         "skena.nodePictures": {
