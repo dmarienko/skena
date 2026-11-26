@@ -874,11 +874,15 @@ other edge as stored. An edge passes when `ridersOf` then picks its source for t
 of the target's column (`layoutSection` with `columnX`, those holds and `hangingBelow` of the same
 edges) leaves the target's y where it is.
 
-On load (`markKeepRowOnLoad`): an edge the file stores with no `keepRow` gets `keepRow: true` when
-holding moves nothing. All such edges of a section are tested at once, so the pack sees every hold
-the engine read before this decision. An edge that has the field, `true` or `false`, is left alone.
-Nothing gets `false` on load: an edge that fails keeps no field and is tested again at the next
-load. No save runs for the marks; they reach the file with the next save.
+On load (`markKeepRowOnLoad`): an edge the file stores with no `keepRow`, or with `keepRow: true`, is
+tested: it gets (or keeps) `keepRow: true` when holding moves nothing and its target is already on the
+source's row (a target off the row stays put in a pack, but the next move of the source pulled it onto
+the row). All such edges of a section are
+tested at once, so the pack sees every hold the engine read before this decision. A stored `true` that
+would move its target (the target is off the source's row) becomes `false` (decided by the user
+2026-11-26: such a hold pulled N3 onto W1's row and pushed N2 under it at the next call, on the breaker
+canvas). An edge with no field that fails keeps no field and is tested again at the next load; `false`
+is left alone. No save runs for the marks; they reach the file with the next save.
 - The editor marks when it opens a canvas and when it reloads one from disk (`openedCanvas` in
   `editor-provider.ts`), so the webview and the host's copy hold the same marks. On a reload, a mark
   the editor holds and has not saved yet is kept for an edge the file stores without the field.
@@ -904,8 +908,12 @@ When an edge's sides change: MCP `canvas_update_edge` with a new `fromSide` or `
 again, the same way. When the edge stops holding its target, the target's column packs, as when the
 edge is removed; when it starts, nothing moves. The webview has no path that changes an edge's sides.
 
-A held node the user drags far off its row keeps `keepRow: true`. The call after the drag puts it
-back on the source's row, as before (test 138).
+A held node the user moves (a mouse drop or a keyboard step) lets go of the row: the editor sets
+`keepRow: false` on the edges holding it, unless their source moved with it, before the call after
+the move runs, so the node stays where it was put (decided by the user 2026-11-26: a small drag of N3
+on the breaker canvas, held to W1's row 400 px above, put N3 on that row and pushed N2 under it).
+The engine itself still puts a held node back on its source's row when a call reads the edge as
+holding (test 138).
 
 Tests 133 to 138 hold the rule. 56 of the 132 tests written before it fail without `keepRow: true`
 on their edges. Every right-to-left edge in them now carries it, and the fixture edges are all read

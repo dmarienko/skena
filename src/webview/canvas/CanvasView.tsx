@@ -1322,8 +1322,16 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
    * No history entry here: the drag start / the key press already pushed one for the whole move.
    */
   const runEngineAfterMove = useCallback((movedIds: Iterable<string>, from: Map<string, { x: number; y: number }>, grabbedId?: string) => {
+    const ids = [...movedIds];
+    // - a node the user moves lets go of the row it was held on (§3.5), unless its source moved with it:
+    //   its holding edges get keepRow false, so the call leaves it where it was put
+    const moved = new Set(ids);
+    const lets = (e: CanvasEdge) => e.keepRow === true && moved.has(e.toNode) && !moved.has(e.fromNode);
+    if (canvasRef.current.edges.some(lets)) {
+      canvasRef.current = { ...canvasRef.current, edges: canvasRef.current.edges.map(e => (lets(e) ? { ...e, keepRow: false } : e)) };
+    }
     const lanes = deriveLanes(canvasRef.current.nodes, canvasRef.current.metadata?.sections ?? []);
-    const groups = groupIdsByLane(lanes, movedIds);
+    const groups = groupIdsByLane(lanes, ids);
     for (const moverIds of groups.values()) {
       // - the grabbed node names its own section; the other groups are named by any mover in them
       const grabbed = grabbedId !== undefined && moverIds.includes(grabbedId) ? grabbedId : moverIds[0];

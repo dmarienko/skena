@@ -768,11 +768,11 @@ test('canvas_update_edge that turns a held edge downward releases the target', a
   assert.equal(read(p).edges[0].keepRow, false);
 });
 
-test('canvas_update_edge with a label and the sides already stored moves nothing and keeps keepRow', async () => {
+test('canvas_update_edge with a label and the sides already stored moves nothing; a hold off its row is let go on read (user, 2026-11-26)', async () => {
   const p = fresh('anchor-same-sides');
   await anchorFixture(p);
   const d = read(p);
-  // - E8 sits off E6's row, so testing keepRow again would give false and release it
+  // - E8 sits off E6's row: the read lets the stored hold go (it would pull E8 onto E6's row)
   d.nodes = d.nodes.map(n => (n.nodeLabel === 'E8' ? { ...n, y: 1500 } : n));
   d.edges = [{ id: 'held', fromNode: 'code-6', fromSide: 'right', toNode: 'code-8', toSide: 'left', toEnd: 'arrow', keepRow: true }];
   writeFileSync(p, JSON.stringify(d, null, 2));
@@ -781,11 +781,11 @@ test('canvas_update_edge with a label and the sides already stored moves nothing
   console.log(`--- canvas_update_edge label + same sides ---\n${out}\n---`);
   assert.equal(out.includes('moved'), false, out);
   assert.deepEqual(pick(read(p), 'E8'), [800, 1500]);
-  assert.equal(read(p).edges[0].keepRow, true);
+  assert.equal(read(p).edges[0].keepRow, false);
   assert.equal(read(p).edges[0].label, 'then');
 });
 
-test('an MCP write keeps keepRow as stored, and writes the keepRow markKeepRowOnLoad gives an edge that has none', async () => {
+test('an MCP write keeps keepRow false, lets go a true whose target is off the row, and marks an edge that has none', async () => {
   const p = fresh('keep-row-survives');
   await anchorFixture(p);
   const d = read(p);
@@ -798,7 +798,7 @@ test('an MCP write keeps keepRow as stored, and writes the keepRow markKeepRowOn
   ];
   writeFileSync(p, JSON.stringify(d, null, 2));
   await call('canvas_update_edge', { canvasPath: p, ref: 'off', label: 'x' });
-  assert.deepEqual(read(p).edges.map(e => [e.id, e.keepRow]), [['on-row', true], ['off', false], ['held-off-row', true]]);
+  assert.deepEqual(read(p).edges.map(e => [e.id, e.keepRow]), [['on-row', true], ['off', false], ['held-off-row', false]]);
 });
 
 test('canvas_read and canvas_list name a code cell\'s output, and the output\'s code cell', async () => {

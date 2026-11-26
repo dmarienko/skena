@@ -2234,12 +2234,13 @@ test('on load an edge with no keepRow gets true where holding moves nothing; H3 
     assert.equal(withKeepRow.markKeepRowOnLoad(data.nodes, data.metadata.sections, all), all);
   }
   // - H4 loses N7 held to N24, N11 held to N26 and N29 held to N9: a pack of their column moves each off
-  //   that row
-  assert.deepEqual(kept, { H3: '8 of 8', H4: '12 of 15' });
+  //   that row. Since 2026-11-26 (user) a hold is marked only with its target already on the source's row:
+  //   H3 loses 3 and H4 3 more whose targets sit off the row, which the next move of the source pulled onto it
+  assert.deepEqual(kept, { H3: '5 of 8', H4: '9 of 15' });
 });
 
 // 137
-test('on load an edge that has keepRow keeps it, true or false', () => {
+test('on load keepRow false stays; keepRow true stays only where the hold moves nothing (user, 2026-11-26)', () => {
   const data = fixture('H4');
   const marked = withKeepRow.markKeepRowOnLoad(data.nodes, data.metadata.sections, data.edges);
   const heldIds = new Set(data.edges.filter(e => holdsOf(data, [{ ...e, keepRow: true }]).length).map(e => e.id));
@@ -2249,21 +2250,26 @@ test('on load an edge that has keepRow keeps it, true or false', () => {
   const stored = data.edges.map(e => (e.id === on.id ? { ...e, keepRow: false } : e.id === off.id ? { ...e, keepRow: true } : e));
   const again = withKeepRow.markKeepRowOnLoad(data.nodes, data.metadata.sections, stored);
   assert.equal(again.find(e => e.id === on.id).keepRow, false);
-  assert.equal(again.find(e => e.id === off.id).keepRow, true);
+  // - holding `off` would move its target: a stored true is let go, so no later call pulls the target there
+  assert.equal(again.find(e => e.id === off.id).keepRow, false);
+  // - a stored true that holds where the target is stays true
+  const kept = withKeepRow.markKeepRowOnLoad(data.nodes, data.metadata.sections, data.edges.map(e => (e.id === on.id ? { ...e, keepRow: true } : e)));
+  assert.equal(kept.find(e => e.id === on.id).keepRow, true);
   // - a file written by a webview save, read back: the fields are what was saved
   const saved = JSON.parse(JSON.stringify({ ...data, edges: stored }));
   assert.deepEqual(withKeepRow.markKeepRowOnLoad(saved.nodes, saved.metadata.sections, saved.edges).map(e => e.keepRow), again.map(e => e.keepRow));
 });
 
 // 138
-test('a held node dragged far off its row keeps the link: the call puts it back, and a load keeps keepRow', () => {
+test('a held node off its row: the engine still puts it back while the edge holds, and a load lets the edge go', () => {
   const edges = [{ ...edgeTo('S', 'T'), keepRow: true }];
   const nodes = [code('S', 0, 0), note('T', 800, 2000, 700, 300)];
   const draggedFrom = new Map([['T', { x: 800, y: 0 }]]);
-  // - a canvas saved right after the drag, before any call, and opened again
+  assert.deepEqual(layoutSection(nodes, { moverIds: ['T'], draggedFrom, riders: ridersOf(nodes, edges), hanging: hangingBelow(nodes, edges, draggedFrom) }), { T: { x: 800, y: 0 } });
+  // - a canvas saved off the row and opened again: the hold would move T, so it is let go and nothing moves
   const reopened = withKeepRow.markKeepRowOnLoad(nodes.map(n => ({ ...n, width: n.w, height: n.h })), [{ id: 's', y: 0, createdAt: 0 }], edges);
-  assert.equal(reopened, edges);
-  assert.deepEqual(layoutSection(nodes, { moverIds: ['T'], draggedFrom, riders: ridersOf(nodes, reopened), hanging: hangingBelow(nodes, reopened, draggedFrom) }), { T: { x: 800, y: 0 } });
+  assert.equal(reopened[0].keepRow, false);
+  assert.deepEqual(layoutSection(nodes, { moverIds: ['T'], riders: ridersOf(nodes, reopened), hanging: hangingBelow(nodes, reopened) }), {});
 });
 
 // 139

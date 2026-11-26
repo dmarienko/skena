@@ -255,20 +255,33 @@ export function keepRowOf(nodes: EngineNode[], edges: HoldEdge[], edge: HoldEdge
 }
 
 /**
- * What §3.5 gives a canvas as it is opened: an edge the file stores with no `keepRow` gets
- * `keepRow: true` where holding its target moves nothing, all such edges read as holding at once,
- * section by section. An edge that has the field keeps it, and nothing gets `false` here. A canvas
- * with no sections is read as one. Returns `edges` itself when no edge changes.
+ * What §3.5 gives a canvas as it is opened: an edge the file stores with no `keepRow`, or with
+ * `keepRow: true`, is tested, all such edges read as holding at once, section by section. One that can
+ * hold its target where it is, with the target on the source's row, gets (or keeps) `keepRow: true`; a stored `true` that would move its target
+ * onto the source's row (the target is off that row: moved by the user before, or pushed by a node above
+ * it that grew) becomes `false`, so no later call pulls the target there and pushes its column around.
+ * An edge with no field that fails keeps no field. `false` is left alone. A canvas with no sections is
+ * read as one. Returns `edges` itself when no edge changes.
  */
 export function markKeepRowOnLoad<E extends HoldEdge>(nodes: CanvasShapedNode[], sections: SectionLane[], edges: E[]): E[] {
-  const tested = new Set(edges.filter(e => e.keepRow === undefined).map(e => e.id));
+  const tested = new Set(edges.filter(e => e.keepRow === undefined || e.keepRow === true).map(e => e.id));
   if (tested.size === 0) return edges;
   const groups = sections.length ? deriveLanes(nodes, sections).map(l => new Set(l.memberIds)) : [new Set(nodes.map(n => n.id))];
   const keep = new Set<string>();
   for (const ids of groups) {
-    for (const id of holdsInPlace(toEngineNodes(nodes.filter(n => ids.has(n.id))), edges, tested)) keep.add(id);
+    const section = toEngineNodes(nodes.filter(n => ids.has(n.id)));
+    const map = byId(section);
+    for (const id of holdsInPlace(section, edges, tested)) {
+      // - a held target off its source's row stays put in a pack, but the next call that moves the source
+      //   pulls it onto the row: only a target already on it is held
+      const e = edges.find(x => x.id === id)!;
+      const source = map.get(ridersOf(section, [{ ...e, keepRow: true }]).get(e.toNode) ?? '');
+      const target = map.get(e.toNode);
+      if (source && target && snapGrid(source.y) === snapGrid(target.y)) keep.add(id);
+    }
   }
-  return keep.size ? edges.map(e => (keep.has(e.id) ? { ...e, keepRow: true } : e)) : edges;
+  const next = (e: E): E => (e.keepRow === undefined && keep.has(e.id) ? { ...e, keepRow: true } : e.keepRow === true && !keep.has(e.id) ? { ...e, keepRow: false } : e);
+  return edges.some(e => next(e) !== e) ? edges.map(next) : edges;
 }
 
 /**
