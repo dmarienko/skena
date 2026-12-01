@@ -6,6 +6,7 @@
  */
 
 import type { HighlighterCore } from 'shiki/core';
+import { decodeEntities } from './htmlEntities';
 
 export const FACTORS_THEME = {
   name: 'factors',
@@ -31,15 +32,8 @@ export const FACTORS_THEME = {
 export const MARKDOWN_CODE_LANGS = ['python', 'javascript', 'typescript', 'bash', 'json', 'yaml', 'sql', 'rust', 'go', 'markdown'];
 const ALIAS: Record<string, string> = { sh: 'bash', zsh: 'bash', shell: 'bash', py: 'python', ts: 'typescript', js: 'javascript', yml: 'yaml', md: 'markdown', rs: 'rust', golang: 'go' };
 
-// - the host escapes code content; undo it to recover the source shiki will re-highlight
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'")
-    .replace(/&amp;/g, '&');   // - last, so &amp;lt; → &lt;
-}
-
-// - matches a fenced code block emitted by the host markdown pipeline
+// - matches a fenced code block emitted by the host markdown pipeline; its text is escaped (decodeEntities
+//   recovers the source shiki highlights again)
 const CODE_RE = /<pre><code class="[^"]*\blanguage-([\w+-]+)[^"]*">([\s\S]*?)<\/code><\/pre>/g;
 
 /** - true when `html` has a fenced block with a language */

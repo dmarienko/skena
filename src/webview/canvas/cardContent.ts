@@ -1,5 +1,6 @@
 import type { CanvasNode, CellNode } from '../../shared/types';
 import { CARD_CODE_BORDER, nodeBorderColor } from './palette';
+import { decodeEntities } from '../../shared/htmlEntities';
 
 // - a card body shows at most this many lines
 export const CARD_LINES = 3;
@@ -98,13 +99,6 @@ export function firstHeading(text: string): string | undefined {
 
 // - ends of blocks a browser starts a new line after
 const BLOCK_END = /<\/(p|div|tr|li|h[1-6]|table|thead|tbody|ul|ol|blockquote)>|<br\s*\/?>/gi;
-
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#x27;/g, "'")
-    .replace(/&amp;/g, '&');
-}
 
 /**
  * The lines of text an html output shows, tags removed, blank lines dropped. Inside `<pre>` the
