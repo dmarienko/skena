@@ -568,6 +568,26 @@ test('57. a neighbouring-band node more than one grid gap to the side is not a f
   assert.equal(findNearestNode(gapN3, 'down', gapCtx), null);
 });
 
+// - the dart canvas, E23 and its neighbours as they stand: C2 is the only node left of E23 sharing any of its
+//   rows, 9100 px away; E22 sits one grid up, 100 px away
+const E23 = { id: 'E23', x: 11900, y: 2800, w: 700, h: 100 };
+const dartLeft = [E23,
+  { id: 'C2', x: 1600, y: 2500, w: 1200, h: 800 }, { id: 'E22', x: 11200, y: 2600, w: 600, h: 100 },
+  { id: 'E18', x: 10100, y: 2200, w: 1000, h: 600 }, { id: 'E20', x: 10100, y: 2900, w: 1000, h: 100 },
+  { id: 'C19', x: 11200, y: 2200, w: 300, h: 200 }, { id: 'C18', x: 11200, y: 3100, w: 600, h: 300 }];
+
+test('57a. a node just off the row beats one in the row across the canvas', () => {
+  assert.equal(findNearestNode(E23, 'left', { nodes: dartLeft, edges: [], lanes: [lane('S1', 0)] }), 'E22');
+});
+
+test('57b. a node in the row still beats a nearer one off it when it is not far', () => {
+  const from = { id: 'f', x: 2000, y: 1000, w: 700, h: 100 };
+  const off = { id: 'off', x: 1200, y: 800, w: 700, h: 100 };
+  const row = x => ({ id: 'row', x, y: 1000, w: 700, h: 200 });
+  assert.equal(findNearestNode(from, 'left', { nodes: [from, off, row(800)], edges: [], lanes: [lane('S1', 0)] }), 'row');
+  assert.equal(findNearestNode(from, 'left', { nodes: [from, off, row(0)], edges: [], lanes: [lane('S1', 0)] }), 'off');
+});
+
 // - revealPan: a box taller or wider than the usable area used to get its overflowing edge (bottom
 //   or right) aligned, which pushed the near edge (top or left) out of view. The near edge should
 //   land at the margin instead, whichever side the box started on.
