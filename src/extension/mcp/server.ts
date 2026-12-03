@@ -48,6 +48,7 @@ import { postExport } from './exportRequest';
 import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
+import { markRunEnd } from '../../shared/runEnd';
 
 // - "port:token" from the host (SKENA_RUN_IPC) → the 127.0.0.1 relay for live agent-run output
 function parseRunIpc(raw: string | undefined): { port: number; token: string } | null {
@@ -1300,7 +1301,7 @@ async function runCellCore(
   const hostOwns = startRes.handled;
   const owned    = ownedOutputId(d.nodes, d.edges, cell);
   const outId    = hostOwns ? (startRes.outputNodeId ?? owned ?? uid()) : (owned ?? uid());
-  if (!hostOwns) { cell.lastStatus = 'running'; await writeCanvas(p, d); }
+  if (!hostOwns) { cell.lastStatus = 'running'; cell.lastRun = Date.now(); await writeCanvas(p, d); }
 
   // - the engine's slot for this cell's output: its pair's output column, the cell's y. The fallback
   //   covers a canvas with no sections; a code cell inside one is always in a column.
@@ -1343,8 +1344,7 @@ async function runCellCore(
     if (hostOwns) {
       await persistViaHost(ipc, p, { phase: 'done', cellNodeId: cell.id, kernelNodeId: kernel.id, kernelId, outputNodeId: outId, status: 'error', output: null });
     } else {
-      cell.lastStatus = 'error';
-      cell.lastRun    = Date.now();
+      markRunEnd(cell, 'error');
       await writeCanvas(p, d);
     }
     return { status: 'error', outLabel: '(error)', streamText: '', moved: [], capped: false, error: e instanceof Error ? e.message : String(e) };
@@ -1372,8 +1372,8 @@ async function runCellCore(
     outLabel        = hasOutput ? outId : '(no output)';
   } else {
     // - before the engine: it replaces every node it moves, and this cell may be one of them
-    cell.lastStatus = out.status === 'error' ? 'error' : 'ok';
-    cell.lastRun    = Date.now();
+    markRunEnd(cell, out.status === 'error' ? 'error' : 'ok');
+    const ended = { lastRun: cell.lastRun, lastTook: cell.lastTook };
     const before = geomOf(d);
     let own = new Map<string, number>();
     if (hasOutput) {
@@ -1408,8 +1408,8 @@ async function runCellCore(
     // - deterministic final frame so the result doesn't depend on the (racy) soft-reload winning
     if (ipc) {
       const message = hasOutput
-        ? { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, kernelNodeId: kernel.id, kernelId, source: 'mcp', outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' }, edge: outEdge }
-        : { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, kernelNodeId: kernel.id, kernelId, source: 'mcp' };
+        ? { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' }, edge: outEdge }
+        : { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp' };
       void fetch(`http://127.0.0.1:${ipc.port}/delta`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-skena-token': ipc.token },
@@ -1418,7 +1418,7 @@ async function runCellCore(
     }
   }
 
-  return { status: cell.lastStatus, outLabel, moved, capped: report.capped === true, streamText: out.streamText, error: out.error };
+  return { status: out.status === 'error' ? 'error' : 'ok', outLabel, moved, capped: report.capped === true, streamText: out.streamText, error: out.error };
 }
 
 // - resolve kernelRef against a KernelRecord (by id or displayName) or a kernel node (label or id)

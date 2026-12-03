@@ -273,6 +273,10 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   // - while it runs: when the run started (the host's mark, CodeNode.lastRun) and how long it has run,
   //   the clock ticking once a second only while it runs
   const runStart = isRunning && typeof node.lastRun === 'number' ? node.lastRun : null;
+  // - after a run (ok or error): when it started and how long it took, kept on the cell (CodeNode.lastTook)
+  const took = !isRunning && (node.lastStatus === 'ok' || node.lastStatus === 'error') && typeof node.lastRun === 'number' && typeof node.lastTook === 'number'
+    ? { start: node.lastRun - node.lastTook, ms: node.lastTook }
+    : null;
   const [clockNow, setClockNow] = useState(() => Date.now());
   useEffect(() => {
     if (runStart === null) return;
@@ -713,11 +717,16 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
           )}
           <span style={HEAD_TEXT}>{node.language ?? 'python'}</span>
           {runStart !== null && (
-            <span title={`started ${new Date(runStart).toLocaleString()}`} style={{ ...HEAD_TEXT, marginLeft: 'auto' }}>
+            <span title={`started ${new Date(runStart).toLocaleString()}`} style={{ ...HEAD_TEXT, ...RUNNING_CLOCK, marginLeft: 'auto' }}>
               {clockTime(runStart)} · {runningFor(clockNow - runStart)}
             </span>
           )}
-          <span title={status ?? ''} style={{ marginLeft: runStart !== null ? 0 : 'auto', color: status === 'error' ? '#e5484d' : borderColor, fontSize: 14 }}>{glyph}</span>
+          {took !== null && (
+            <span title={`started ${new Date(took.start).toLocaleString()}, took ${tookFor(took.ms)}`} style={{ ...HEAD_TEXT, marginLeft: 'auto' }}>
+              {clockTime(took.start)} · {tookFor(took.ms)}
+            </span>
+          )}
+          <span title={status ?? ''} style={{ marginLeft: runStart !== null || took !== null ? 0 : 'auto', color: status === 'error' ? '#e5484d' : borderColor, fontSize: 14 }}>{glyph}</span>
         </div>
         {/* - one box for the editor and the preview. The preview always fills it absolutely, so laying
             it over the editor while the editor is being created changes nothing about its own box (its
@@ -855,6 +864,9 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
 // - the header's words, the language and the run clock, in one face
 const HEAD_TEXT: React.CSSProperties = { fontFamily: 'var(--vscode-font-family)', fontSize: 12, opacity: 0.8, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
+// - the clock while the cell runs: reddish and glowing, as the line under the header moves
+const RUNNING_CLOCK: React.CSSProperties = { color: '#ff6b6b', opacity: 1, textShadow: '0 0 6px rgba(255, 90, 90, 0.75)' };
+
 // - a run's start as the clock shows it, 14:32:05
 const clockTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 // - how long a run has gone: 0:07, 12:40, 1:05:09
@@ -864,5 +876,7 @@ function runningFor(ms: number): string {
   const two = (v: number) => String(v).padStart(2, '0');
   return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
 }
+// - how long a finished run took: 0.42s, 7.3s under a minute, else as the running clock counts
+const tookFor = (ms: number) => (ms < 60_000 ? `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)}s` : runningFor(ms));
 
 export const CodeNodeComponent = memo(CodeNodeInner);

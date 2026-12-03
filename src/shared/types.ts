@@ -154,6 +154,8 @@ export interface CodeNode extends CanvasNodeBase {
   outputNodeId?: string;
   /** - ms timestamp: while `lastStatus` is 'running', when that run started; after it, when it ended */
   lastRun?: number;
+  /** - ms the last finished run took, from its running mark to its end (shared/runEnd.ts) */
+  lastTook?: number;
   lastStatus?: 'ok' | 'error' | 'running';
 }
 
@@ -637,7 +639,8 @@ export interface MsgRunOutput {
   type:         'runOutput';
   codeNodeId:   string;
   lastStatus:   'ok' | 'error' | 'running';   // - 'running' = a mid-run live delta (UI-only, not persisted)
-  lastRun?:     number;   // - on the delta that marks the run started: when it started (CodeNode.lastRun)
+  lastRun?:     number;   // - on the delta that marks the run started: when it started; on the end: when it ended (CodeNode.lastRun)
+  lastTook?:    number;   // - on the end: how long the run took (CodeNode.lastTook)
   kernelNodeId: string;   // - a KernelRecord id or a kernel node id
   kernelId?:    string;
   outputNode?:  CellNode;    // - present when the run produced output (upsert by id)

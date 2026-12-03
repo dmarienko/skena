@@ -102,6 +102,7 @@ import { youtubeId, YOUTUBE_NODE } from '../shared/youtube';
 import { findDefinitions, showDefinitions } from './definition/goToDefinition';
 import { findReferences } from './definition/findReferences';
 import { failureReason } from '../shared/findReferences';
+import { markRunEnd } from '../shared/runEnd';
 
 // - a host step or message slower than this is logged to the Skena channel
 const SLOW_MS = 250;
@@ -1720,8 +1721,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         if (!cn) return null;   // - cell deleted mid-run
         const kn = kernelById(c, payload.kernelNodeId);
         if (kn && payload.kernelId !== kn.kernelId) kn.kernelId = payload.kernelId;
-        cn.lastStatus = payload.status ?? 'ok';
-        cn.lastRun    = Date.now();
+        markRunEnd(cn, payload.status ?? 'ok');
+        // - read now: the layout below may replace the node
+        const ended = { lastRun: cn.lastRun, lastTook: cn.lastTook };
         let outputNode: CellNode | undefined;
         let edge:       CanvasEdge | undefined;
         if (payload.output) {
@@ -1754,12 +1756,12 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             c.edges.push(edge);
           }
         }
-        return { outputNode, edge };
+        return { outputNode, edge, ...ended };
       }, { step: res => res !== null });
       if (!r.result) return { handled: true };
-      const { outputNode, edge } = r.result;
+      const { outputNode, edge, lastRun, lastTook } = r.result;
       send({
-        type: 'runOutput', codeNodeId: payload.cellNodeId, lastStatus: payload.status ?? 'ok',
+        type: 'runOutput', codeNodeId: payload.cellNodeId, lastStatus: payload.status ?? 'ok', lastRun, lastTook,
         kernelNodeId: payload.kernelNodeId, kernelId: payload.kernelId, source: 'host',
         ...(outputNode ? { outputNode } : {}),
         ...(edge ? { edge } : {}),
@@ -1860,7 +1862,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       status: 'ok' | 'error',
       output: { format: 'markdown' | 'image' | 'html' | 'plotly'; content: string } | null,
       presetId?: string,
-    ): Promise<{ outputNode?: CellNode; edge?: CanvasEdge } & Step> => {
+    ): Promise<{ outputNode?: CellNode; edge?: CanvasEdge; lastRun?: number; lastTook?: number } & Step> => {
       const r = await commit(c => applyRun(c, status, output, presetId), { step: res => res !== null });
       if (!r.result) return {};
       return { ...r.result, ...r.step };
@@ -1870,12 +1872,13 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       status: 'ok' | 'error',
       output: { format: 'markdown' | 'image' | 'html' | 'plotly'; content: string } | null,
       presetId?: string,
-    ): { outputNode?: CellNode; edge?: CanvasEdge } | null => {
+    ): { outputNode?: CellNode; edge?: CanvasEdge; lastRun?: number; lastTook?: number } | null => {
       const cn = c.nodes.find(n => n.id === msg.cellNodeId && n.type === 'code') as CodeNode | undefined;
       if (!cn) return null;                       // - cell deleted mid-run
       // - the code that ran was written with the running mark; an edit made during the run is kept
-      cn.lastStatus = status;
-      cn.lastRun    = Date.now();
+      markRunEnd(cn, status);
+      // - read now: the layout below replaces the node it moves
+      const ended = { lastRun: cn.lastRun, lastTook: cn.lastTook };
       const k = kernelById(c, kernel.id);
       if (k && kernelId !== k.kernelId) k.kernelId = kernelId;   // - reuse this kernel next run
       if (k && spec && !k.spec) k.spec = spec;                   // - healed from the server's specs, see below
@@ -1915,7 +1918,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           c.edges.push(edge);
         }
       }
-      return { outputNode, edge };
+      return { outputNode, edge, ...ended };
     };
 
     // - relaunch the SAME environment on a restart via the kernel's kernelspec. Older kernel nodes
