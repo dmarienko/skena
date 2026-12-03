@@ -691,12 +691,15 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
             - Fixed height: the status glyphs (✓ ✗) and the ■ button come from different fonts, and
               a height taken from their line boxes moved the editor below whenever the status changed */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 40px 3px 14px', fontSize: 12, borderBottom: `1px solid ${borderColor}`, height: 24, boxSizing: 'border-box', flexShrink: 0, overflow: 'hidden' }}>
-          <button
-            onClick={e => { e.stopPropagation(); run(); }}
-            disabled={!bound}
-            title={bound ? 'Run on bound kernel (Shift+Enter)' : 'Connect this cell to a kernel node, or bind a kernel to its section, to run'}
-            style={{ cursor: bound ? 'pointer' : 'not-allowed', background: 'transparent', border: 'none', color: bound ? borderColor : '#6b7280', fontSize: 13, padding: 0 }}
-          >▶</button>
+          {/* - ▶ while idle, ■ while running: the one button the cell's state allows */}
+          {!isRunning && (
+            <button
+              onClick={e => { e.stopPropagation(); run(); }}
+              disabled={!bound}
+              title={bound ? 'Run on bound kernel (Shift+Enter)' : 'Connect this cell to a kernel node, or bind a kernel to its section, to run'}
+              style={{ cursor: bound ? 'pointer' : 'not-allowed', background: 'transparent', border: 'none', color: bound ? borderColor : '#6b7280', fontSize: 13, padding: 0 }}
+            >▶</button>
+          )}
           {isRunning && (
             <button
               onClick={e => { e.stopPropagation(); interrupt(false); }}
@@ -704,9 +707,9 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
               style={{ cursor: 'pointer', background: 'transparent', border: 'none', color: '#e5484d', fontSize: 12, padding: 0, lineHeight: 1 }}
             >■</button>
           )}
-          <span style={{ opacity: 0.7 }}>{node.language ?? 'python'}</span>
+          <span style={HEAD_TEXT}>{node.language ?? 'python'}</span>
           {runStart !== null && (
-            <span title={`started ${new Date(runStart).toLocaleString()}`} style={{ marginLeft: 'auto', opacity: 0.85, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+            <span title={`started ${new Date(runStart).toLocaleString()}`} style={{ ...HEAD_TEXT, marginLeft: 'auto' }}>
               {clockTime(runStart)} · {runningFor(clockNow - runStart)}
             </span>
           )}
@@ -844,6 +847,9 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   );
 }
 
+
+// - the header's words, the language and the run clock, in one face
+const HEAD_TEXT: React.CSSProperties = { fontFamily: 'var(--vscode-font-family)', fontSize: 12, opacity: 0.8, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' };
 
 // - a run's start as the clock shows it, 14:32:05
 const clockTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
