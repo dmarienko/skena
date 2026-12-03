@@ -92,7 +92,8 @@ function bestOf(from: NavNode, dir: NavDir, horiz: boolean, nodes: NavNode[], sc
  * only for the next section in `dir` that shows a node (a folded or empty one is passed over), where
  * the same two passes run; nothing there means no move, never a section beyond it, unless
  * `skipSections` is set: then on to the next section that way with a node in reach. With `anyLast`, when
- * nothing is found that way, any shown node that lies that way, by navScore, in any section.
+ * nothing is found that way, any shown node that lies that way, more that way than across (within 45 degrees,
+ * centre to centre), by navScore, in any section.
  */
 export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): string | null {
   const horiz = dir === 'left' || dir === 'right';
@@ -139,7 +140,14 @@ export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): st
 
   const anywhere = (): string | null => {
     if (!ctx.anyLast) return null;
-    const ahead = shown.filter(n => inDir(boxDelta(from, n, dir).gap));
+    // - only a node that lies more that way than across (within 45 degrees, centre to centre): a node far to
+    //   the side is not 'down' from here, and the glass would carry it into the cross from where it is drawn
+    const fx = from.x + from.w / 2, fy = from.y + from.h / 2;
+    const facing = (n: NavNode) => {
+      const dx = n.x + n.w / 2 - fx, dy = n.y + n.h / 2 - fy;
+      return horiz ? Math.abs(dx) >= Math.abs(dy) : Math.abs(dy) >= Math.abs(dx);
+    };
+    const ahead = shown.filter(n => inDir(boxDelta(from, n, dir).gap) && facing(n));
     return bestOf(from, dir, horiz, ahead, n => navScore(from, n, dir));
   };
   const own = inLane(fromLane);

@@ -88,12 +88,24 @@ test('9c. with skipSections (the looking glass) j passes a section with nothing 
 });
 
 test('9d. with anyLast (the looking glass) a key with nothing in reach still goes to the best node that way', () => {
-  const nodes = [FE_N16, FE_PR];
+  // - Q lies down and to the left, more down than left; PR far to the left, more left than down
+  const Q = { id: 'Q', x: 4000, y: 9000, w: 700, h: 300 };
+  const nodes = [FE_N16, FE_PR, Q];
   assert.equal(findNearestNode(FE_N16, 'down', { nodes, lanes: FE_LANES, skipSections: true }), null);
-  assert.equal(findNearestNode(FE_N16, 'down', { nodes, lanes: FE_LANES, skipSections: true, anyLast: true }), 'PR');
+  assert.equal(findNearestNode(FE_N16, 'down', { nodes, lanes: FE_LANES, skipSections: true, anyLast: true }), 'Q');
   assert.equal(findNearestNode(FE_N16, 'left', { nodes, lanes: FE_LANES, anyLast: true }), 'PR');
   // - nothing at all that way: still no move
   assert.equal(findNearestNode(FE_N16, 'up', { nodes, lanes: FE_LANES, skipSections: true, anyLast: true }), null);
+});
+
+test('9e. anyLast takes only a node within 45 degrees of the key\'s direction (dart canvas: C7 is not below E20)', () => {
+  const E20 = { id: 'E20', x: 10100, y: 2800, w: 1000, h: 100 };
+  const C7 = { id: 'C7', x: 1600, y: 3800, w: 1100, h: 400 };
+  const lanes = [{ id: 's', y: 0, createdAt: 0 }];
+  assert.equal(findNearestNode(E20, 'down', { nodes: [E20, C7], lanes, skipSections: true, anyLast: true }), null);
+  assert.equal(findNearestNode(E20, 'left', { nodes: [E20, C7], lanes, skipSections: true, anyLast: true }), 'C7');
+  const below = { id: 'B', x: 9000, y: 5000, w: 600, h: 300 };
+  assert.equal(findNearestNode(E20, 'down', { nodes: [E20, C7, below], lanes, skipSections: true, anyLast: true }), 'B');
 });
 
 // - measured on test/H4.canvas: one column, an edge from the top node straight to the bottom one
