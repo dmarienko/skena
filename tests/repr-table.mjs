@@ -66,8 +66,21 @@ test('a tuple of arrays: a table each', () => {
   assert.equal((html.match(/<table/g) ?? []).length, 2);
 });
 
+test('a dict: its keys and values; a container inside shown as its text on one line', () => {
+  assert.deepEqual(rows(reprTable("{'ret': 130.66683878101853,\n 'sharpe': 2.8938820335542053,\n 'dd': 6.592740109851358,\n 'cagr': 15.230061105007199}")), [
+    ['th:ret', 'td:130.66683878101853'], ['th:sharpe', 'td:2.8938820335542053'], ['th:dd', 'td:6.592740109851358'], ['th:cagr', 'td:15.230061105007199'],
+  ]);
+  assert.deepEqual(rows(reprTable("{'a': [1, 2,\n       3],\n 'b': {'x': 1}, 2: None}")), [['th:a', 'td:[1, 2, 3]'], ['th:b', "td:{'x': 1}"], ['th:2', 'td:None']]);
+  assert.deepEqual(rows(reprTable("{'k:1': 'it\\'s', 'ts': Timestamp('2024-01-01 10:00:00')}")), [['th:k:1', "td:it's"], ['th:ts', "td:Timestamp('2024-01-01 10:00:00')"]]);
+});
+
+test('a list or tuple: its items numbered', () => {
+  assert.deepEqual(rows(reprTable("[1, 'two', None]")), [['th:0', 'td:1'], ['th:1', 'td:two'], ['th:2', 'td:None']]);
+  assert.deepEqual(rows(reprTable('(1.5, (2, 3))')), [['th:0', 'td:1.5'], ['th:1', 'td:(2, 3)']]);
+});
+
 test('anything else stays text', () => {
-  for (const t of ["{'ret': 53.8, 'sharpe': 1.9}", '<Axes: >', 'Series([], dtype: int64)', 'array([[[0, 1],\n        [2, 3]],\n\n       [[4, 5],\n        [6, 7]]])', 'np.float64(1.5)', '42', 'hello\nworld']) {
+  for (const t of ['{1, 2}', '{}', '[]', 'Point(x=1, y=2)', "'text'", '<Axes: >', 'Series([], dtype: int64)', 'array([[[0, 1],\n        [2, 3]],\n\n       [[4, 5],\n        [6, 7]]])', 'np.float64(1.5)', '42', 'hello\nworld']) {
     assert.equal(reprTable(t), null, t);
   }
 });

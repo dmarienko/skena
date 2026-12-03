@@ -2,7 +2,8 @@
  * A pandas Series or numpy array result (a cell's text/plain output) as an HTML table in pandas' own DataFrame
  * markup (`<table class="dataframe">`), so an output cell shows it the way it shows a DataFrame. A Series: its
  * index and values, its name over the values, the dtype line under the table. An array: a 1-D one as a column, a
- * 2-D one as a grid, row and column numbers in the headers; a tuple or list of arrays, one table each.
+ * 2-D one as a grid, row and column numbers in the headers; a tuple or list of arrays, one table each. A dict:
+ * its keys and values; a list or tuple: its items numbered; a container inside either shown as its text.
  * Anything else, or a repr that does not read cleanly: null, and the caller keeps the text.
  */
 
@@ -198,8 +199,91 @@ export function arrayTables(text: string): string | null {
   return parts.length > 0 ? parts.join('') : null;
 }
 
-/** - a Series or array repr as tables; null for any other text */
+/** - a value of a Python repr: a dict's pairs or a list's or tuple's items when it is one, and its text */
+interface Literal { text: string; kind?: 'dict' | 'list' | 'tuple' | 'set'; items?: Literal[]; pairs?: [Literal, Literal][] }
+
+/** - reads a whole Python repr; null when it is not one value or does not read cleanly */
+function readLiteral(src: string): Literal | null {
+  let i = 0;
+  const ws = () => { while (i < src.length && /\s/.test(src[i])) i++; };
+  const CLOSE: Record<string, string> = { '{': '}', '[': ']', '(': ')' };
+  // - IPython breaks a long repr between items; the text of a nested one is put back on one line
+  const textOf = (from: number) => src.slice(from, i).replace(/\n\s*/g, ' ').trim();
+  const value = (stops: string): Literal | null => {
+    ws();
+    const from = i;
+    const open = src[i];
+    if (open in CLOSE) {
+      const close = CLOSE[open];
+      i++;
+      const items: Literal[] = [], pairs: [Literal, Literal][] = [];
+      for (;;) {
+        ws();
+        if (src[i] === close) { i++; break; }
+        const k = value(open === '{' ? ',:}' : `,${close}`);
+        if (!k) return null;
+        ws();
+        if (open === '{' && src[i] === ':') {
+          i++;
+          const v = value(',}');
+          if (!v) return null;
+          pairs.push([k, v]);
+          ws();
+        } else items.push(k);
+        if (src[i] === ',') { i++; continue; }
+        if (src[i] === close) { i++; break; }
+        return null;
+      }
+      if (open === '{' && pairs.length > 0 && items.length > 0) return null;
+      const kind = open === '[' ? 'list' : open === '(' ? 'tuple' : pairs.length > 0 || items.length === 0 ? 'dict' : 'set';
+      return { text: textOf(from), kind, items, pairs };
+    }
+    // - anything else: up to a stop outside quotes and brackets of its own (`Timestamp('2024-01-01 10:00')`)
+    let depth = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === "'" || ch === '"') {
+        let j = i + 1;
+        while (j < src.length && src[j] !== ch) j += src[j] === '\\' ? 2 : 1;
+        if (j >= src.length) return null;
+        i = j + 1;
+        continue;
+      }
+      if (depth === 0 && stops.includes(ch)) break;
+      if (ch === '(' || ch === '[' || ch === '{') depth++;
+      if (ch === ')' || ch === ']' || ch === '}') depth--;
+      if (depth < 0) return null;
+      i++;
+    }
+    const text = textOf(from);
+    return text === '' ? null : { text };
+  };
+  const v = value('');
+  ws();
+  return v && i === src.length ? v : null;
+}
+
+/** - a Python string literal's text without its quotes; anything else as it is */
+const literalText = (l: Literal) => {
+  const m = /^(['"])((?:(?!\1)[^\\]|\\.)*)\1$/s.exec(l.text);
+  return m ? m[2].replace(/\\(['"\\])/g, '$1') : l.text;
+};
+
+/** - a dict as its keys and values, a list or tuple as its items numbered */
+export function literalTable(text: string): string | null {
+  const v = readLiteral(text.trim());
+  if (!v?.kind) return null;
+  if (v.kind === 'dict' && v.pairs!.length > 0) {
+    return table(null, v.pairs!.map(([k, x]) => `<tr>${th(literalText(k))}${td(literalText(x))}</tr>`), '');
+  }
+  if ((v.kind === 'list' || v.kind === 'tuple') && v.items!.length > 0) {
+    return table(null, v.items!.map((x, k) => `<tr>${th(String(k))}${td(literalText(x))}</tr>`), '');
+  }
+  return null;
+}
+
+/** - a Series, array, dict, list or tuple repr as tables; null for any other text */
 export function reprTable(text: string): string | null {
   if (text.includes('\x1b')) return null;
-  return seriesTable(text) ?? arrayTables(text);
+  return seriesTable(text) ?? arrayTables(text) ?? literalTable(text);
 }
