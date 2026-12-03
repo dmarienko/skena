@@ -289,6 +289,21 @@ body.vscode-dark, body.vscode-high-contrast {
 .skena-cell-html img { max-width: 100%; }
 /* - the line under a table (a Series' dtype, an array's shape; shared/reprTable.ts), apart from the next table */
 .skena-cell-html .dataframe + p { margin: 2px 0 10px; }
+/* - a dict, list, tuple or set result in the layout IPython printed it, coloured (shared/reprTable.ts
+     containerHtml), on a box like a table's */
+.skena-cell-html pre.skena-out-pprint {
+  display: inline-block;
+  margin: 2px 0;
+  padding: 6px 10px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid var(--vscode-editorWidget-border, rgba(255, 255, 255, 0.12)) !important;
+  border-radius: 3px;
+}
+.skena-out-pprint .skena-pp-key   { color: var(--skena-out-fg); font-weight: 600; }
+.skena-out-pprint .skena-pp-str   { color: #ce9178; }
+.skena-out-pprint .skena-pp-num   { color: #b5cea8; }
+.skena-out-pprint .skena-pp-kw    { color: #569cd6; }
+.skena-out-pprint .skena-pp-punct { opacity: 0.55; }
 
 /* - output cell text in select mode (CellNode.tsx useSelectMode) selects with the mouse, and Ctrl+C
    - copies it: React Flow puts user-select:none on every node. Not during a pan or zoom, the same as the

@@ -66,21 +66,26 @@ test('a tuple of arrays: a table each', () => {
   assert.equal((html.match(/<table/g) ?? []).length, 2);
 });
 
-test('a dict: its keys and values; a container inside shown as its text on one line', () => {
-  assert.deepEqual(rows(reprTable("{'ret': 130.66683878101853,\n 'sharpe': 2.8938820335542053,\n 'dd': 6.592740109851358,\n 'cagr': 15.230061105007199}")), [
-    ['th:ret', 'td:130.66683878101853'], ['th:sharpe', 'td:2.8938820335542053'], ['th:dd', 'td:6.592740109851358'], ['th:cagr', 'td:15.230061105007199'],
-  ]);
-  assert.deepEqual(rows(reprTable("{'a': [1, 2,\n       3],\n 'b': {'x': 1}, 2: None}")), [['th:a', 'td:[1, 2, 3]'], ['th:b', "td:{'x': 1}"], ['th:2', 'td:None']]);
-  assert.deepEqual(rows(reprTable("{'k:1': 'it\\'s', 'ts': Timestamp('2024-01-01 10:00:00')}")), [['th:k:1', "td:it's"], ['th:ts', "td:Timestamp('2024-01-01 10:00:00')"]]);
-});
+// - a coloured repr: its text with the tags taken off, and each coloured token as `kind:text`
+const plain = html => unesc(html.replace(/<[^>]+>/g, ''));
+const spans = html => [...html.matchAll(/<span class="skena-pp-(\w+)">(.*?)<\/span>/g)].map(m => `${m[1]}:${unesc(m[2])}`);
 
-test('a list or tuple: its items numbered', () => {
-  assert.deepEqual(rows(reprTable("[1, 'two', None]")), [['th:0', 'td:1'], ['th:1', 'td:two'], ['th:2', 'td:None']]);
-  assert.deepEqual(rows(reprTable('(1.5, (2, 3))')), [['th:0', 'td:1.5'], ['th:1', 'td:(2, 3)']]);
+test('a dict, list, tuple or set: the text as IPython printed it, keys, strings, numbers and None/True/False coloured', () => {
+  const dict = "{'baseline': {'ret': 54.886801,\n  'sharpe': 2.03059},\n 'runs': [1, -2.5e-3, None],\n 'ts': Timestamp('2024-01-01 10:00:00'),\n 2: np.float64(1.5)}";
+  const html = reprTable(dict);
+  assert.ok(html.startsWith('<pre class="skena-out-pprint">'));
+  assert.equal(plain(html), dict);
+  assert.deepEqual(spans(html).filter(t => !t.startsWith('punct:')), [
+    "key:'baseline'", "key:'ret'", 'num:54.886801', "key:'sharpe'", 'num:2.03059',
+    "key:'runs'", 'num:1', 'num:-2.5e-3', 'kw:None',
+    "key:'ts'", "str:'2024-01-01 10:00:00'", 'key:2', 'num:1.5',
+  ]);
+  for (const t of ["[1, 'two', None]", '(1.5, (2, 3))', '{1, 2}', '{}', "{'k:1': 'it\\'s'}"]) assert.equal(plain(reprTable(t)), t, t);
+  assert.deepEqual(spans(reprTable("{'k:1': 'it\\'s'}")).filter(t => !t.startsWith('punct:')), ["key:'k:1'", "str:'it\\'s'"]);
 });
 
 test('anything else stays text', () => {
-  for (const t of ['{1, 2}', '{}', '[]', 'Point(x=1, y=2)', "'text'", '<Axes: >', 'Series([], dtype: int64)', 'array([[[0, 1],\n        [2, 3]],\n\n       [[4, 5],\n        [6, 7]]])', 'np.float64(1.5)', '42', 'hello\nworld']) {
+  for (const t of ['Point(x=1, y=2)', "'text'", '<Axes: >', "{'a': 1", "{'a': 1} extra", 'Series([], dtype: int64)', 'array([[[0, 1],\n        [2, 3]],\n\n       [[4, 5],\n        [6, 7]]])', 'np.float64(1.5)', '42', 'hello\nworld']) {
     assert.equal(reprTable(t), null, t);
   }
 });

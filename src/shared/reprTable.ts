@@ -2,9 +2,9 @@
  * A pandas Series or numpy array result (a cell's text/plain output) as an HTML table in pandas' own DataFrame
  * markup (`<table class="dataframe">`), so an output cell shows it the way it shows a DataFrame. A Series: its
  * index and values, its name over the values, the dtype line under the table. An array: a 1-D one as a column, a
- * 2-D one as a grid, row and column numbers in the headers; a tuple or list of arrays, one table each. A dict:
- * its keys and values; a list or tuple: its items numbered; a container inside either shown as its text.
- * Anything else, or a repr that does not read cleanly: null, and the caller keeps the text.
+ * 2-D one as a grid, row and column numbers in the headers; a tuple or list of arrays, one table each. A dict,
+ * list, tuple or set: not a table, its text coloured (containerHtml). Anything else, or a repr that does not read
+ * cleanly: null, and the caller keeps the text.
  */
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -199,91 +199,88 @@ export function arrayTables(text: string): string | null {
   return parts.length > 0 ? parts.join('') : null;
 }
 
-/** - a value of a Python repr: a dict's pairs or a list's or tuple's items when it is one, and its text */
-interface Literal { text: string; kind?: 'dict' | 'list' | 'tuple' | 'set'; items?: Literal[]; pairs?: [Literal, Literal][] }
-
-/** - reads a whole Python repr; null when it is not one value or does not read cleanly */
-function readLiteral(src: string): Literal | null {
+/**
+ * Whether `src` is one Python dict, list, tuple or set repr, read through: its items, `key: value` pairs and
+ * anything else up to the next comma, colon or closing bracket outside quotes and brackets of its own
+ * (`Timestamp('2024-01-01 10:00')`).
+ */
+function isContainerRepr(src: string): boolean {
   let i = 0;
   const ws = () => { while (i < src.length && /\s/.test(src[i])) i++; };
   const CLOSE: Record<string, string> = { '{': '}', '[': ']', '(': ')' };
-  // - IPython breaks a long repr between items; the text of a nested one is put back on one line
-  const textOf = (from: number) => src.slice(from, i).replace(/\n\s*/g, ' ').trim();
-  const value = (stops: string): Literal | null => {
+  const value = (stops: string): boolean => {
     ws();
-    const from = i;
     const open = src[i];
     if (open in CLOSE) {
       const close = CLOSE[open];
       i++;
-      const items: Literal[] = [], pairs: [Literal, Literal][] = [];
       for (;;) {
         ws();
-        if (src[i] === close) { i++; break; }
-        const k = value(open === '{' ? ',:}' : `,${close}`);
-        if (!k) return null;
+        if (src[i] === close) { i++; return true; }
+        if (!value(open === '{' ? ',:}' : `,${close}`)) return false;
         ws();
         if (open === '{' && src[i] === ':') {
           i++;
-          const v = value(',}');
-          if (!v) return null;
-          pairs.push([k, v]);
+          if (!value(',}')) return false;
           ws();
-        } else items.push(k);
+        }
         if (src[i] === ',') { i++; continue; }
-        if (src[i] === close) { i++; break; }
-        return null;
+        if (src[i] === close) { i++; return true; }
+        return false;
       }
-      if (open === '{' && pairs.length > 0 && items.length > 0) return null;
-      const kind = open === '[' ? 'list' : open === '(' ? 'tuple' : pairs.length > 0 || items.length === 0 ? 'dict' : 'set';
-      return { text: textOf(from), kind, items, pairs };
     }
-    // - anything else: up to a stop outside quotes and brackets of its own (`Timestamp('2024-01-01 10:00')`)
+    const from = i;
     let depth = 0;
     while (i < src.length) {
       const ch = src[i];
       if (ch === "'" || ch === '"') {
         let j = i + 1;
         while (j < src.length && src[j] !== ch) j += src[j] === '\\' ? 2 : 1;
-        if (j >= src.length) return null;
+        if (j >= src.length) return false;
         i = j + 1;
         continue;
       }
       if (depth === 0 && stops.includes(ch)) break;
       if (ch === '(' || ch === '[' || ch === '{') depth++;
       if (ch === ')' || ch === ']' || ch === '}') depth--;
-      if (depth < 0) return null;
+      if (depth < 0) return false;
       i++;
     }
-    const text = textOf(from);
-    return text === '' ? null : { text };
+    return src.slice(from, i).trim() !== '';
   };
-  const v = value('');
   ws();
-  return v && i === src.length ? v : null;
+  if (!(src[i] in CLOSE)) return false;
+  const ok = value('');
+  ws();
+  return ok && i === src.length;
 }
 
-/** - a Python string literal's text without its quotes; anything else as it is */
-const literalText = (l: Literal) => {
-  const m = /^(['"])((?:(?!\1)[^\\]|\\.)*)\1$/s.exec(l.text);
-  return m ? m[2].replace(/\\(['"\\])/g, '$1') : l.text;
-};
+/** - a string, None/True/False, a number, a name (`np.float64`), a bracket or separator, or anything else */
+const PY_TOKEN = /(?<str>'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")|(?<kw>\b(?:None|True|False)\b)|(?<num>\b(?:nan|inf)\b|-?(?:0x[0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?j?))|(?<name>[A-Za-z_][\w.]*)|(?<punct>[{}[\](),:])|(?<other>\s+|[\s\S])/g;
 
-/** - a dict as its keys and values, a list or tuple as its items numbered */
-export function literalTable(text: string): string | null {
-  const v = readLiteral(text.trim());
-  if (!v?.kind) return null;
-  if (v.kind === 'dict' && v.pairs!.length > 0) {
-    return table(null, v.pairs!.map(([k, x]) => `<tr>${th(literalText(k))}${td(literalText(x))}</tr>`), '');
+/**
+ * A dict, list, tuple or set result as the same text, the layout IPython printed it in (pprint's: an item a line
+ * once it is long, nested ones indented), coloured: keys, strings, numbers, None/True/False, brackets (canvas.css
+ * .skena-out-pprint).
+ */
+export function containerHtml(text: string): string | null {
+  const src = text.trimEnd();
+  if (!isContainerRepr(src)) return null;
+  const tokens = [...src.matchAll(PY_TOKEN)];
+  const kinds: (string | null)[] = tokens.map(t => (t.groups!.str !== undefined ? 'str' : t.groups!.kw !== undefined ? 'kw' : t.groups!.num !== undefined ? 'num' : t.groups!.punct !== undefined ? 'punct' : null));
+  // - a key: a string, number or keyword with a colon next (spaces between)
+  for (let k = 0; k < tokens.length; k++) {
+    if (kinds[k] !== 'str' && kinds[k] !== 'num' && kinds[k] !== 'kw') continue;
+    let next = k + 1;
+    while (next < tokens.length && tokens[next].groups!.other !== undefined && tokens[next][0].trim() === '') next++;
+    if (tokens[next]?.[0] === ':') kinds[k] = 'key';
   }
-  if ((v.kind === 'list' || v.kind === 'tuple') && v.items!.length > 0) {
-    return table(null, v.items!.map((x, k) => `<tr>${th(String(k))}${td(literalText(x))}</tr>`), '');
-  }
-  return null;
+  const html = tokens.map((t, k) => (kinds[k] ? `<span class="skena-pp-${kinds[k]}">${esc(t[0])}</span>` : esc(t[0]))).join('');
+  return `<pre class="skena-out-pprint">${html}</pre>`;
 }
 
-/** - a Series, array, dict, list or tuple repr as tables; null for any other text */
+/** - a Series or array repr as tables, a dict, list, tuple or set repr coloured; null for any other text */
 export function reprTable(text: string): string | null {
   if (text.includes('\x1b')) return null;
-  return seriesTable(text) ?? arrayTables(text) ?? literalTable(text);
+  return seriesTable(text) ?? arrayTables(text) ?? containerHtml(text);
 }
