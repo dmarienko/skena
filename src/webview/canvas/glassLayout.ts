@@ -382,15 +382,16 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
  *    kept as it is, a stretch no node covers counted at most `gapCanvas` px. The empty canvas between parts of
  *    the canvas is squeezed out, every node keeps its size, and nodes apart on the canvas stay apart.
  *  - the lens, each axis on its own, on the focused node (`at`): it is drawn in the middle of the pane at
- *    `focusBoost` times the scale `m` around it; out to `ring` map px past its edges the map is shown at m, which
- *    fills `core` of the pane on the tighter axis; past that, on each side, the rest of the map there at one
- *    scale, the one that puts its farthest node edge on the pane's edge, or m when it fits at m.
+ *    `focusBoost` times the scale `m` around it, the stretches its h/j/k/l targets cover `nextBoost` times; out
+ *    to `ring` map px past its edges the map is shown so, which fills `core` of the pane on the tighter axis;
+ *    past that, on each side, the rest of the map there at one scale, the one that puts its farthest node edge
+ *    on the pane's edge, or m when it fits at m.
  *  - each node drawn as the biggest box of its own shape inside the rectangle the lens maps it to, centred in
  *    it: the rectangles of nodes apart on the map are apart on the pane, so no two boxes overlap, and rows and
  *    columns stay straight.
  */
-export interface FisheyeOptions { ring: number; core: number; gapCanvas: number; focusBoost: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.7, gapCanvas: 200, focusBoost: 1.8 };
+export interface FisheyeOptions { ring: number; core: number; gapCanvas: number; focusBoost: number; nextBoost: number }
+export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.9, gapCanvas: 200, focusBoost: 1.8, nextBoost: 1.5 };
 
 export interface Fisheye {
   /** - each node as drawn */
@@ -443,43 +444,73 @@ export function glassMap(nodes: GlassNode[], o: Pick<FisheyeOptions, 'gapCanvas'
 }
 
 /**
- * One axis of the lens: the pane offset from the middle for the map offset `d` from the focused node's centre.
- * `half`: the focused node's half size on the map; `room`: half the pane; `before`, `after`: the map distance to
- * the farthest node edge on each side.
+ * The signed length from 0 to `d` along one axis of the map, each stretch counted `w` times over a span
+ * `[a, b, w]` (the largest `w` where spans overlap), once elsewhere: how much of the pane it takes at scale 1.
  */
-function axisLens(half: number, m: number, o: FisheyeOptions, room: number, before: number, after: number): (d: number) => number {
-  const d0 = half + o.ring, s0 = m * (o.focusBoost * half + o.ring);
-  const past = (far: number) => (far > d0 ? Math.min(m, (room - s0) / (far - d0)) : m);
-  const sBefore = past(before), sAfter = past(after);
+function weightedLength(spans: [number, number, number][]): (d: number) => number {
+  const cuts = [...new Set(spans.flatMap(([a, b]) => [a, b]))].sort((p, q) => p - q);
+  const weight = (t: number) => spans.reduce((w, [a, b, k]) => (t > a && t < b ? Math.max(w, k) : w), 1);
   return (d: number) => {
-    const r = Math.abs(d);
-    const s = r <= half ? m * o.focusBoost * r
-      : r <= d0 ? m * (o.focusBoost * half + r - half)
-      : s0 + (r - d0) * (d < 0 ? sBefore : sAfter);
+    const lo = Math.min(0, d), hi = Math.max(0, d);
+    const pts = [lo, ...cuts.filter(c => c > lo && c < hi), hi];
+    let sum = 0;
+    for (let k = 1; k < pts.length; k++) sum += (pts[k] - pts[k - 1]) * weight((pts[k] + pts[k - 1]) / 2);
+    return d < 0 ? -sum : sum;
+  };
+}
+
+/**
+ * One axis of the lens: the pane offset from the middle for the map offset `d` from the focused node's centre.
+ * Out to `reach` map px each side, `m` times the weighted length (weightedLength: the focused node's span and
+ * the h/j/k/l targets' bigger); past it, the rest of that side at one scale, the one that puts its farthest node
+ * edge (`before`, `after` map px out) on the pane's edge at `room`, or m when it fits at m.
+ */
+function axisLens(L: (d: number) => number, reach: number, m: number, room: number, before: number, after: number): (d: number) => number {
+  const side = (sign: number, far: number) => {
+    const inner = Math.abs(L(sign * reach)), total = Math.abs(L(sign * far));
+    return { inner, scale: far > reach ? Math.min(m, (room - m * inner) / (total - inner)) : m };
+  };
+  const neg = side(-1, before), pos = side(1, after);
+  return (d: number) => {
+    const sd = d < 0 ? neg : pos, l = Math.abs(L(d));
+    const s = Math.abs(d) <= reach ? m * l : m * sd.inner + sd.scale * (l - sd.inner);
     return d < 0 ? -s : s;
   };
 }
 
-/** - the scale (pane px per canvas px) fisheye draws a node of `w` x `h` at when it is the focused one */
+/** - the scale (pane px per canvas px) fisheye draws a node of `w` x `h` at when it is the focused one with no
+ *  h/j/k/l targets; its targets, drawn bigger, take some of the pane, so with them it is drawn smaller */
 export function focusedScale(w: number, h: number, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS): number {
   return o.core * o.focusBoost * Math.min(W / 2 / ((o.focusBoost * w) / 2 + o.ring), H / 2 / ((o.focusBoost * h) / 2 + o.ring));
 }
 
-/** - `map`: the one made when the glass opened (glassMap); made from `nodes` when not given */
-export function fisheye(nodes: GlassNode[], at: GlassRect, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS, map: GlassMap = glassMap(nodes, o)): Fisheye {
+/** - `map`: the one made when the glass opened (glassMap); made from `nodes` when not given. `targets`: the nodes
+ *  h/j/k/l go to, drawn `nextBoost` times the scale around them: the stretches of both axes they cover are */
+export function fisheye(nodes: GlassNode[], at: GlassRect, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS, map: GlassMap = glassMap(nodes, o), targets: string[] = []): Fisheye {
   if (nodes.length === 0) return { boxes: [] };
   const cx = W / 2, cy = H / 2;
   const ax0 = onAxis(map.x, at.x), ax1 = onAxis(map.x, at.x + at.w);
   const ay0 = onAxis(map.y, at.y), ay1 = onAxis(map.y, at.y + at.h);
   const fx = (ax0 + ax1) / 2, fy = (ay0 + ay1) / 2, hx = (ax1 - ax0) / 2, hy = (ay1 - ay0) / 2;
-  const m = focusedScale(2 * hx, 2 * hy, W, H, o) / o.focusBoost;
   const onMap = nodes.map(n => [onAxis(map.x, n.x), onAxis(map.x, n.x + n.w), onAxis(map.y, n.y), onAxis(map.y, n.y + n.h)]);
+  const spansX: [number, number, number][] = [[-hx, hx, o.focusBoost]], spansY: [number, number, number][] = [[-hy, hy, o.focusBoost]];
+  for (const id of targets) {
+    const i = nodes.findIndex(n => n.id === id);
+    if (i < 0) continue;
+    const [x0, x1, y0, y1] = onMap[i];
+    spansX.push([x0 - fx, x1 - fx, o.nextBoost]);
+    spansY.push([y0 - fy, y1 - fy, o.nextBoost]);
+  }
+  const Lx = weightedLength(spansX), Ly = weightedLength(spansY);
+  const rx = hx + o.ring, ry = hy + o.ring;
+  // - the scale around the focused node: its reach, weighted, on `core` of the pane on the tighter side
+  const m = o.core * Math.min(cx / Math.max(Lx(rx), -Lx(-rx)), cy / Math.max(Ly(ry), -Ly(-ry)));
   let left = 0, right = 0, up = 0, down = 0;
   for (const [x0, x1, y0, y1] of onMap) {
     left = Math.max(left, fx - x0); right = Math.max(right, x1 - fx);
     up = Math.max(up, fy - y0); down = Math.max(down, y1 - fy);
   }
-  const lx = axisLens(hx, m, o, cx, left, right), ly = axisLens(hy, m, o, cy, up, down);
+  const lx = axisLens(Lx, rx, m, cx, left, right), ly = axisLens(Ly, ry, m, cy, up, down);
   return {
     boxes: nodes.map((n, i) => {
       const [x0, x1, y0, y1] = onMap[i];

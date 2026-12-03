@@ -535,8 +535,8 @@ const jumpHistories = new Map<string, JumpHistory>();
 const GLASS_ATTR = 'data-skena-glass';
 /** - the keys that move the focus inside the looking glass: never part of a tag */
 const GLASS_NAV_KEYS = new Set(['h', 'j', 'k', 'l']);
-/** - the looking glass's lens with skena.lookingGlass.reach and .focusScale as set */
-const glassLens = () => { const s = glassSettings(); return { ...FISHEYE_DEFAULTS, ring: s.reach, focusBoost: s.focusScale }; };
+/** - the looking glass's lens with skena.lookingGlass.reach, .focusScale and .nextScale as set */
+const glassLens = () => { const s = glassSettings(); return { ...FISHEYE_DEFAULTS, ring: s.reach, focusBoost: s.focusScale, nextBoost: s.nextScale }; };
 
 /** - the jump tag each node last had, per canvas, for a node an undo brings back without it (nodeJumpTags.ts) */
 const jumpTagMemory = new Map<string, Map<string, string>>();
@@ -3272,7 +3272,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const shownIds = new Set(gnodes.map(g => g.id));
       const next = focusNode ? glassTargets(focusNode).filter(t => shownIds.has(t.id)) : [];
       const t0 = performance.now();
-      const fe = fisheye(gnodes, at, W, H, glassLens(), map);
+      const fe = fisheye(gnodes, at, W, H, glassLens(), map, next.map(t => t.id));
       const t1 = performance.now();
       // - the edges between the nodes as drawn, square out of and into the sides the canvas draws them on
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));

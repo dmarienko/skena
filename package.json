@@ -370,8 +370,16 @@
           "type": "number",
           "default": 1.8,
           "minimum": 1,
-          "maximum": 2,
+          "maximum": 3,
           "markdownDescription": "Looking glass: how many times bigger the focused node is drawn than the canvas around it.",
+          "scope": "window"
+        },
+        "skena.lookingGlass.nextScale": {
+          "type": "number",
+          "default": 1.5,
+          "minimum": 1,
+          "maximum": 3,
+          "markdownDescription": "Looking glass: how many times bigger the nodes h/j/k/l go to are drawn than the canvas around the focused node.",
           "scope": "window"
         },
         "skena.lookingGlass.editColor": {

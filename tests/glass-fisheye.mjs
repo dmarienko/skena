@@ -52,8 +52,29 @@ test('a node next to the focus is drawn bigger than a node of the same size past
 
 test('the focused node is drawn focusBoost times the scale of the nodes within reach of it', () => {
   const f = fisheye(GRID, AT, 1600, 1000);
-  const ratio = box(f, AT.id).w / box(f, 'n1-2').w;
+  // - n2-2: the focused node's column (drawn wider), 100 to 400 above it: within reach, the scale around it
+  const ratio = box(f, AT.id).w / box(f, 'n2-2').w;
   assert.ok(Math.abs(ratio - FISHEYE_DEFAULTS.focusBoost) < 1e-6, `${ratio}`);
+});
+
+// - a tighter grid: columns 400 apart, rows 200, so the four around n2-3 lie within its reach
+const NEAR = [];
+for (let c = 0; c < 5; c++) for (let r = 0; r < 7; r++) NEAR.push(node(`n${c}-${r}`, c * 400, r * 200, 300, 120));
+const NEAR_AT = NEAR.find(n => n.id === 'n2-3');
+const TARGETS = ['n1-3', 'n3-3', 'n2-2', 'n2-4'];
+
+test('the h/j/k/l targets are drawn nextBoost times the scale around the focused node, none overlapping', () => {
+  for (const [W, H] of PANES) {
+    const f = fisheye(NEAR, NEAR_AT, W, H, FISHEYE_DEFAULTS, undefined, TARGETS);
+    const m = box(f, NEAR_AT.id).w / NEAR_AT.w / FISHEYE_DEFAULTS.focusBoost;
+    for (const id of TARGETS) {
+      const n = NEAR.find(x => x.id === id);
+      assert.ok(Math.abs(box(f, id).w / n.w / m - FISHEYE_DEFAULTS.nextBoost) < 1e-9, `${id} on ${W}x${H}`);
+    }
+    for (let i = 0; i < f.boxes.length; i++) for (let j = i + 1; j < f.boxes.length; j++) assert.ok(!overlap(f.boxes[i], f.boxes[j]), `${f.boxes[i].id} ${f.boxes[j].id}`);
+    const c = box(f, NEAR_AT.id);
+    assert.ok(Math.abs(c.x + c.w / 2 - W / 2) < 1e-6 && Math.abs(c.y + c.h / 2 - H / 2) < 1e-6);
+  }
 });
 
 test('focusedScale is the scale a node is drawn at when focused', () => {

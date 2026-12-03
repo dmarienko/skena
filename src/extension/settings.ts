@@ -163,6 +163,7 @@ export function getLookingGlassConfig(): LookingGlassConfig {
   return {
     reach:      cfg.get<number>('reach') ?? 600,
     focusScale: cfg.get<number>('focusScale') ?? 1.8,
+    nextScale:  cfg.get<number>('nextScale') ?? 1.5,
     focusColor: cfg.get<string>('focusColor') ?? '#00a048',
     editColor:  cfg.get<string>('editColor') ?? '#ffb02e',
   };
