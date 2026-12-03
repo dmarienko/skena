@@ -37,7 +37,7 @@ import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
 import { useHighlightedHtml } from '../../lib/codeHighlight';
 import { useHostMarkdown } from '../../hooks/useHostMarkdown';
 import { ScrollableContent } from '../../components/ScrollableContent';
-import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, focusRingStyle, useBandVars, useZoomVars } from './nodeShared';
+import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { pictureProps, useNodePicture } from './nodePictures';
 import { nodeBorderColor } from '../palette';
@@ -636,7 +636,6 @@ window.addEventListener('skena:clipboardContent', (e: Event) => {
 
 export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Element {
   const node = data as unknown as TextNode & { accentColor?: string };
-  const selectedStyle = focusRingStyle(selected);
   const bw = baseBorderWidth(1.5);
   const zoomVars = useZoomVars();
   const bandVars = useBandVars();
@@ -1015,7 +1014,6 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
         flexDirection: 'column',
         outline:       'none',
         // - sci-fi focus ring
-        ...selectedStyle,
       }}
       tabIndex={0}
       onDoubleClick={enterEdit}

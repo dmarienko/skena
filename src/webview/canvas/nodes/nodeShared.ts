@@ -172,17 +172,3 @@ export function zoomInvariantWidth(baseScreenPx: number): string {
   return `clamp(${base}px, calc(${base}px / max(0.15, var(--skena-zoom))), ${base * 8}px)`;
 }
 
-/**
- * The inline style of a selected node: a plain outline just outside the node edge, at a constant
- * screen size whatever the zoom. Only for an element with ZOOM_WIDTH_CLASS.
- */
-export function focusRingStyle(selected: boolean): React.CSSProperties {
-  if (!selected) return {};
-  return {
-    outline:       'var(--skena-ring-width) solid var(--skena-focus-ring)',
-    outlineOffset: 'var(--skena-ring-offset)',
-    // - spread shadow as wide as the outline offset fills the band between the border and the outline;
-    //   an inline box-shadow replaces the stylesheet's, so .skena-node's depth shadow is repeated here
-    boxShadow:     '0 0 0 var(--skena-ring-offset) var(--skena-focus-fill), 0 2px 8px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06)',
-  };
-}

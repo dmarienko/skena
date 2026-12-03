@@ -11,6 +11,9 @@
      - colour unless set on its own. */
   --skena-focus-ring: rgba(247, 67, 2, 0.5);
   --skena-focus-fill: var(--skena-focus-ring);
+  /* - --skena-focus-color: the focus frame of the selected node (FocusFrame.tsx) and of the looking glass's focused
+     - node; set from skena.lookingGlass.focusColor (glassSettings.ts) */
+  --skena-focus-color: #00a048;
   /* - --skena-pinned-tint: the colour laid over a node picked with Space. */
   --skena-pinned-tint: rgba(64, 160, 255, 0.14);
   /* - a code cell's # %% marks (CodeMarks.tsx): text and line colour, its glow, the pin's fill */
@@ -127,7 +130,7 @@ body.vscode-dark, body.vscode-high-contrast {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.16);
 }
 
-/* - focus ring: focusRingStyle in nodeShared.ts (outline on .skena-node inline style) */
+/* - focus frame: FocusFrame.tsx draws it over the selected nodes, in --skena-focus-color */
 
 /* - space-pinned: a blue tint over the whole node (--skena-pinned-tint), not a ring, so
    - it still reads when the node also has the focus (the focus band is an inline

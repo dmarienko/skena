@@ -6,13 +6,12 @@ import React from 'react';
 import { NodeProps, Handle, Position, NodeResizer } from '@xyflow/react';
 import { ChatNode } from '../../../shared/types';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
-import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, focusRingStyle, useZoomVars } from './nodeShared';
+import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
 
 export function ChatNodeComponent({ data, id, selected }: NodeProps): JSX.Element {
   const node = data as unknown as ChatNode & { accentColor?: string };
-  const selectedStyle = focusRingStyle(selected);
   const bw = baseBorderWidth(1.5);
   const zoomVars = useZoomVars();
   const borderColor = nodeBorderColor('chat', node.accentColor);
@@ -33,7 +32,6 @@ export function ChatNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
         display:       'flex',
         flexDirection: 'column',
         // - sci-fi focus ring
-        ...selectedStyle,
       }}
     >
       <div style={{ padding: '6px 10px', borderBottom: `1px solid ${borderColor}40`, fontSize: 11, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6, opacity: 0.85 }}>

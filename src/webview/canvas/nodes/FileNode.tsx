@@ -35,7 +35,7 @@ import { CodeRenderer } from '../../renderers/CodeRenderer';
 import { ImageRenderer } from '../../renderers/ImageRenderer';
 import { HtmlFrame } from '../../renderers/HtmlFrame';
 import { useHighlightedHtml } from '../../lib/codeHighlight';
-import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, focusRingStyle, useBandVars, useZoomVars } from './nodeShared';
+import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
 
@@ -200,7 +200,6 @@ function ZoomGate({ id, status, content, fileType, resourceUri, error, truncated
 
 function FileNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   const node = data as unknown as FileNode & { accentColor?: string };
-  const selectedStyle = focusRingStyle(selected);
   const bw = baseBorderWidth(1.5);
   const zoomVars = useZoomVars();
   const { status, content, fileType, resourceUri, error, truncated, totalSize, html } = useFileContent(node.file);
@@ -233,7 +232,6 @@ function FileNodeInner({ data, id, selected }: NodeProps): JSX.Element {
         borderRadius:  6,
         overflow:      'hidden',
         // - sci-fi focus ring
-        ...selectedStyle,
       }}
       onClick={onCmdClick}
     >

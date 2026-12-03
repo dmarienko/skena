@@ -20,4 +20,6 @@ export function setGlassSettings(c: LookingGlassConfig): void {
     focusScale: within(c.focusScale, 1, 2, DEFAULTS.focusScale),
     focusColor: typeof c.focusColor === 'string' && c.focusColor.trim() ? c.focusColor.trim() : DEFAULTS.focusColor,
   };
+  // - the canvas's focus frame (FocusFrame.tsx) takes the same colour
+  document.documentElement.style.setProperty('--skena-focus-color', current.focusColor);
 }

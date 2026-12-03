@@ -7,7 +7,7 @@ import React from 'react';
 import { NodeProps, Handle, Position, NodeResizer } from '@xyflow/react';
 import { LinkNode } from '../../../shared/types';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
-import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, focusRingStyle, useZoomVars } from './nodeShared';
+import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
 import { youtubeId, youtubeThumbnail } from '../../../shared/youtube';
@@ -31,7 +31,6 @@ function getHostname(url: string): string {
 
 export function LinkNodeComponent({ data, id, selected }: NodeProps): JSX.Element {
   const node = data as unknown as LinkNode & { accentColor?: string };
-  const selectedStyle = focusRingStyle(selected);
   const bw = baseBorderWidth(1.5);
   const zoomVars = useZoomVars();
   const borderColor = nodeBorderColor('link', node.accentColor);
@@ -58,7 +57,6 @@ export function LinkNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
         flexDirection: 'column',
         gap:           6,
         // - sci-fi focus ring
-        ...selectedStyle,
       }}
       onClick={open}
     >

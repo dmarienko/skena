@@ -15,7 +15,7 @@ import { HtmlFrame } from '../../renderers/HtmlFrame';
 import { usePlotlyParts } from '../../renderers/usePlotlyParts';
 import { PLOTLY_PART_CLASS } from '../../../shared/plotlyParts';
 import { ScrollableContent } from '../../components/ScrollableContent';
-import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, focusRingStyle, useBandVars, useZoomVars } from './nodeShared';
+import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
 import { charAt, keepSelectionIn, selectWord, TextChar } from './cellTextSelect';
@@ -103,7 +103,6 @@ function useSelectMode(
 
 export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Element {
   const node = data as unknown as CellNode & { accentColor?: string };
-  const selectedStyle = focusRingStyle(selected);
   const bw = baseBorderWidth(1.5);
   const zoomVars = useZoomVars();
   const bandVars = useBandVars();
@@ -157,7 +156,6 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
         display:       'flex',
         flexDirection: 'column',
         // - sci-fi focus ring
-        ...selectedStyle,
       }}
     >
       <ScrollableContent ref={scrollRef} scrollKey={id} className={BAND_CLASS} style={{ ...bandVars, ...bandHeldScroller(6, 8, 6, 8) }}>

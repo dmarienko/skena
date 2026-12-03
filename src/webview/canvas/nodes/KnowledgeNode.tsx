@@ -12,7 +12,7 @@ import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
 import { useHighlightedHtml } from '../../lib/codeHighlight';
 import { useHostMarkdownOf } from '../../hooks/useHostMarkdown';
 import { ScrollableContent, getScrollPosition } from '../../components/ScrollableContent';
-import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, focusRingStyle, useBandVars, useZoomVars } from './nodeShared';
+import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { pictureProps, useNodePicture } from './nodePictures';
 import { nodeBorderColor } from '../palette';
@@ -70,7 +70,6 @@ const BUTTON_STYLE: React.CSSProperties = {
 export function KnowledgeNodeComponent({ data, id, selected }: NodeProps): JSX.Element {
   const node = data as unknown as KnowledgeNode & { accentColor?: string };
   useMinuteTick();
-  const selectedStyle = focusRingStyle(selected);
   const bw = baseBorderWidth(1.5);
   const zoomVars = useZoomVars();
   const bandVars = useBandVars();
@@ -174,7 +173,6 @@ export function KnowledgeNodeComponent({ data, id, selected }: NodeProps): JSX.E
         display:       'flex',
         flexDirection: 'column',
         outline:       'none',
-        ...selectedStyle,
       }}
       tabIndex={0}
     >

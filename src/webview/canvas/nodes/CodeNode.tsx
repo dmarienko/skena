@@ -13,7 +13,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js';
 import { initVimMode } from 'monaco-vim';
 import { CodeNode } from '../../../shared/types';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
-import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, focusRingStyle, useZoomVars } from './nodeShared';
+import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
 import { makeCellKernelResolver } from '../../../shared/kernelBinding';
@@ -214,7 +214,6 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   const node = data as unknown as CodeNode & { accentColor?: string };
   const bw = baseBorderWidth(1.5);
   const zoomVars = useZoomVars();
-  const selectedStyle = focusRingStyle(selected);
   const borderColor = nodeBorderColor('code', node.accentColor);
   const [code, setCode] = useState(node.code ?? '');
   const marks = useMemo(() => codeMarks(code), [code]);
@@ -685,7 +684,6 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
           borderRadius:  6,
           overflow:      'hidden',
           background:    'var(--vscode-editorWidget-background)',
-          ...selectedStyle,
         }}
       >
         {/* - padding clears the corner resize handle (left) and the 34px label badge (right).

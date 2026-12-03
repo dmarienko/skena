@@ -74,6 +74,7 @@ import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
 import { connector, fisheye, placeTags, FISHEYE_DEFAULTS, type GlassNode, type GlassRect } from './glassLayout';
 import { glassSettings } from './glassSettings';
+import { FocusFrame } from './FocusFrame';
 import { assignJumpTags } from './nodeJumpTags';
 import { emptyHistory, recordJump, stepBack, stepForward, type JumpHistory } from './jumpHistory';
 import { addMark, nextMark, readMarkLists, removeMark, type MarkLists } from './markLists';
@@ -5353,6 +5354,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
             </svg>
           </ControlButton>
         </Controls>
+        <FocusFrame />
         {showMinimap && (
           <MiniMap
             nodeColor={n => (n.data as { accentColor?: string }).accentColor ?? '#888'}

@@ -377,7 +377,7 @@
         "skena.lookingGlass.focusColor": {
           "type": "string",
           "default": "#00a048",
-          "markdownDescription": "Looking glass: the colour of the focused node's frame and glow, any CSS colour (`#00a048`, `gold`, `rgb(255, 72, 72)`).",
+          "markdownDescription": "The colour of the focused node's frame and glow, on the canvas and in the looking glass: any CSS colour (`#00a048`, `gold`, `rgb(255, 72, 72)`).",
           "scope": "window"
         },
         "skena.nodePictures": {
