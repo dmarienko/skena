@@ -61,6 +61,9 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
   //   and since when; a picture that comes in during the move draws on without starting it again
   const drawnRef = useRef<{ boxes: Map<string, Box>; paths: Path[] } | null>(null);
   const moveRef = useRef<{ to: Box[]; from: { boxes: Map<string, Box>; paths: Path[] } | null; start: number; focusedId: string | null } | null>(null);
+  // - the last picture drawn of each node, at its size: a step changes the DOM of the nodes it leaves and lands
+  //   on, which drops their pictures (nodeSnapshots.ts watchNodes); this one is drawn until a new one is made
+  const lastPictureRef = useRef(new Map<string, { picture: HTMLCanvasElement; w: number; h: number }>());
   // - counts the sharp pictures that came in: each one draws the canvas again
   const [sharpened, setSharpened] = useState(0);
 
@@ -152,8 +155,11 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
         const focused = r.id === shown.focusedId;
         const line = focused ? focusLine : nodeBorderColor(n.type, n.color) ?? '#888';
         const snap = snapshotOf(r.id, n.w, n.h);
-        if (snap) {
-          ctx.drawImage(snap.picture, r.x, r.y, r.w, r.h);
+        const last = lastPictureRef.current.get(r.id);
+        const picture = snap?.picture ?? (last && Math.abs(last.w - n.w) <= 1 && Math.abs(last.h - n.h) <= 1 ? last.picture : null);
+        if (snap) lastPictureRef.current.set(r.id, { picture: snap.picture, w: n.w, h: n.h });
+        if (picture) {
+          ctx.drawImage(picture, r.x, r.y, r.w, r.h);
         } else {
           ctx.fillStyle = 'rgba(40, 46, 54, 0.95)';
           ctx.fillRect(r.x, r.y, r.w, r.h);
