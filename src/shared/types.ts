@@ -1147,7 +1147,7 @@ export interface MsgTimingLogConfig {
 }
 
 /** - skena.lookingGlass.*: how much canvas the glass's middle magnifies, the focused node's size and its frame's colour */
-export interface LookingGlassConfig { reach: number; focusScale: number; focusColor: string }
+export interface LookingGlassConfig { reach: number; focusScale: number; focusColor: string; editColor: string }
 
 /** - Host → Webview: skena.lookingGlass.* (glassSettings.ts) */
 export interface MsgLookingGlassConfig {

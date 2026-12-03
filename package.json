@@ -374,6 +374,12 @@
           "markdownDescription": "Looking glass: how many times bigger the focused node is drawn than the canvas around it.",
           "scope": "window"
         },
+        "skena.lookingGlass.editColor": {
+          "type": "string",
+          "default": "#ffb02e",
+          "markdownDescription": "The colour of the focused node's frame while its editor is open: any CSS colour.",
+          "scope": "window"
+        },
         "skena.lookingGlass.focusColor": {
           "type": "string",
           "default": "#00a048",

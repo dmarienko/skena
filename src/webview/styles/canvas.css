@@ -14,6 +14,8 @@
   /* - --skena-focus-color: the focus frame of the selected node (FocusFrame.tsx) and of the looking glass's focused
      - node; set from skena.lookingGlass.focusColor (glassSettings.ts) */
   --skena-focus-color: #00a048;
+  /* - --skena-edit-color: that frame while the node's editor is open; from skena.lookingGlass.editColor */
+  --skena-edit-color: #ffb02e;
   /* - --skena-pinned-tint: the colour laid over a node picked with Space. */
   --skena-pinned-tint: rgba(64, 160, 255, 0.14);
   /* - a code cell's # %% marks (CodeMarks.tsx): text and line colour, its glow, the pin's fill */

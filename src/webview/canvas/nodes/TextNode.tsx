@@ -48,6 +48,7 @@ import { defineEditorTheme } from '../codeCellTheme';
 import { isVsCodeKey, releaseVsCodeKeys } from '../vscodeKeys';
 import { dropStrayCaret } from '../strayCaret';
 import { bindEditorKey } from '../monacoKeys';
+import { setNodeEditing } from './editingNodes';
 
 function vscodePostMessage(msg: unknown) {
   (window as unknown as Record<string, { postMessage: (m: unknown) => void }>)['vscodeApi']?.postMessage(msg);
@@ -640,6 +641,8 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   const zoomVars = useZoomVars();
   const bandVars = useBandVars();
   const [editing, setEditing] = useState(false);
+  // - the focus frame takes the edit colour while the editor is open
+  useEffect(() => { setNodeEditing(id, editing); return () => setNodeEditing(id, false); }, [id, editing]);
   const [draft, setDraft] = useState(node.text);
   const hostHtml = useHostMarkdown(draft);
   const shownHtml = useHighlightedHtml(hostHtml);

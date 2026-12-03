@@ -29,6 +29,7 @@ import { installJumpLabels, moveVimCursor } from '../editorJumpLabels';
 import { isVsCodeKey, releaseVsCodeKeys } from '../vscodeKeys';
 import { dropStrayCaret } from '../strayCaret';
 import { bindEditorKey } from '../monacoKeys';
+import { setNodeEditing } from './editingNodes';
 import { dropLookup, requestDefinition, requestReferences } from './cellDefinition';
 import { closeReferencePeek, openReferencePeek, referencePeekOpen } from './referencePeek';
 import { openCellUri, peekBoxHeight, type ReferencesAnswer } from '../../../shared/findReferences';
@@ -222,6 +223,8 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   // - editing: the editor is mounted. editorShown: it has tokenized and painted its lines, so the
   // - preview laid over it until then can go
   const [editing, setEditing] = useState(false);
+  // - the focus frame takes the edit colour while the editor is open
+  useEffect(() => { setNodeEditing(id, editing); return () => setNodeEditing(id, false); }, [id, editing]);
   const [editorShown, setEditorShown] = useState(false);
   // - use the VS Code editor font (family + size) so the Monaco editor matches the
   // - preview. These vars ARE injected into webviews (unlike the editor colour vars).

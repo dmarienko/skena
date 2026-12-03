@@ -2,9 +2,9 @@ import type { LookingGlassConfig } from '../../shared/types';
 import { FISHEYE_DEFAULTS } from './glassLayout';
 
 /** - skena.lookingGlass.*, as the host last sent them, kept in range; read when the looking glass opens and draws */
-export interface GlassSettings { reach: number; focusScale: number; focusColor: string }
+export interface GlassSettings { reach: number; focusScale: number; focusColor: string; editColor: string }
 
-const DEFAULTS: GlassSettings = { reach: FISHEYE_DEFAULTS.ring, focusScale: FISHEYE_DEFAULTS.focusBoost, focusColor: '#00a048' };
+const DEFAULTS: GlassSettings = { reach: FISHEYE_DEFAULTS.ring, focusScale: FISHEYE_DEFAULTS.focusBoost, focusColor: '#00a048', editColor: '#ffb02e' };
 let current: GlassSettings = DEFAULTS;
 
 const within = (v: unknown, lo: number, hi: number, fallback: number): number =>
@@ -19,7 +19,9 @@ export function setGlassSettings(c: LookingGlassConfig): void {
     reach:      within(c.reach, 100, 4000, DEFAULTS.reach),
     focusScale: within(c.focusScale, 1, 2, DEFAULTS.focusScale),
     focusColor: typeof c.focusColor === 'string' && c.focusColor.trim() ? c.focusColor.trim() : DEFAULTS.focusColor,
+    editColor:  typeof c.editColor === 'string' && c.editColor.trim() ? c.editColor.trim() : DEFAULTS.editColor,
   };
   // - the canvas's focus frame (FocusFrame.tsx) takes the same colour
   document.documentElement.style.setProperty('--skena-focus-color', current.focusColor);
+  document.documentElement.style.setProperty('--skena-edit-color', current.editColor);
 }
