@@ -25,8 +25,8 @@ export interface NavContext { nodes: NavNode[]; lanes: SectionLane[]; skipSectio
 const CROSS_WEIGHT = 2.5;
 // - a target whose near edge sits at most half a grid behind the source's far edge still counts
 const BEHIND_SLACK = GRID / 2;
-// - a node in a neighbouring band wins over the nearest one in from's own band when it is more than this much
-//   nearer (canvas px): aligned beats near, but not across the canvas
+// - a node just off from's span wins over the nearest one in it when it is more than this much nearer (canvas
+//   px): aligned beats near, but not across the canvas
 const NEARER_BY = 10 * GRID;
 
 /**
@@ -90,9 +90,10 @@ function bestOf(from: NavNode, dir: NavDir, horiz: boolean, nodes: NavNode[], sc
  * `h`/`l` — never a band beyond that. A band is a grid-snapped x (`j`/`k`) or y (`h`/`l`) of a node of
  * the section that itself lies in `dir`; a node behind `from` draws no band; a fallback candidate sits
  * exactly on one of those two bands, lies in `dir`, and is within one grid gap (`GRID`) of `from`'s
- * span on the side axis. Picked by gap alone, then by the same tie rules as the first pass. That candidate
- * also wins over the band's own when its gap is more than `NEARER_BY` smaller (an aligned node across the
- * canvas loses to a neighbour just off the band).
+ * span on the side axis. Picked by gap alone, then by the same tie rules as the first pass. When the band does
+ * hold a candidate, the nearest node just off `from`'s span (at most one grid to the side, on any band, its
+ * gap at most `NEARER_BY`) wins over it when its gap is more than `NEARER_BY` smaller (an aligned node across
+ * the canvas loses to a neighbour just off the row).
  * `h`/`l` never leave `from`'s section. `j`/`k` leave it only when it holds nothing that way, and then
  * only for the next section in `dir` that shows a node (a folded or empty one is passed over), where
  * the same two passes run; nothing there means no move, never a section beyond it, unless
@@ -141,8 +142,14 @@ export function findNearestNode(from: NavNode, dir: NavDir, ctx: NavContext): st
       return bestOf(from, dir, horiz, fallback, n => boxDelta(from, n, dir).gap);
     };
     const primary = bestOf(from, dir, horiz, inBand, n => navScore(from, n, dir));
-    const near = neighbourBand();
-    if (primary === null) return near;
+    if (primary === null) return neighbourBand();
+    // - the nearest node just off from's span (at most one grid to the side, whatever its band, at most NEARER_BY
+    //   away) wins over the band's own pick when that is more than NEARER_BY farther
+    const justOff = members.filter(n => {
+      const { gap, overlap, off } = boxDelta(from, n, dir);
+      return inDir(gap) && gap <= NEARER_BY && overlap <= 0 && off <= GRID;
+    });
+    const near = bestOf(from, dir, horiz, justOff, n => boxDelta(from, n, dir).gap);
     const gapOf = (id: string) => boxDelta(from, members.find(n => n.id === id)!, dir).gap;
     return near !== null && gapOf(primary) - gapOf(near) > NEARER_BY ? near : primary;
   };

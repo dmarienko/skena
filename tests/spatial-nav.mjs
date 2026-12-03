@@ -580,6 +580,25 @@ test('57a. a node just off the row beats one in the row across the canvas', () =
   assert.equal(findNearestNode(E23, 'left', { nodes: dartLeft, edges: [], lanes: [lane('S1', 0)] }), 'E22');
 });
 
+// - test/factors-essentials.canvas, N56 and its neighbours as they stand: C13 is in N56's rows 10900 px away;
+//   C21 touches N56's left side, 100 px higher; N25 and E83, far left, sit on the bands between
+const N56 = { id: 'N56', x: 23600, y: 11820, w: 700, h: 300 };
+const essLeft = [N56,
+  { id: 'C13', x: 11800, y: 11900, w: 900, h: 500 }, { id: 'C21', x: 22800, y: 11120, w: 800, h: 600 },
+  { id: 'E24', x: 22000, y: 11120, w: 700, h: 700 }, { id: 'N25', x: 200, y: 11500, w: 700, h: 700 },
+  { id: 'E83', x: 11700, y: 11300, w: 700, h: 100 }, { id: 'E27', x: 11000, y: 11900, w: 600, h: 450 }];
+
+test('57c. the node just off the row is found whatever band lies between', () => {
+  assert.equal(findNearestNode(N56, 'left', { nodes: essLeft, edges: [], lanes: [lane('S1', 6500)] }), 'C21');
+});
+
+test('57d. a node just off the row that is itself far does not win', () => {
+  // - the dart canvas: E20 left, C2 in its rows 7300 px away, C3 just off them 5400 px away
+  const E20 = { id: 'E20', x: 10100, y: 2900, w: 1000, h: 100 };
+  const nodes = [E20, { id: 'C2', x: 1600, y: 2500, w: 1200, h: 800 }, { id: 'C3', x: 3700, y: 2000, w: 1000, h: 800 }];
+  assert.equal(findNearestNode(E20, 'left', { nodes, edges: [], lanes: [lane('S1', 0)] }), 'C2');
+});
+
 test('57b. a node in the row still beats a nearer one off it when it is not far', () => {
   const from = { id: 'f', x: 2000, y: 1000, w: 700, h: 100 };
   const off = { id: 'off', x: 1200, y: 800, w: 700, h: 100 };
