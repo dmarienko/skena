@@ -663,7 +663,8 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   }, [editing, editorShown]);
 
   const status = node.lastStatus;
-  const glyph = status === 'running' ? '◗' : status === 'ok' ? '✓' : status === 'error' ? '✗' : '';
+  // - a running cell shows its clock (start · time run) and the ■ button instead of a glyph
+  const glyph = status === 'ok' ? '✓' : status === 'error' ? '✗' : '';
 
   return (
     <>
@@ -687,7 +688,7 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
         }}
       >
         {/* - padding clears the corner resize handle (left) and the 34px label badge (right).
-            - Fixed height: the status glyphs (◗ ✓ ✗) and the ■ button come from different fonts, and
+            - Fixed height: the status glyphs (✓ ✗) and the ■ button come from different fonts, and
               a height taken from their line boxes moved the editor below whenever the status changed */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 40px 3px 14px', fontSize: 12, borderBottom: `1px solid ${borderColor}`, height: 24, boxSizing: 'border-box', flexShrink: 0, overflow: 'hidden' }}>
           <button
