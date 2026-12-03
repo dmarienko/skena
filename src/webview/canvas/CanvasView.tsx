@@ -72,7 +72,7 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { connector, fisheye, placeTags, FISHEYE_DEFAULTS, type GlassNode, type GlassRect } from './glassLayout';
+import { connector, fisheye, glassMap, placeTags, FISHEYE_DEFAULTS, type GlassMap, type GlassNode, type GlassRect } from './glassLayout';
 import { glassSettings } from './glassSettings';
 import { FocusFrame } from './FocusFrame';
 import { assignJumpTags } from './nodeJumpTags';
@@ -655,7 +655,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   //   preview bring this back
   // - code cells edited while they run (the code-edit handler, the runOutput handler)
   const editedWhileRunning = useRef(new Set<string>());
-  const glassFullRef = useRef<{ shown: GlassShown; W: number; H: number; gnodes: GlassNode[]; at: GlassRect; labelOf: Map<string, string> } | null>(null);
+  const glassFullRef = useRef<{ shown: GlassShown; W: number; H: number; gnodes: GlassNode[]; map: GlassMap; at: GlassRect; labelOf: Map<string, string> } | null>(null);
   const glassOpenRef = useRef(false);
   // - a tag typed in the looking glass first previews its node (centred at zoom 1, the glass hidden):
   //   the node, and the camera to go back to on Esc
@@ -3228,8 +3228,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     };
 
     // - leader leader a: the looking glass (LookingGlass.tsx, glassLayout.ts fisheye): the whole canvas on the
-    //   pane, the nodes nearer the focused one (or the middle of the view) bigger, every node but the focused
-    //   one tagged. h/j/k/l move the focus there as on the canvas, so no tag uses them.
+    //   pane as one map made when it opens, a lens on the focused node (or the middle of the view), every node
+    //   but the focused one tagged. h/j/k/l move the focus there as on the canvas, so no tag uses them.
     // - where h/j/k/l go from `from` in the glass: the whole canvas is in view, so j/k go on past sections with
     //   nothing in reach, and failing all else to any node that way
     const glassTarget = (from: Node, dir: NavDir) =>
@@ -3244,7 +3244,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       placeTags(boxes.map(b => ({ id: b.id, x: b.x + 1, y: b.y + 1, w: (labelOf.get(b.id)!.length - typed.length) * 7.3 + 8, h: 16, axis: 'y' as const })), W, H, undefined, 16, avoid)
         .map((t, i) => ({ id: boxes[i].id, label: labelOf.get(boxes[i].id)!, x: t.x, y: t.y }));
 
-    const showGlass = (focusId?: string) => {
+    // - `step`: an h/j/k/l step inside the open glass; the nodes and their map are the ones it opened with, only
+    //   the lens moves (glassLayout.ts fisheye)
+    const showGlass = (focusId?: string, step = false) => {
       if (!wrapperRef.current) return;
       // - the chat's conversation panel is hidden while the glass is open (chat-console.css), its own
       //   open or folded state untouched; before the area is measured, so the glass gets its room
@@ -3254,20 +3256,23 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const area = paneArea(wrapperRef.current);
       const W = area.right, H = area.bottom;
       const { x: tx, y: ty, zoom } = rfRef.current.getViewport();
-      const shownNodes = nodesRef.current.filter(n => !hiddenByFoldRef.current.has(n.id));
-      const gnodes: GlassNode[] = shownNodes.map(n => {
+      const opened = step ? glassFullRef.current : null;
+      const openedIds = opened ? new Set(opened.gnodes.map(g => g.id)) : null;
+      const shownNodes = nodesRef.current.filter(n => (openedIds ? openedIds.has(n.id) : !hiddenByFoldRef.current.has(n.id)));
+      const gnodes: GlassNode[] = opened?.gnodes ?? shownNodes.map(n => {
         const b = toNav(n);
         return { id: n.id, x: b.x, y: b.y + nodeShift(n.id), w: b.w, h: b.h };
       });
+      const map = opened?.map ?? glassMap(gnodes, glassLens());
       // - a step in the glass names the node it focused: the nodes' selection has not been drawn yet
       const focusedId = focusId ?? nodesRef.current.find(n => n.selected)?.id ?? null;
       const at = gnodes.find(g => g.id === focusedId) ?? { x: (W / 2 - tx) / zoom, y: (H / 2 - ty) / zoom, w: 0, h: 0 };
-      // - where h/j/k/l go from the focused node, placed straight around it, an arrow to each
+      // - where h/j/k/l go from the focused node, an arrow to each
       const focusNode = focusedId ? nodesRef.current.find(n => n.id === focusedId) : undefined;
       const shownIds = new Set(gnodes.map(g => g.id));
       const next = focusNode ? glassTargets(focusNode).filter(t => shownIds.has(t.id)) : [];
       const t0 = performance.now();
-      const fe = fisheye(gnodes, at, W, H, next, glassLens());
+      const fe = fisheye(gnodes, at, W, H, glassLens(), map);
       const t1 = performance.now();
       // - the edges between the nodes as drawn, square out of and into the sides the canvas draws them on
       const gnodeOf = new Map(gnodes.map(g => [g.id, g]));
@@ -3330,7 +3335,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         ],
         typed: '',
       };
-      glassFullRef.current = { shown: full, W, H, gnodes, at, labelOf };
+      glassFullRef.current = { shown: full, W, H, gnodes, map, at, labelOf };
       if (timingOn()) timingNote(`glass open: ${gnodes.length} nodes, layout ${Math.round(t1 - t0)} ms, ${paths.length} edges ${Math.round(t2 - t1)} ms, tags ${Math.round(performance.now() - t2)} ms`);
       setGlassShown(full);
     };
@@ -3345,7 +3350,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (!full) return null;
       const { shown, W, H, gnodes, at, labelOf } = full;
       const kept = gnodes.filter(g => g.id === shown.focusedId || labelOf.get(g.id)?.startsWith(prefix));
-      const fe = fisheye(kept, at, W, H, [], glassLens());
+      const fe = fisheye(kept, at, W, H, glassLens());
       const targets = fe.boxes.filter(b => labelOf.get(b.id)?.startsWith(prefix));
       return { ...shown, boxes: fe.boxes, paths: [], next: [], tags: glassTags(targets, labelOf, prefix, W, H), typed: prefix };
     };
@@ -3415,7 +3420,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         return;
       }
       // - h/j/k/l (and the arrows) in the looking glass: the focus moves as on the canvas (the view follows it
-      //   underneath, the step goes into the focus history) and the glass is laid out again around it
+      //   underneath, the step goes into the focus history) and the glass's lens moves to it over the same map
       if (glassOpenRef.current && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && (GLASS_NAV_KEYS.has(e.key) || e.key.startsWith('Arrow'))) {
         const dir = keyToDir(e.key);
         // - the glass's own focused node: steps typed faster than React draws the selection start from it
@@ -3425,7 +3430,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         if (target) {
           glassMovingRef.current = true;
           try { focusNodeById(target); } finally { glassMovingRef.current = false; }
-          showGlass(target);
+          showGlass(target, true);
         }
         return;
       }
