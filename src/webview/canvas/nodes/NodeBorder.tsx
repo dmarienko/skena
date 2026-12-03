@@ -15,18 +15,17 @@
 import React from 'react';
 import { ZOOM_WIDTH_CLASS, useZoomVars, zoomInvariantWidth } from './nodeShared';
 
-export function NodeBorder({ base, color, borderStyle = 'solid', radius = 6, running = false, height }: {
+export function NodeBorder({ base, color, borderStyle = 'solid', radius = 6, height }: {
   base: number;
   color: string;
   borderStyle?: 'solid' | 'dashed';
   radius?: number | string;
-  running?: boolean;
   height?: number;
 }): JSX.Element {
   const zoomVars = useZoomVars();
   return (
     <div
-      className={`skena-node-border ${ZOOM_WIDTH_CLASS}${running ? ' skena-node-border--running' : ''}`}
+      className={`skena-node-border ${ZOOM_WIDTH_CLASS}`}
       style={{ ...zoomVars, border: `${zoomInvariantWidth(base)} ${borderStyle} ${color}`, borderRadius: radius, ...(height !== undefined ? { bottom: 'auto', height } : {}) }}
     />
   );

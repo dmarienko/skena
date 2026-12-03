@@ -1873,7 +1873,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     ): { outputNode?: CellNode; edge?: CanvasEdge } | null => {
       const cn = c.nodes.find(n => n.id === msg.cellNodeId && n.type === 'code') as CodeNode | undefined;
       if (!cn) return null;                       // - cell deleted mid-run
-      cn.code       = msg.code;                   // - persist the code that actually ran (edits are debounced)
+      // - the code that ran was written with the running mark; an edit made during the run is kept
       cn.lastStatus = status;
       cn.lastRun    = Date.now();
       const k = kernelById(c, kernel.id);

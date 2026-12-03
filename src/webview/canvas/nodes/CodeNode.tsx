@@ -693,7 +693,8 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
         {/* - padding clears the corner resize handle (left) and the 34px label badge (right).
             - Fixed height: the status glyphs (✓ ✗) and the ■ button come from different fonts, and
               a height taken from their line boxes moved the editor below whenever the status changed */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 40px 3px 14px', fontSize: 12, borderBottom: `1px solid ${borderColor}`, height: 24, boxSizing: 'border-box', flexShrink: 0, overflow: 'hidden' }}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: 6, padding: '3px 40px 3px 14px', fontSize: 12, borderBottom: `1px solid ${borderColor}`, height: 24, boxSizing: 'border-box', flexShrink: 0, overflow: 'hidden' }}>
+          {isRunning && <div className="skena-run-line" />}
           {/* - ▶ while idle, ■ while running: the one button the cell's state allows */}
           {!isRunning && (
             <button
@@ -835,7 +836,7 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
         </div>,
         document.body,
       )}
-      <NodeBorder base={1.5} color={borderColor} running={node.lastStatus === 'running'} height={peekBox ?? undefined} />
+      <NodeBorder base={1.5} color={borderColor} height={peekBox ?? undefined} />
       <NodeResizer
         minWidth={160} minHeight={90} isVisible={selected && !editing}
         onResizeEnd={(_, p) => window.dispatchEvent(new CustomEvent('skena:nodeResize', {

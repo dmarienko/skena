@@ -57,8 +57,7 @@ body.vscode-dark, body.vscode-high-contrast {
 /* - a node's visible border below zoom 1 (NodeBorder.tsx), over the node's box. data-skena-band is on
      the root while the drawn border is wider than the node's own (useZoomVar): the node's own border is
      then transparent, and at other times NodeBorder's is, so at zoom 1 and above the node paints
-     exactly as it lays out. z-index 0 keeps the running-cell marching ants inside it, under the resize
-     controls and handles. */
+     exactly as it lays out. z-index 0 keeps it under the resize controls and handles. */
 .skena-node-border {
   position: absolute;
   inset: 0;
@@ -157,8 +156,7 @@ body.vscode-dark, body.vscode-high-contrast {
   pointer-events: none;
   /* - above the node's own content (Monaco, iframes, images); the resize controls and
      - connection handles sit outside .skena-node in the DOM, in their own stacking
-     - context, so this z-index never competes with them (same value, same reasoning
-     - as the running-cell border overlay further down, .skena-node-border--running::after) */
+     - context, so this z-index never competes with them */
   z-index: 5;
 }
 
@@ -305,26 +303,31 @@ body.vscode-dark, body.vscode-high-contrast {
 .skena-cell-html .skena-w-label { font-family: var(--vscode-editor-font-family, monospace); font-size: 11px; white-space: nowrap; }
 .skena-cell-html .skena-w-unsupported { opacity: 0.6; font-style: italic; font-size: 11px; }
 
-/* - running code cell: marching-ants border matching the animated run edge, inside the drawn border */
-.skena-node-border--running::after {
+/* - a running code cell: a thin line along the bottom of its header with a light running along it, as VS Code's
+     notebooks show a running cell (CodeNode.tsx) */
+.skena-run-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.skena-run-line::after {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: 6px;
-  pointer-events: none;
-  z-index: 5;
-  background-image:
-    linear-gradient(90deg, #4cc8a0 50%, transparent 50%),
-    linear-gradient(90deg, #4cc8a0 50%, transparent 50%),
-    linear-gradient(0deg,  #4cc8a0 50%, transparent 50%),
-    linear-gradient(0deg,  #4cc8a0 50%, transparent 50%);
-  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
-  background-size: 10px 2px, 10px 2px, 2px 10px, 2px 10px;
-  background-position: 0 0, 0 100%, 0 0, 100% 0;
-  animation: skena-march 0.5s linear infinite;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, var(--vscode-progressBar-background, #4cc8a0), transparent);
+  animation: skena-run-line 1.4s ease-in-out infinite;
+  will-change: transform;
 }
-@keyframes skena-march {
-  to { background-position: 12px 0, -12px 100%, 0 -12px, 100% 12px; }
+@keyframes skena-run-line {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(340%); }
 }
 
 /* - canvas search bar follows the VS Code theme by default (its inline styles use --vscode-*

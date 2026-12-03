@@ -653,6 +653,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const [glassShown, setGlassShown] = useState<GlassShown | null>(null);
   // - the looking glass as it opened, and its pane size: a first key narrows it, Backspace or Esc from a
   //   preview bring this back
+  // - code cells edited while they run (the code-edit handler, the runOutput handler)
+  const editedWhileRunning = useRef(new Set<string>());
   const glassFullRef = useRef<{ shown: GlassShown; W: number; H: number; gnodes: GlassNode[]; at: GlassRect; labelOf: Map<string, string> } | null>(null);
   const glassOpenRef = useRef(false);
   // - a tag typed in the looking glass first previews its node (centred at zoom 1, the glass hidden):
@@ -4553,15 +4555,19 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const { id, code } = (e as CustomEvent<{ id: string; code: string }>).detail;
       const original = canvasRef.current.nodes.find(n => n.id === id);
       if (!original || original.type !== 'code') return;
-      // - clear the run-flag on edit: an edited cell is "stale" so run-with-upstream re-runs it
-      const updatedNode = { ...original, code, lastStatus: undefined };
+      // - clear the run-flag on edit: an edited cell is "stale" so run-with-upstream re-runs it. A cell
+      //   edited while it runs stays 'running' until the run ends, then is left unran (editedWhileRunning)
+      const running = (original as { lastStatus?: string }).lastStatus === 'running';
+      if (running) editedWhileRunning.current.add(id);
+      const status = running ? 'running' as const : undefined;
+      const updatedNode = { ...original, code, lastStatus: status };
       const updated: CanvasData = {
         ...canvasRef.current,
         nodes: canvasRef.current.nodes.map(n => n.id === id ? updatedNode : n),
       };
       canvasRef.current = updated;
       setNodes(nds => nds.map(n =>
-        n.id === id ? { ...n, data: { ...n.data, code, lastStatus: undefined } } : n
+        n.id === id ? { ...n, data: { ...n.data, code, lastStatus: status } } : n
       ));
       scheduleSave();
     };
@@ -4694,7 +4700,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - webview save would drop the host-written output node.
   useEffect(() => {
     const handler = (e: Event) => {
-      const d = (e as CustomEvent<MsgRunOutput>).detail;
+      const raw = (e as CustomEvent<MsgRunOutput>).detail;
+      // - the end of a run the cell was edited during: what ran is not what the cell holds, so it is left unran
+      const edited = raw.lastStatus !== 'running' && editedWhileRunning.current.delete(raw.codeNodeId);
+      const d = edited ? { ...raw, lastStatus: undefined as unknown as MsgRunOutput['lastStatus'] } : raw;
       const out = d.outputNode;
       // - TEMP INSTRUMENT (output desync): the exact moment a run's output id is compared to the code
       //   node's EXISTING outputNodeId. A re-run of a cell that already has output must keep the id.
@@ -4725,17 +4734,18 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - code node's outputNodeId are durable: a concurrent scheduleSave() then keeps them, and the
       // - host also persists the node once on first output. This is what lets a close+reopen mid-run
       // - restore the output node. (Reload flicker from the resulting writes is absorbed by reconcile.)
-      const mirror = (cr: CanvasData): CanvasData => {
+      const mirrorOf = (dd: MsgRunOutput) => (cr: CanvasData): CanvasData => {
         let nodes = cr.nodes.map(n => {
-          if (n.id === d.codeNodeId) return { ...n, lastStatus: d.lastStatus, ...(d.lastRun !== undefined ? { lastRun: d.lastRun } : {}), ...(out ? { outputNodeId: out.id } : {}) } as CanvasNode;
-          if (d.kernelId && n.id === d.kernelNodeId) return { ...n, kernelId: d.kernelId } as CanvasNode;
+          if (n.id === dd.codeNodeId) return { ...n, lastStatus: dd.lastStatus, ...(dd.lastRun !== undefined ? { lastRun: dd.lastRun } : {}), ...(out ? { outputNodeId: out.id } : {}) } as CanvasNode;
+          if (dd.kernelId && n.id === dd.kernelNodeId) return { ...n, kernelId: dd.kernelId } as CanvasNode;
           if (out && n.id === out.id) return { ...n, format: out.format, content: out.content, ...(out.nodeLabel ? { nodeLabel: out.nodeLabel } : {}) } as CanvasNode;
           return n;
         });
         if (out && !cr.nodes.some(n => n.id === out.id)) nodes = [...nodes, out];
-        const edges = d.edge && !cr.edges.some(x => x.id === d.edge!.id) ? [...cr.edges, d.edge] : cr.edges;
+        const edges = dd.edge && !cr.edges.some(x => x.id === dd.edge!.id) ? [...cr.edges, dd.edge] : cr.edges;
         return { ...cr, nodes, edges };
       };
+      const mirror = mirrorOf(d);
       const beforeRun = canvasRef.current;
       canvasRef.current = mirror(beforeRun);
       // - the run's result is not the user's step: undo and redo keep it, as they keep another writer's change
@@ -4746,14 +4756,16 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (d.version !== undefined && d.prevVersion === baseVersionRef.current) {
         // - with the nodes the host moved making room for a new output, which the webview's own engine
         //   run below may not move the same way
+        // - the base holds what the host wrote (raw): an edited cell's unran status then differs from it and is saved
         const atHost = (cr: CanvasData): CanvasData => {
-          const m = mirror(cr), moved = d.moved;
+          const m = mirrorOf(raw)(cr), moved = d.moved;
           return moved ? { ...m, nodes: m.nodes.map(n => (moved[n.id] ? { ...n, ...moved[n.id] } : n)) } : m;
         };
         baseRef.current = atHost(baseRef.current);
         hostBaseRef.current = atHost(hostBaseRef.current);
         baseVersionRef.current = d.version;
       }
+      if (edited) scheduleSave();
       // - the host pinned this output to the folded section under a suppressed write; mirror it, or the
       //   fit counts the new node as visible content and expands the fold
       if (out && isNewOutput) {
@@ -4778,7 +4790,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     };
     window.addEventListener('skena:runOutput', handler);
     return () => window.removeEventListener('skena:runOutput', handler);
-  }, [setNodes, setEdges, commitKernels, commitLanes, pushHistory, runEngine]);
+  }, [setNodes, setEdges, commitKernels, commitLanes, pushHistory, runEngine, scheduleSave]);
 
   // - receive add-node result from QuickPick (Ctrl+N / Shift+hjkl)
   useEffect(() => {
