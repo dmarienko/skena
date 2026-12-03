@@ -3,6 +3,7 @@ import { renderStream } from './protocol';
 import { renderWidget } from './widgets';
 import { capOutputHtml, capOutputText } from '../../shared/outputCap';
 import { plotlyPartHtml } from '../../shared/plotlyParts';
+import { reprTable } from '../../shared/reprTable';
 
 export type OutputFormat = 'markdown' | 'image' | 'html' | 'plotly';
 
@@ -125,7 +126,9 @@ export function renderOutput(out: CollectedOutput): { format: OutputFormat; cont
       const html = modelId ? renderWidget(modelId, out.widgets) : '';
       parts.push(html || '<pre class="skena-out-note">[widget]</pre>');
     } else {
-      parts.push(`<pre>${ansiToHtml(capOutputText(r.data))}</pre>`);
+      // - a pandas Series or numpy array shown as a DataFrame is (shared/reprTable.ts)
+      const tables = r.mime === 'text/plain' ? reprTable(r.data) : null;
+      parts.push(tables ? capOutputHtml(tables) : `<pre>${ansiToHtml(capOutputText(r.data))}</pre>`);
     }
   }
   if (out.error) parts.push(`<pre class="skena-out-error">${ansiToHtml(out.error)}</pre>`);
