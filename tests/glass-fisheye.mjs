@@ -1,7 +1,7 @@
 // - run: npx esbuild src/webview/canvas/glassLayout.ts --bundle --format=esm --platform=node --outfile=tests/.build/glassLayout.mjs && node --test tests/glass-fisheye.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { connector, fisheye, glassMap, FISHEYE_DEFAULTS } from './.build/glassLayout.mjs';
+import { connector, fisheye, focusedScale, glassMap, FISHEYE_DEFAULTS } from './.build/glassLayout.mjs';
 
 const node = (id, x, y, w = 600, h = 300) => ({ id, x, y, w, h });
 // - six columns of eight, 700 apart across and 400 down, a second block far below
@@ -54,6 +54,14 @@ test('the focused node is drawn focusBoost times the scale of the nodes within r
   const f = fisheye(GRID, AT, 1600, 1000);
   const ratio = box(f, AT.id).w / box(f, 'n1-2').w;
   assert.ok(Math.abs(ratio - FISHEYE_DEFAULTS.focusBoost) < 1e-6, `${ratio}`);
+});
+
+test('focusedScale is the scale a node is drawn at when focused', () => {
+  for (const [W, H] of PANES) for (const id of ['n2-3', 'f0-0']) {
+    const n = GRID.find(x => x.id === id);
+    const s = box(fisheye(GRID, n, W, H), id).w / n.w;
+    assert.ok(Math.abs(s - focusedScale(n.w, n.h, W, H)) < 1e-9, `${id} on ${W}x${H}`);
+  }
 });
 
 test('empty canvas between nodes counts at most gapCanvas', () => {

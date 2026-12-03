@@ -460,6 +460,11 @@ function axisLens(half: number, m: number, o: FisheyeOptions, room: number, befo
   };
 }
 
+/** - the scale (pane px per canvas px) fisheye draws a node of `w` x `h` at when it is the focused one */
+export function focusedScale(w: number, h: number, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS): number {
+  return o.core * o.focusBoost * Math.min(W / 2 / ((o.focusBoost * w) / 2 + o.ring), H / 2 / ((o.focusBoost * h) / 2 + o.ring));
+}
+
 /** - `map`: the one made when the glass opened (glassMap); made from `nodes` when not given */
 export function fisheye(nodes: GlassNode[], at: GlassRect, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS, map: GlassMap = glassMap(nodes, o)): Fisheye {
   if (nodes.length === 0) return { boxes: [] };
@@ -467,7 +472,7 @@ export function fisheye(nodes: GlassNode[], at: GlassRect, W: number, H: number,
   const ax0 = onAxis(map.x, at.x), ax1 = onAxis(map.x, at.x + at.w);
   const ay0 = onAxis(map.y, at.y), ay1 = onAxis(map.y, at.y + at.h);
   const fx = (ax0 + ax1) / 2, fy = (ay0 + ay1) / 2, hx = (ax1 - ax0) / 2, hy = (ay1 - ay0) / 2;
-  const m = o.core * Math.min(cx / (o.focusBoost * hx + o.ring), cy / (o.focusBoost * hy + o.ring));
+  const m = focusedScale(2 * hx, 2 * hy, W, H, o) / o.focusBoost;
   const onMap = nodes.map(n => [onAxis(map.x, n.x), onAxis(map.x, n.x + n.w), onAxis(map.y, n.y), onAxis(map.y, n.y + n.h)]);
   let left = 0, right = 0, up = 0, down = 0;
   for (const [x0, x1, y0, y1] of onMap) {

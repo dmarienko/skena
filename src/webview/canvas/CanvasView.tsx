@@ -72,7 +72,7 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
-import { connector, fisheye, glassMap, placeTags, FISHEYE_DEFAULTS, type GlassMap, type GlassNode, type GlassRect } from './glassLayout';
+import { connector, fisheye, focusedScale, glassMap, placeTags, FISHEYE_DEFAULTS, type GlassMap, type GlassNode, type GlassRect } from './glassLayout';
 import { glassSettings } from './glassSettings';
 import { FocusFrame } from './FocusFrame';
 import { assignJumpTags } from './nodeJumpTags';
@@ -3328,6 +3328,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         paths,
         focusedId,
         next,
+        nextScale: new Map(next.flatMap(t => {
+          const g = gnodeOf.get(t.id);
+          return g ? [[t.id, focusedScale(g.w, g.h, W, H, glassLens())] as const] : [];
+        })),
         // - the cross's own key tags at their top-left corners; no other tag over the focused node or the cross
         tags: [
           ...fe.boxes.filter(b => navLabel.has(b.id)).map(b => ({ id: b.id, label: navLabel.get(b.id)!, x: b.x + 1, y: b.y + 1, nav: true })),
