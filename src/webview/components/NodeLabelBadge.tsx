@@ -22,21 +22,26 @@ import { LABEL_TEXT_COLOR, LABEL_BG_COLOR, LABEL_CREATED_BY_BG } from '../canvas
 interface Props {
   label:      string | undefined;
   createdBy?: string;
+  /** - the badge's height when the node's header is not 34 px (a code cell's), a CSS length */
+  height?:    string;
+  /** - the node's zoom variables, for a height written with them */
+  vars?:      React.CSSProperties;
 }
 
-export function NodeLabelBadge({ label, createdBy }: Props): JSX.Element | null {
+export function NodeLabelBadge({ label, createdBy, height, vars }: Props): JSX.Element | null {
   if (!label && !createdBy) return null;
   return (
     <>
       {label && (
         <span
           style={{
+            ...vars,
             position:        'absolute',
             top:             0,
             right:           0,
             zIndex:          10,
             width:           34,
-            height:          34,
+            height:          height ?? 34,
             display:         'flex',
             alignItems:      'center',
             justifyContent:  'center',

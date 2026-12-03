@@ -268,6 +268,16 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   const isRunning = node.lastStatus === 'running';
   const isRunningRef = useRef(isRunning);
   useEffect(() => { isRunningRef.current = isRunning; }, [isRunning]);
+  // - while it runs: when the run started (the host's mark, CodeNode.lastRun) and how long it has run,
+  //   the clock ticking once a second only while it runs
+  const runStart = isRunning && typeof node.lastRun === 'number' ? node.lastRun : null;
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (runStart === null) return;
+    setClockNow(Date.now());
+    const t = setInterval(() => setClockNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [runStart]);
   // - interrupt (SIGINT) the kernel running this cell; the host resolves the bound kernel.
   // - `confirm` asks the host for a modal first (used by the Ctrl+C hotkey, which is easy to mishit).
   const interrupt = useCallback((confirm: boolean) => {
@@ -658,7 +668,8 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
 
   return (
     <>
-      <NodeLabelBadge label={node.nodeLabel} createdBy={(node as { createdBy?: string }).createdBy} />
+      {/* - as tall as the header bar (24 px under the top border and the band inset), so its bottom meets the bar's line */}
+      <NodeLabelBadge label={node.nodeLabel} createdBy={(node as { createdBy?: string }).createdBy} height={`calc(24px + ${bw} + var(--skena-band-extra))`} vars={zoomVars} />
       <CodeMarks marks={marks} lineHeight={editorFont.lineHeight} scrollTop={codeScroll} height={Number(node.height ?? 0)} zoomVars={zoomVars} />
       <div
         ref={nodeElRef}
@@ -695,7 +706,12 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
             >■</button>
           )}
           <span style={{ opacity: 0.7 }}>{node.language ?? 'python'}</span>
-          <span title={status ?? ''} style={{ marginLeft: 'auto', color: status === 'error' ? '#e5484d' : borderColor, fontSize: 14 }}>{glyph}</span>
+          {runStart !== null && (
+            <span title={`started ${new Date(runStart).toLocaleString()}`} style={{ marginLeft: 'auto', opacity: 0.85, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+              {clockTime(runStart)} · {runningFor(clockNow - runStart)}
+            </span>
+          )}
+          <span title={status ?? ''} style={{ marginLeft: runStart !== null ? 0 : 'auto', color: status === 'error' ? '#e5484d' : borderColor, fontSize: 14 }}>{glyph}</span>
         </div>
         {/* - one box for the editor and the preview. The preview always fills it absolutely, so laying
             it over the editor while the editor is being created changes nothing about its own box (its
@@ -827,6 +843,17 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
       <Handle type="source" position={Position.Left}   id="left"   style={HANDLE_STYLE} />
     </>
   );
+}
+
+
+// - a run's start as the clock shows it, 14:32:05
+const clockTime = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+// - how long a run has gone: 0:07, 12:40, 1:05:09
+function runningFor(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+  const two = (v: number) => String(v).padStart(2, '0');
+  return h > 0 ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
 }
 
 export const CodeNodeComponent = memo(CodeNodeInner);

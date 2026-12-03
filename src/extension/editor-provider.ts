@@ -1706,11 +1706,12 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           const kn = kernelById(c, payload.kernelNodeId);
           if (kn && payload.kernelId !== kn.kernelId) kn.kernelId = payload.kernelId;   // - reuse this kernel next run
           cn.lastStatus = 'running';
+          cn.lastRun    = Date.now();   // - the run's start, shown on the cell while it runs
           // - do NOT set cn.outputNodeId yet — only commit it once there is output (matches applyAndPersist)
-          return { outId: ownedOutputId(c.nodes, c.edges, cn) ?? `ai-${Date.now().toString(36)}` };
+          return { outId: ownedOutputId(c.nodes, c.edges, cn) ?? `ai-${Date.now().toString(36)}`, startedAt: cn.lastRun };
         }, { step: res => res !== null });
         if (!r.result) return { handled: true };
-        send({ type: 'runOutput', codeNodeId: payload.cellNodeId, lastStatus: 'running', kernelNodeId: payload.kernelNodeId, kernelId: payload.kernelId, source: 'host', ...r.step });
+        send({ type: 'runOutput', codeNodeId: payload.cellNodeId, lastStatus: 'running', lastRun: r.result.startedAt, kernelNodeId: payload.kernelNodeId, kernelId: payload.kernelId, source: 'host', ...r.step });
         return { handled: true, outputNodeId: r.result.outId };
       }
 
@@ -1844,10 +1845,11 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         if (!cn) return false;
         cn.code = msg.code;
         cn.lastStatus = 'running';
-        return true;
-      }, { step: found => found });
+        cn.lastRun    = Date.now();   // - the run's start, shown on the cell while it runs
+        return cn.lastRun;
+      }, { step: found => found !== false });
       marks.marker = performance.now();
-      if (r.result) send({ type: 'runOutput', codeNodeId: msg.cellNodeId, lastStatus: 'running', kernelNodeId: kernel.id, ...r.step });
+      if (r.result !== false) send({ type: 'runOutput', codeNodeId: msg.cellNodeId, lastStatus: 'running', lastRun: r.result, kernelNodeId: kernel.id, ...r.step });
     } catch { /* - best-effort marker */ }
 
     // - apply the run's changes to the canvas as it is when written (commit), persist (our own write: no

@@ -152,7 +152,7 @@ export interface CodeNode extends CanvasNodeBase {
   language?: string;
   /** - id of the linked output CellNode, once the first run created it */
   outputNodeId?: string;
-  /** - ms timestamp of last execution start */
+  /** - ms timestamp: while `lastStatus` is 'running', when that run started; after it, when it ended */
   lastRun?: number;
   lastStatus?: 'ok' | 'error' | 'running';
 }
@@ -637,6 +637,7 @@ export interface MsgRunOutput {
   type:         'runOutput';
   codeNodeId:   string;
   lastStatus:   'ok' | 'error' | 'running';   // - 'running' = a mid-run live delta (UI-only, not persisted)
+  lastRun?:     number;   // - on the delta that marks the run started: when it started (CodeNode.lastRun)
   kernelNodeId: string;   // - a KernelRecord id or a kernel node id
   kernelId?:    string;
   outputNode?:  CellNode;    // - present when the run produced output (upsert by id)

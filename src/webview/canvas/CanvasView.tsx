@@ -4709,7 +4709,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const isNewOutput = !!out && !canvasRef.current?.nodes.some(n => n.id === out.id);
       setNodes(nds => {
         let next = nds.map(n => {
-          if (n.id === d.codeNodeId) return { ...n, data: { ...n.data, lastStatus: d.lastStatus, ...(out ? { outputNodeId: out.id } : {}) } };
+          if (n.id === d.codeNodeId) return { ...n, data: { ...n.data, lastStatus: d.lastStatus, ...(d.lastRun !== undefined ? { lastRun: d.lastRun } : {}), ...(out ? { outputNodeId: out.id } : {}) } };
           if (d.kernelId && n.id === d.kernelNodeId) return { ...n, data: { ...n.data, kernelId: d.kernelId } };
           // - update content only, NEVER position: an output node being live-updated must stay where
           //   the user dragged it (new nodes are centered on create via toFlowNode below)
@@ -4726,7 +4726,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - restore the output node. (Reload flicker from the resulting writes is absorbed by reconcile.)
       const mirror = (cr: CanvasData): CanvasData => {
         let nodes = cr.nodes.map(n => {
-          if (n.id === d.codeNodeId) return { ...n, lastStatus: d.lastStatus, ...(out ? { outputNodeId: out.id } : {}) } as CanvasNode;
+          if (n.id === d.codeNodeId) return { ...n, lastStatus: d.lastStatus, ...(d.lastRun !== undefined ? { lastRun: d.lastRun } : {}), ...(out ? { outputNodeId: out.id } : {}) } as CanvasNode;
           if (d.kernelId && n.id === d.kernelNodeId) return { ...n, kernelId: d.kernelId } as CanvasNode;
           if (out && n.id === out.id) return { ...n, format: out.format, content: out.content, ...(out.nodeLabel ? { nodeLabel: out.nodeLabel } : {}) } as CanvasNode;
           return n;
