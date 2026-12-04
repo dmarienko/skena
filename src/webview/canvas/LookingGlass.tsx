@@ -152,6 +152,64 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
       }
       ctx.stroke();
 
+      // - where h/j/k/l go: a thin dashed glowing arrow from the middle of the focused node's side that way to the
+      //   middle of the target's facing side, under the nodes (a node it passes covers it); not while the nodes move
+      const boxOf = new Map(drawn.map(r => [r.id, r]));
+      // - an axis-aligned stretch of an arrow passing through a node's box (a px inside it)
+      const hits = (p: [number, number], q: [number, number], r: Box) => (p[1] === q[1]
+        ? p[1] > r.y + 1 && p[1] < r.y + r.h - 1 && Math.max(p[0], q[0]) > r.x + 1 && Math.min(p[0], q[0]) < r.x + r.w - 1
+        : p[0] > r.x + 1 && p[0] < r.x + r.w - 1 && Math.max(p[1], q[1]) > r.y + 1 && Math.min(p[1], q[1]) < r.y + r.h - 1);
+      if (focus && settled) {
+        ctx.save();
+        ctx.strokeStyle = NEXT_LINE;
+        ctx.fillStyle = NEXT_LINE;
+        ctx.shadowColor = NEXT_LINE;
+        ctx.shadowBlur = 8;
+        for (const { dir, id } of shown.next) {
+          const t = boxOf.get(id);
+          if (!t) continue;
+          const tx = t.x + t.w / 2, ty = t.y + t.h / 2;
+          const horiz = dir === 'left' || dir === 'right';
+          const sign = dir === 'right' || dir === 'down' ? 1 : -1;
+          const [ax, ay] = dir === 'right' ? [focus.x + focus.w, fy] : dir === 'left' ? [focus.x, fy] : dir === 'down' ? [fx, focus.y + focus.h] : [fx, focus.y];
+          const [bx, by] = dir === 'right' ? [t.x, ty] : dir === 'left' ? [t.x + t.w, ty] : dir === 'down' ? [tx, t.y] : [tx, t.y + t.h];
+          // - two right-angled routes for a target off the focused node's line: on that way to just short of the
+          //   target and across into it, or a short step out, across, and on that way into it; the one through
+          //   fewer other nodes
+          let pts: [number, number][] = [[ax, ay], [bx, by]];
+          if (horiz ? Math.abs(by - ay) > 1 : Math.abs(bx - ax) > 1) {
+            const late: [number, number][] = horiz
+              ? [[ax, ay], [sign > 0 ? Math.max(ax + 6, bx - 12) : Math.min(ax - 6, bx + 12), ay], [sign > 0 ? Math.max(ax + 6, bx - 12) : Math.min(ax - 6, bx + 12), by], [bx, by]]
+              : [[ax, ay], [ax, sign > 0 ? Math.max(ay + 6, by - 12) : Math.min(ay - 6, by + 12)], [bx, sign > 0 ? Math.max(ay + 6, by - 12) : Math.min(ay - 6, by + 12)], [bx, by]];
+            const early: [number, number][] = horiz
+              ? [[ax, ay], [ax + sign * 12, ay], [ax + sign * 12, by], [bx, by]]
+              : [[ax, ay], [ax, ay + sign * 12], [bx, ay + sign * 12], [bx, by]];
+            const through = (route: [number, number][]) => drawn.filter(r => r.id !== shown.focusedId && r.id !== id
+              && route.some((q, i) => i > 0 && hits(route[i - 1], q, r))).length;
+            pts = through(early) < through(late) ? early : late;
+          }
+          const [px, py] = pts[pts.length - 2];
+          const len = Math.hypot(bx - px, by - py);
+          if (len < 2) continue;
+          const ux = (bx - px) / len, uy = (by - py) / len, head = Math.min(9, len);
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length - 1; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+          ctx.lineTo(bx - ux * head, by - uy * head);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.lineTo(bx - ux * head - uy * head * 0.5, by - uy * head + ux * head * 0.5);
+          ctx.lineTo(bx - ux * head + uy * head * 0.5, by - uy * head - ux * head * 0.5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // - the nodes: no two overlap, so the order does not matter
       for (const r of drawn) {
         const n = nodes.get(r.id);
@@ -193,56 +251,16 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
         }
       }
 
-      // - where h/j/k/l go: a thin dashed glowing arrow from the middle of the focused node's side that way to the
-      //   middle of the target's facing side, and each target framed; not while the nodes move
-      const boxOf = new Map(drawn.map(r => [r.id, r]));
+      // - each h/j/k/l target framed, over the nodes
       if (focus && settled) {
         ctx.save();
         ctx.strokeStyle = NEXT_LINE;
-        ctx.fillStyle = NEXT_LINE;
         ctx.shadowColor = NEXT_LINE;
         ctx.shadowBlur = 8;
-        for (const { dir, id } of shown.next) {
+        ctx.lineWidth = 1.5;
+        for (const { id } of shown.next) {
           const t = boxOf.get(id);
-          if (!t) continue;
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([]);
-          ctx.strokeRect(t.x - 1.5, t.y - 1.5, t.w + 3, t.h + 3);
-          const tx = t.x + t.w / 2, ty = t.y + t.h / 2;
-          // - a right-angled path: from the middle of the focused node's side straight on that way to just short of
-          //   the target, across to the middle of its facing side, and into it (a straight line cut across the nodes
-          //   between them)
-          const horiz = dir === 'left' || dir === 'right';
-          const sign = dir === 'right' || dir === 'down' ? 1 : -1;
-          const [ax, ay] = dir === 'right' ? [focus.x + focus.w, fy] : dir === 'left' ? [focus.x, fy] : dir === 'down' ? [fx, focus.y + focus.h] : [fx, focus.y];
-          const [bx, by] = dir === 'right' ? [t.x, ty] : dir === 'left' ? [t.x + t.w, ty] : dir === 'down' ? [tx, t.y] : [tx, t.y + t.h];
-          const pts: [number, number][] = [[ax, ay]];
-          if (horiz && Math.abs(by - ay) > 1) {
-            const ex = sign > 0 ? Math.max(ax + 6, bx - 12) : Math.min(ax - 6, bx + 12);
-            pts.push([ex, ay], [ex, by]);
-          } else if (!horiz && Math.abs(bx - ax) > 1) {
-            const ey = sign > 0 ? Math.max(ay + 6, by - 12) : Math.min(ay - 6, by + 12);
-            pts.push([ax, ey], [bx, ey]);
-          }
-          pts.push([bx, by]);
-          const [px, py] = pts[pts.length - 2];
-          const len = Math.hypot(bx - px, by - py);
-          if (len < 2) continue;
-          const ux = (bx - px) / len, uy = (by - py) / len, head = Math.min(9, len);
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          ctx.moveTo(pts[0][0], pts[0][1]);
-          for (let i = 1; i < pts.length - 1; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-          ctx.lineTo(bx - ux * head, by - uy * head);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.beginPath();
-          ctx.moveTo(bx, by);
-          ctx.lineTo(bx - ux * head - uy * head * 0.5, by - uy * head + ux * head * 0.5);
-          ctx.lineTo(bx - ux * head + uy * head * 0.5, by - uy * head - ux * head * 0.5);
-          ctx.closePath();
-          ctx.fill();
+          if (t) ctx.strokeRect(t.x - 1.5, t.y - 1.5, t.w + 3, t.h + 3);
         }
         ctx.restore();
       }
