@@ -6,7 +6,7 @@ import { timingNote } from '../timingLog';
  * for the markers it shows, and kept for the session: never in the background. Made in every input pause,
  * they took 13 ms to 2.3 s each (AI nodes), and a key pressed during one waited for it: on the user's
  * machine a focus move went from 35-77 ms to 150-600 ms once they ran (timing log 2026-11-22). A node whose
- * content changes, or whose size, loses its picture; a node whose picture took longer than SLOW_MS is not
+ * content changes, or whose size, loses its picture (its resize handles, shown while selected, do not count); a node whose picture took longer than SLOW_MS is not
  * pictured again this session (its marker is drawn as a box).
  */
 
@@ -51,10 +51,14 @@ export async function sharpSnapshot(id: string, scale: number): Promise<Snapshot
     dropClasses: ['selected'],
     // - zoomed far out a node's content is hidden under its far-zoom picture (nodePictures.ts): drawn as it is
     //   it came out an empty box
-    adjust: copy => copy.querySelectorAll<HTMLElement>('.skena-pictured').forEach(e => {
-      e.classList.remove('skena-pictured');
-      e.style.backgroundImage = 'none';
-    }),
+    adjust: copy => {
+      copy.querySelectorAll<HTMLElement>('.skena-pictured').forEach(e => {
+        e.classList.remove('skena-pictured');
+        e.style.backgroundImage = 'none';
+      });
+      // - a selected node's resize handles are not part of what it shows
+      copy.querySelectorAll('.react-flow__resize-control').forEach(e => e.remove());
+    },
   });
   const took = performance.now() - t0;
   timingNote(`snapshot ${id} ${Math.round(took)}ms ${canvas ? '' : 'failed'}`);
@@ -76,8 +80,13 @@ function nodeIdOf(n: Node | null): string | null {
  */
 export function watchNodes(container: HTMLElement): () => void {
   observer?.disconnect();
+  const resizeControl = (n: Node) => n instanceof Element && n.classList.contains('react-flow__resize-control');
   observer = new MutationObserver(records => {
     for (const r of records) {
+      // - a node's resize handles come and go with its selection (a looking glass step moves it): what it
+      //   shows is the same
+      const moved = [...Array.from(r.addedNodes), ...Array.from(r.removedNodes)];
+      if (moved.length > 0 && moved.every(resizeControl)) continue;
       const id = nodeIdOf(r.target);
       if (id) { snapshots.delete(id); slow.delete(id); }
     }

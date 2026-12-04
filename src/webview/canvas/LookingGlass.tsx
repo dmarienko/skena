@@ -74,18 +74,19 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
     let closed = false;
     const dpr = window.devicePixelRatio || 1;
     const tried = new Set<string>();
-    // - picture px per canvas px a node is drawn at (an h/j/k/l target: at once focused); the biggest node whose
-    //   kept picture undersells it (or that has none), chosen again before each picture: a focus step changes
-    //   the nodes it leaves and lands on, and a changed node loses its picture after the glass was drawn
+    // - picture px per canvas px a node is drawn at (an h/j/k/l target: at once focused); of the nodes whose kept
+    //   picture undersells it (or that have none) the focused one first, then the targets, then the biggest,
+    //   chosen again before each picture: a changed node loses its picture after the glass was drawn
     const nextWanted = () => {
-      let best: { id: string; scale: number } | null = null;
+      let best: { id: string; scale: number; first: number } | null = null;
       for (const r of boxes) {
         const n = nodes.get(r.id);
         if (!n || tried.has(r.id)) continue;
         const scale = Math.max(r.w / n.w, shown.nextScale.get(r.id) ?? 0) * dpr;
         const have = snapshotOf(r.id, n.w, n.h);
         if (have && have.scale >= scale * 0.9) continue;
-        if (!best || scale > best.scale) best = { id: r.id, scale };
+        const first = r.id === shown.focusedId ? 2 : shown.nextScale.has(r.id) ? 1 : 0;
+        if (!best || first > best.first || (first === best.first && scale > best.scale)) best = { id: r.id, scale, first };
       }
       return best;
     };
@@ -104,7 +105,7 @@ function GlassLayer({ shown }: { shown: GlassShown }): JSX.Element {
       }
     })();
     return () => { closed = true; };
-  }, [boxes, nodes, shown.nextScale]);
+  }, [boxes, nodes, shown.nextScale, shown.focusedId]);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
