@@ -292,6 +292,7 @@ export function App(): JSX.Element {
         case 'knowledgeFetchResult':
         case 'knowledgeAssetResult':
         case 'nodeClipboard':
+        case 'kernelProgress':
           window.dispatchEvent(new CustomEvent(`skena:${msg.type}`, { detail: msg }));
           break;
         case 'chatChunk':

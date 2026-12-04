@@ -26,6 +26,7 @@ import {
   useEdgesState,
   useReactFlow,
   useStoreApi,
+  useNodesInitialized,
   getViewportForBounds,
   addEdge,
   NodeTypes,
@@ -35,7 +36,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
-import { CanvasData, CanvasNode, CanvasEdge, CanvasViewport, KernelNode, KernelRecord, KnowledgeNode, MsgAddNodeRequest, MsgAddNodeResult, MsgKernelAdded, MsgKernelRemoved, MsgKnowledgeFetchResult, MsgKnowledgeRefresh, MsgKnowledgeRefreshed, MsgKnowledgeServersResult, MsgCanvasSaved, MsgNodeClipboard, MsgRunOutput, MsgSectionRun, MsgSubCanvasCreated, MsgVerifyPathResult, NodeSide, CanvasMark, ViewportSnapshot } from '../../shared/types';
+import { CanvasData, CanvasNode, CanvasEdge, CanvasViewport, KernelNode, KernelRecord, KnowledgeNode, MsgAddNodeRequest, MsgAddNodeResult, MsgKernelAdded, MsgKernelRemoved, MsgKnowledgeFetchResult, MsgKnowledgeRefresh, MsgKnowledgeRefreshed, MsgKnowledgeServersResult, MsgCanvasSaved, MsgKernelProgress, MsgNodeClipboard, MsgRunOutput, MsgSectionRun, MsgSubCanvasCreated, MsgVerifyPathResult, NodeSide, CanvasMark, ViewportSnapshot } from '../../shared/types';
 import type { KnowledgeHit, KnowledgeText } from '../../shared/knowledge/types';
 import type { RefreshOutcome, RefreshTarget } from '../../shared/knowledge/refresh';
 import { staleTargets } from '../../shared/knowledge/refresh';
@@ -72,6 +73,7 @@ import { G_BADGES_ATTR, gChordStep } from './gChord';
 import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gestureTracker';
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
+import { ProgressBox } from './ProgressBox';
 import { connector, fisheye, focusedScale, glassMap, placeTags, FISHEYE_DEFAULTS, type GlassMap, type GlassNode, type GlassRect } from './glassLayout';
 import { glassSettings } from './glassSettings';
 import { FocusFrame } from './FocusFrame';
@@ -661,6 +663,29 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const [jumpShown, setJumpShown] = useState<ShownTags | null>(null);
   // - leader leader a: the looking glass, open while this is set (its tags go through jumpRef as well)
   const [glassShown, setGlassShown] = useState<GlassShown | null>(null);
+  // - a kernel restart in the middle of the pane (ProgressBox), from the host's kernelProgress
+  const [kernelProgress, setKernelProgress] = useState<{ text: string; phase: 'busy' | 'done' | 'failed' } | null>(null);
+  useEffect(() => {
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    const onProgress = (e: Event) => {
+      const { phase, name, error } = (e as CustomEvent<MsgKernelProgress>).detail;
+      clearTimeout(hide);
+      if (phase === 'restarting') { setKernelProgress({ text: `Restarting ${name}…`, phase: 'busy' }); return; }
+      setKernelProgress(phase === 'restarted' ? { text: `${name} restarted`, phase: 'done' } : { text: `Restart of ${name} failed${error ? `: ${error}` : ''}`, phase: 'failed' });
+      hide = setTimeout(() => setKernelProgress(null), phase === 'restarted' ? 1500 : 5000);
+    };
+    // - Esc hides the box (the restart goes on)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setKernelProgress(p => (p ? null : p)); };
+    window.addEventListener('skena:kernelProgress', onProgress);
+    window.addEventListener('keydown', onKey, true);
+    return () => { clearTimeout(hide); window.removeEventListener('skena:kernelProgress', onProgress); window.removeEventListener('keydown', onKey, true); };
+  }, []);
+  // - the page's loading box (editor-provider getWebviewHtml) goes once the nodes are drawn and measured
+  const nodesDrawn = useNodesInitialized();
+  useEffect(() => {
+    if (!nodesDrawn && canvas.nodes.length > 0) return;
+    requestAnimationFrame(() => document.getElementById('skena-loading')?.remove());
+  }, [nodesDrawn, canvas.nodes.length]);
   // - the looking glass as it opened, and its pane size: a first key narrows it, Backspace or Esc from a
   //   preview bring this back
   // - code cells edited while they run (the code-edit handler, the runOutput handler)
@@ -5425,6 +5450,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         />
       )}
       <LookingGlass shown={glassPreview ? null : glassShown} />
+      {kernelProgress && <ProgressBox text={kernelProgress.text} phase={kernelProgress.phase} />}
       {glassPreview && <div className="skena-glass-target" style={{ left: glassPreview.rect.x - 5, top: glassPreview.rect.y - 5, width: glassPreview.rect.w + 10, height: glassPreview.rect.h + 10 }} />}
       {glassPreview && <div className="skena-glass-hint">Enter: go here · Esc: back to the looking glass</div>}
       <BlockPalette />

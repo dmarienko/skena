@@ -86,7 +86,9 @@ export function RailSegment({ lane, seg, color, kernel, current, selected, runna
       onContextMenu={e => { e.preventDefault(); onMenu(lane.id, { x: e.clientX, y: e.clientY }, anchor(e)); }}
       style={{ position: 'absolute', left: 0, right: 0, top: seg.top, height: seg.height, opacity: lane.folded && !selected ? 0.55 : 1,
         borderRadius: 3, boxShadow: selected ? 'inset 0 0 0 2px var(--skena-focus-ring)' : undefined }}>
-      <div style={{ position: 'absolute', left: 6, top: 0, bottom: 0, width: 4, borderRadius: 2, background: color }} />
+      <div style={{ position: 'absolute', left: 6, top: 0, bottom: 0, width: 4, borderRadius: 2, background: color }}>
+        {runningCell !== null && <div className="skena-rail-run" />}
+      </div>
       <div style={{ position: 'absolute', left: 10, right: 0, top: 0, bottom: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', overflow: 'hidden', boxSizing: 'border-box',
         ...(compact ? { justifyContent: 'center', gap: 0, paddingTop: 0 } : { gap: 7, paddingTop: 8 }) }}>
         {items.map(item => {

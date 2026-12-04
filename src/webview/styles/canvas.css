@@ -289,6 +289,62 @@ body.vscode-dark, body.vscode-high-contrast {
 .skena-cell-html img { max-width: 100%; }
 /* - the line under a table (a Series' dtype, an array's shape; shared/reprTable.ts), apart from the next table */
 .skena-cell-html .dataframe + p { margin: 2px 0 10px; }
+
+/* - a box in the middle of the pane over a dimmed backdrop: the page loading, a kernel restarting (ProgressBox.tsx) */
+.skena-progress-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.35);
+}
+#skena-loading { position: fixed; background: var(--vscode-editor-background, #1e1e1e); }
+.skena-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--vscode-editorWidget-border, rgba(255, 255, 255, 0.15));
+  background: var(--vscode-editorWidget-background, #252526);
+  color: var(--vscode-foreground, #ccc);
+  font: 13px var(--vscode-font-family, system-ui, sans-serif);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+.skena-progress-spin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--vscode-progressBar-background, #4cc8a0);
+  animation: skena-progress-spin 0.8s linear infinite;
+}
+@keyframes skena-progress-spin { to { transform: rotate(360deg); } }
+.skena-progress-mark { font-size: 16px; width: 18px; text-align: center; }
+.skena-progress-mark--done   { color: var(--skena-focus-color, #00a048); }
+.skena-progress-mark--failed { color: #e5484d; }
+
+/* - a section's rail while a cell of it runs: a light moving down its stripe, as along a running cell's header */
+.skena-rail-run {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 2px;
+  pointer-events: none;
+}
+.skena-rail-run::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 90px;
+  background: linear-gradient(180deg, transparent, var(--vscode-progressBar-background, #4cc8a0), transparent);
+  box-shadow: 0 0 6px var(--vscode-progressBar-background, #4cc8a0);
+  animation: skena-rail-run 1.6s linear infinite;
+}
+@keyframes skena-rail-run { from { top: -90px; } to { top: 100%; } }
 /* - a dict, list, tuple or set result in the layout IPython printed it, coloured (shared/reprTable.ts
      containerHtml), on a box like a table's */
 .skena-cell-html pre.skena-out-pprint {

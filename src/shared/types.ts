@@ -402,6 +402,14 @@ export interface MsgAddKernel {
   // - forSection → the host answers with a KernelRecord bound to that section instead of a node
   forSection?: string;
 }
+/** - host → webview: a kernel restart started, finished or failed; the canvas shows it in the middle of its pane */
+export interface MsgKernelProgress {
+  type: 'kernelProgress';
+  phase: 'restarting' | 'restarted' | 'failed';
+  /** - the kernel's name as the canvas shows it */
+  name: string;
+  error?: string;
+}
 export interface MsgKernelAction {
   type: 'kernelAction';
   action: 'restart' | 'shutdown' | 'interrupt' | 'start';
@@ -548,6 +556,7 @@ export interface MsgNodeMessage { type: 'nodeMessage'; nodeId: string; data: unk
 export interface MsgNodeEvent { type: 'nodeEvent'; nodeId: string; data: unknown }
 
 export type HostToWebview =
+  | MsgKernelProgress
   | MsgNodeClipboard
   | MsgNodeMessage
   | MsgLookingGlassConfig

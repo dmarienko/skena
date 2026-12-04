@@ -820,7 +820,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         case 'runSection':   await this.handleRunSection(msg, manager, panel, document, commit); break;
         case 'stopSection':  await this.handleStopSection(msg, manager, document); break;
         case 'addKernel':    await this.handleAddKernel(msg, manager, document, send, commit); break;
-        case 'kernelAction': await this.handleKernelAction(msg, manager, document, commit); break;
+        case 'kernelAction': await this.handleKernelAction(msg, manager, document, commit, send); break;
         case 'removeKernel': await this.handleRemoveKernel(msg, manager, document, send, commit); break;
         case 'interruptCell': await this.handleInterruptCell(msg, manager, document); break;
         case 'confirmDelete': {
@@ -2254,6 +2254,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     manager:  KernelManager,
     document: SkenaDocument,
     commit:   Commit,
+    send:     (m: HostToWebview) => void,
   ): Promise<void> {
     // - read-only resolution: server, spec, name and the live-kernel guards. Every branch re-resolves
     //   the kernel from a fresh canvas before it mutates one.
@@ -2298,9 +2299,18 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       }
       if (!kernel.kernelId) return;   // - restart / interrupt / shutdown need a live kernel
       if (msg.action === 'restart') {
-        await manager.restart(server, kernel.kernelId);
-        await commit(resetBoundCellFlags);
-        void vscode.window.showInformationMessage(`Skena: restarted ${name} — cell run-flags reset.`);
+        const answer = await vscode.window.showWarningMessage(`Restart ${name}?`, { modal: true, detail: 'Its variables are lost and the run flags of its cells are reset.' }, 'Restart');
+        if (answer !== 'Restart') return;
+        // - the canvas shows the restart in the middle of its pane, and that it is done
+        send({ type: 'kernelProgress', phase: 'restarting', name });
+        try {
+          await manager.restart(server, kernel.kernelId);
+          await commit(resetBoundCellFlags);
+        } catch (e) {
+          send({ type: 'kernelProgress', phase: 'failed', name, error: e instanceof Error ? e.message : String(e) });
+          throw e;
+        }
+        send({ type: 'kernelProgress', phase: 'restarted', name });
       } else if (msg.action === 'interrupt') {
         await manager.interrupt(server, kernel.kernelId);
         void vscode.window.showInformationMessage(`Skena: interrupted ${name}.`);
@@ -2755,6 +2765,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
   </style>
 </head>
 <body>
+  <!-- - shown from the first frame until the canvas has drawn its nodes (CanvasView removes it) -->
+  <div id="skena-loading" class="skena-progress-backdrop"><div class="skena-progress" role="status"><div class="skena-progress-spin"></div><div class="skena-progress-text">Loading canvas…</div></div></div>
   <div id="root" data-plotly-uri="${plotlyUri}"></div>
   <script src="${scriptUri}"></script>
 </body>
