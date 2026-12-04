@@ -2620,10 +2620,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     });
   }, []); // - no deps: reads ref, not state
 
+  // - the nodes pinned with Space and the selected ones (the focused node, or a mouse selection)
   const handleCopy = useCallback(() => {
-    const selectedNodes = nodesRef.current.filter(n => n.selected);
-    if (selectedNodes.length === 0) return;
-    const selectedIds = new Set(selectedNodes.map(n => n.id));
+    const selectedIds = new Set([...spaceSelectedRef.current, ...nodesRef.current.filter(n => n.selected).map(n => n.id)]);
+    if (selectedIds.size === 0) return;
     clipboard = {
       nodes: canvasRef.current.nodes.filter(n => selectedIds.has(n.id)),
       edges: canvasRef.current.edges.filter(e => selectedIds.has(e.fromNode) && selectedIds.has(e.toNode)),
