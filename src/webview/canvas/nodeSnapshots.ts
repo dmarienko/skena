@@ -13,8 +13,10 @@ import { timingNote } from '../timingLog';
 /** - `scale`: picture px per canvas px it was made at */
 export interface Snapshot { picture: HTMLCanvasElement; w: number; h: number; scale: number }
 
-/** - a picture that took longer than this: the node is not pictured again (its marker stays a box) */
-const SLOW_MS = 300;
+/** - a picture that took longer than this: the node is not pictured again (its marker stays a box). On the
+ *  user's machine over 2026-12-03/04, 8342 pictures: median 17 ms, 99th percentile 196 ms, 34 over 300 ms (each
+ *  then a box for the session, a focused one among them), 1 over 1000 ms */
+const SLOW_MS = 1000;
 /** - the most picture px per canvas px a picture is made at */
 const SHARP_MAX = 2;
 
