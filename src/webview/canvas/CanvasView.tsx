@@ -83,7 +83,7 @@ import { DEFAULT_JUMP_LABELS, MODIFIER_KEYS, assignLabels, labelKey, leaderStep,
 import { vimSettings } from './vimSettings';
 import { SectionRail, type RailKernel } from '../rail/SectionRail';
 import { fmtDateTime } from '../rail/RailSegment';
-import { refTitle } from '../../shared/nodeRef';
+import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
@@ -544,9 +544,12 @@ const jumpTagMemory = new Map<string, Map<string, string>>();
 // - module-level copy/paste clipboard (shared across canvas reloads); a copy in another canvas comes in from the
 //   host (extension/nodeClipboard.ts), as each canvas is its own webview
 let clipboard: { nodes: CanvasNode[]; edges: CanvasEdge[] } | null = null;
+// - the node reference copied last in the window (c,c), when that was the last copy: p pastes it, not nodes
+let copiedReference: string | null = null;
 window.addEventListener('skena:nodeClipboard', e => {
-  const { nodes, edges } = (e as CustomEvent<MsgNodeClipboard>).detail;
-  clipboard = nodes.length > 0 ? { nodes, edges } : clipboard;
+  const { nodes, edges, reference } = (e as CustomEvent<MsgNodeClipboard>).detail;
+  if (reference !== undefined) { clipboard = null; copiedReference = reference; }
+  else if (nodes.length > 0) { clipboard = { nodes, edges }; copiedReference = null; }
 });
 
 // ─── props ────────────────────────────────────────────────────────────────────
@@ -591,6 +594,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - space-pinned node ids: Space toggles a node into/out of this set
   // - pinned nodes show an orange ring and move with hjkl instead of navigating
   const spaceSelectedRef = useRef<Set<string>>(new Set());
+  // - pastes a node reference as Ctrl+V does (set where insertPastedNode is made, below the key handler)
+  const pasteReferenceRef = useRef<(text: string) => void>(() => undefined);
   // - timestamp of last bare `c` / `y` / `d` keypress; used to detect double-tap sequences
   const lastCPressRef = useRef<number>(0);
   const lastYPressRef = useRef<number>(0);
@@ -2628,6 +2633,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       nodes: canvasRef.current.nodes.filter(n => selectedIds.has(n.id)),
       edges: canvasRef.current.edges.filter(e => selectedIds.has(e.fromNode) && selectedIds.has(e.toNode)),
     };
+    copiedReference = null;
     // - for the other canvases of the window to paste
     vscodePostMessage({ type: 'nodeClipboard', ...clipboard });
     // - snapshot OS clipboard so Ctrl+V can tell "yy then paste" from "external copy then paste"
@@ -3066,8 +3072,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       : 'Delete this active kernel node? The kernel keeps running on the server.';
   };
 
+  // - the nodes pinned with Space and the selected ones, as a copy takes them
   const deleteSelectedNodes = useCallback(async () => {
-    const toDelete = nodesRef.current.filter(n => n.selected);
+    const ids = new Set([...spaceSelectedRef.current, ...nodesRef.current.filter(n => n.selected).map(n => n.id)]);
+    const toDelete = nodesRef.current.filter(n => ids.has(n.id));
     if (toDelete.length === 0) return;
     const reason = activeKernelReason(toDelete);
     if (reason && !(await confirmDeleteViaHost(toDelete.map(n => n.id), reason))) return;
@@ -4103,10 +4111,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         return;
       }
 
-      // - p: paste canvas clipboard (nodes copied with yy)
+      // - p: paste what was copied last in the window: nodes (yy) or a node reference (c,c), the latter as
+      //   Ctrl+V pastes it
       if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.key === 'p') {
         e.preventDefault();
-        pasteInternalClipboard();
+        if (clipboard) pasteInternalClipboard();
+        else if (copiedReference) pasteReferenceRef.current(copiedReference);
         return;
       }
 
@@ -5186,6 +5196,21 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       verifyTimeouts.forEach(clearTimeout);
     };
   }, [insertPastedNode, pasteInternalClipboard, addCellNode, refPath, storedY]);
+  pasteReferenceRef.current = (text: string) => {
+    const ref = parseNodeRef(text.trim());
+    if (!ref) return;
+    const title = refPath && ref.canvas === refPath ? refTitle(canvasRef.current, ref.label) : undefined;
+    insertPastedNode({ type: 'noderef', canvas: ref.canvas, label: ref.label, ...(title ? { title } : {}) });
+  };
+  // - nodes copied in another canvas: the system clipboard's text then, so Ctrl+V of it pastes them here too
+  useEffect(() => {
+    const onCopied = (e: Event) => {
+      const { osText, reference } = (e as CustomEvent<MsgNodeClipboard>).detail;
+      if (reference === undefined && osText !== undefined) yySnapshotRef.current = osText;
+    };
+    window.addEventListener('skena:nodeClipboard', onCopied);
+    return () => window.removeEventListener('skena:nodeClipboard', onCopied);
+  }, []);
 
   // - handle sub-canvas extraction result from host
   useEffect(() => {

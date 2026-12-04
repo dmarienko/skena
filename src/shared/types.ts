@@ -508,6 +508,10 @@ export interface MsgNodeClipboard {
   type: 'nodeClipboard';
   nodes: CanvasNode[];
   edges: CanvasEdge[];
+  /** - host → webview: the system clipboard's text when the nodes were copied (a Ctrl+V of it pastes them) */
+  osText?: string;
+  /** - host → webview: the last copy was this node reference (c,c), not nodes */
+  reference?: string;
 }
 
 /** - host → webview: system clipboard text in response to requestClipboardRead */

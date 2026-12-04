@@ -6,7 +6,15 @@ import type { CanvasEdge, CanvasNode } from '../shared/types';
  * keeps them and sends them to every canvas, which can then paste them; `fromDir` is the folder of the canvas
  * they were copied in.
  */
-export interface NodeClipboard { nodes: CanvasNode[]; edges: CanvasEdge[]; fromDir: string }
+export interface NodeClipboard {
+  nodes: CanvasNode[];
+  edges: CanvasEdge[];
+  fromDir: string;
+  /** - the system clipboard's text when the nodes were copied: a Ctrl+V of that text pastes the nodes */
+  osText?: string;
+  /** - the last copy was a node reference (c,c), this one: p pastes it as Ctrl+V does; `nodes` is empty */
+  reference?: string;
+}
 
 /** - a path relative to the canvas: not absolute, not a URI (`vault://`, `https:`), not `#`, `~` or `/` led */
 const relativePath = (p: string) => p !== '' && !path.isAbsolute(p) && !/^[a-z][\w+.-]*:/i.test(p) && !/^[#~/]/.test(p);

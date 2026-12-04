@@ -439,7 +439,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             send({ type: 'clipboardContent', text: clipboardText });
             // - nodes copied in another canvas before this one opened
             const copied = SkenaEditorProvider.nodeClipboard;
-            if (copied) send({ type: 'nodeClipboard', nodes: rebaseNodePaths(copied.nodes, copied.fromDir, canvasDir), edges: copied.edges });
+            if (copied) send({ type: 'nodeClipboard', nodes: rebaseNodePaths(copied.nodes, copied.fromDir, canvasDir), edges: copied.edges, osText: copied.osText, reference: copied.reference });
             send({ type: 'vaultIndex', entries: this.indexer.all() });
             // - current AI model, effort and provider for the model button
             send(this.chatModelInfo(document));
@@ -737,11 +737,13 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         }
         // - clipboard relay: webview sandbox blocks navigator.clipboard; route through host
         case 'nodeClipboard': {
-          // - every other open canvas gets the copy, its relative paths rewritten for its own folder
-          SkenaEditorProvider.nodeClipboard = { nodes: msg.nodes, edges: msg.edges, fromDir: canvasDir };
+          // - every other open canvas gets the copy, its relative paths rewritten for its own folder, with the
+          //   system clipboard's text as it is now: yy leaves it as it was
+          const osText = await vscode.env.clipboard.readText();
+          SkenaEditorProvider.nodeClipboard = { nodes: msg.nodes, edges: msg.edges, fromDir: canvasDir, osText };
           for (const [other, panel] of SkenaEditorProvider.panelsByPath) {
             if (other === document.uri.fsPath) continue;
-            void panel.webview.postMessage({ type: 'nodeClipboard', nodes: rebaseNodePaths(msg.nodes, canvasDir, path.dirname(other)), edges: msg.edges });
+            void panel.webview.postMessage({ type: 'nodeClipboard', nodes: rebaseNodePaths(msg.nodes, canvasDir, path.dirname(other)), edges: msg.edges, osText });
           }
           break;
         }
@@ -775,8 +777,12 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           break;
         }
         case 'copyNodeReference': {
-          await vscode.env.clipboard.writeText(formatNodeRef(this.refPathFor(document), msg.label));
+          const reference = formatNodeRef(this.refPathFor(document), msg.label);
+          await vscode.env.clipboard.writeText(reference);
           vscode.window.setStatusBarMessage(`Skena: copied reference ${msg.label}`, 2000);
+          // - the last copy of the window now: p in any canvas pastes this reference, not nodes copied before
+          SkenaEditorProvider.nodeClipboard = { nodes: [], edges: [], fromDir: canvasDir, reference };
+          for (const panel of SkenaEditorProvider.panelsByPath.values()) void panel.webview.postMessage({ type: 'nodeClipboard', nodes: [], edges: [], reference });
           break;
         }
         // - not awaited: the export asks this webview for its theme, and the save dialog and the
