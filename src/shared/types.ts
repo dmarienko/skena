@@ -502,6 +502,14 @@ export interface MsgNodesFromDrop {
   connectTo?: string;
 }
 
+/** - both ways: nodes copied in a canvas (webview → host), and the same nodes for another canvas to paste,
+ *  their relative paths rewritten for it (host → webview; extension/nodeClipboard.ts) */
+export interface MsgNodeClipboard {
+  type: 'nodeClipboard';
+  nodes: CanvasNode[];
+  edges: CanvasEdge[];
+}
+
 /** - host → webview: system clipboard text in response to requestClipboardRead */
 export interface MsgClipboardContent {
   type: 'clipboardContent';
@@ -536,6 +544,7 @@ export interface MsgNodeMessage { type: 'nodeMessage'; nodeId: string; data: unk
 export interface MsgNodeEvent { type: 'nodeEvent'; nodeId: string; data: unknown }
 
 export type HostToWebview =
+  | MsgNodeClipboard
   | MsgNodeMessage
   | MsgLookingGlassConfig
   | MsgTimingLogConfig
@@ -901,6 +910,7 @@ export interface MsgKnowledgeAsset   { type: 'knowledgeAsset';  server: string; 
 export interface MsgKnowledgeOpen    { type: 'knowledgeOpen'; server: string; uri: string }
 
 export type WebviewToHost =
+  | MsgNodeClipboard
   | MsgNodeEvent
   | MsgTimingLog
   | MsgRequestFile

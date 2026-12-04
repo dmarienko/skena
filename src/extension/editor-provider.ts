@@ -29,6 +29,7 @@ import { parseNotebook } from './notebook-parser';
 import { renderMarkdownToHtml } from './markdown-html';
 import { getVaults, getKnowledgeServers, getKnowledgeRefreshAfterHours, getVimConfig, getCodeConfig, getMarkdownConfig, getLookingGlassConfig } from './settings';
 import { channelData, nodeChannel } from './nodeChannel';
+import { rebaseNodePaths, type NodeClipboard } from './nodeClipboard';
 import { KnowledgeService } from './knowledge/service';
 import { createLLMClient, CANVAS_TOOLS, ILLMClient } from './llm-client';
 import { buildSystemPrompt, buildStaticSystemPrompt, buildCanvasContext, nodeTitle, nodeContent } from './context-builder';
@@ -220,6 +221,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
   // - the canvases whose webview has loaded its canvas: a message for a node's page can go to them now
   //   (nodeChannel.ts); before that it waits and goes out once they have
   static channelReady = new Set<string>();
+  // - the nodes last copied in any canvas of this window (nodeClipboard.ts), sent to each canvas to paste
+  static nodeClipboard: NodeClipboard | null = null;
 
   // - canvasPath → the host-side persist function for an agent run. When present, the MCP delegates
   // - the .canvas WRITE here (single-writer) instead of writing the file itself, killing the
@@ -434,6 +437,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             // - push clipboard content unprompted; webview caches it in clipboardCache
             // - so vim paste works before any requestClipboardRead round-trip completes
             send({ type: 'clipboardContent', text: clipboardText });
+            // - nodes copied in another canvas before this one opened
+            const copied = SkenaEditorProvider.nodeClipboard;
+            if (copied) send({ type: 'nodeClipboard', nodes: rebaseNodePaths(copied.nodes, copied.fromDir, canvasDir), edges: copied.edges });
             send({ type: 'vaultIndex', entries: this.indexer.all() });
             // - current AI model, effort and provider for the model button
             send(this.chatModelInfo(document));
@@ -730,6 +736,15 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           break;
         }
         // - clipboard relay: webview sandbox blocks navigator.clipboard; route through host
+        case 'nodeClipboard': {
+          // - every other open canvas gets the copy, its relative paths rewritten for its own folder
+          SkenaEditorProvider.nodeClipboard = { nodes: msg.nodes, edges: msg.edges, fromDir: canvasDir };
+          for (const [other, panel] of SkenaEditorProvider.panelsByPath) {
+            if (other === document.uri.fsPath) continue;
+            void panel.webview.postMessage({ type: 'nodeClipboard', nodes: rebaseNodePaths(msg.nodes, canvasDir, path.dirname(other)), edges: msg.edges });
+          }
+          break;
+        }
         case 'requestClipboardRead': {
           const text = await vscode.env.clipboard.readText();
           send({ type: 'clipboardContent', text });

@@ -35,7 +35,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
-import { CanvasData, CanvasNode, CanvasEdge, CanvasViewport, KernelNode, KernelRecord, KnowledgeNode, MsgAddNodeRequest, MsgAddNodeResult, MsgKernelAdded, MsgKernelRemoved, MsgKnowledgeFetchResult, MsgKnowledgeRefresh, MsgKnowledgeRefreshed, MsgKnowledgeServersResult, MsgCanvasSaved, MsgRunOutput, MsgSectionRun, MsgSubCanvasCreated, MsgVerifyPathResult, NodeSide, CanvasMark, ViewportSnapshot } from '../../shared/types';
+import { CanvasData, CanvasNode, CanvasEdge, CanvasViewport, KernelNode, KernelRecord, KnowledgeNode, MsgAddNodeRequest, MsgAddNodeResult, MsgKernelAdded, MsgKernelRemoved, MsgKnowledgeFetchResult, MsgKnowledgeRefresh, MsgKnowledgeRefreshed, MsgKnowledgeServersResult, MsgCanvasSaved, MsgNodeClipboard, MsgRunOutput, MsgSectionRun, MsgSubCanvasCreated, MsgVerifyPathResult, NodeSide, CanvasMark, ViewportSnapshot } from '../../shared/types';
 import type { KnowledgeHit, KnowledgeText } from '../../shared/knowledge/types';
 import type { RefreshOutcome, RefreshTarget } from '../../shared/knowledge/refresh';
 import { staleTargets } from '../../shared/knowledge/refresh';
@@ -541,8 +541,13 @@ const glassLens = () => { const s = glassSettings(); return { ...FISHEYE_DEFAULT
 /** - the jump tag each node last had, per canvas, for a node an undo brings back without it (nodeJumpTags.ts) */
 const jumpTagMemory = new Map<string, Map<string, string>>();
 
-// - module-level copy/paste clipboard (shared across canvas reloads)
+// - module-level copy/paste clipboard (shared across canvas reloads); a copy in another canvas comes in from the
+//   host (extension/nodeClipboard.ts), as each canvas is its own webview
 let clipboard: { nodes: CanvasNode[]; edges: CanvasEdge[] } | null = null;
+window.addEventListener('skena:nodeClipboard', e => {
+  const { nodes, edges } = (e as CustomEvent<MsgNodeClipboard>).detail;
+  clipboard = nodes.length > 0 ? { nodes, edges } : clipboard;
+});
 
 // ─── props ────────────────────────────────────────────────────────────────────
 
@@ -2623,6 +2628,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       nodes: canvasRef.current.nodes.filter(n => selectedIds.has(n.id)),
       edges: canvasRef.current.edges.filter(e => selectedIds.has(e.fromNode) && selectedIds.has(e.toNode)),
     };
+    // - for the other canvases of the window to paste
+    vscodePostMessage({ type: 'nodeClipboard', ...clipboard });
     // - snapshot OS clipboard so Ctrl+V can tell "yy then paste" from "external copy then paste"
     awaitingYYSnapshot.current = true;
     vscodePostMessage({ type: 'requestClipboardRead' });
