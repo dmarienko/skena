@@ -33,16 +33,23 @@ test('no two nodes overlap, all stay on the pane, and every node keeps its shape
   }
 });
 
-test('whichever node is focused, a node left of another on the canvas is drawn left of it, one above another above it', () => {
+test('whichever node is focused, nodes that share rows keep their left-to-right order and nodes in one column their top-to-bottom order', () => {
   const map = glassMap(GRID);
   for (const id of ['n2-3', 'n2-4', 'n0-0', 'n5-7', 'f1-2']) {
     const f = fisheye(GRID, GRID.find(n => n.id === id), 1600, 1000, FISHEYE_DEFAULTS, map);
     for (const a of GRID) for (const b of GRID) {
       const A = box(f, a.id), B = box(f, b.id);
-      if (a.x + a.w <= b.x) assert.ok(A.x + A.w <= B.x + 1e-6, `${a.id} left of ${b.id} with ${id} focused`);
-      if (a.y + a.h <= b.y) assert.ok(A.y + A.h <= B.y + 1e-6, `${a.id} above ${b.id} with ${id} focused`);
+      if (a.x + a.w <= b.x && a.y < b.y + b.h && b.y < a.y + a.h) assert.ok(A.x + A.w <= B.x + 1e-6, `${a.id} left of ${b.id} with ${id} focused`);
+      if (a.y + a.h <= b.y && a.x === b.x) assert.ok(A.y + A.h <= B.y + 1e-6, `${a.id} above ${b.id} with ${id} focused`);
     }
   }
+});
+
+test('a stretch empty in one column is packed out though a node in another column spans it', () => {
+  // - a0 and a1 in one column 2700 apart; b, in the next column, spans the whole stretch
+  const nodes = [node('a0', 0, 0), node('a1', 0, 3000), node('b', 800, 0, 600, 3300)];
+  const at = glassMap(nodes).at;
+  assert.equal(at.get('a1').y - (at.get('a0').y + 300), FISHEYE_DEFAULTS.gapCanvas);
 });
 
 test('a node next to the focus is drawn bigger than a node of the same size past its reach', () => {

@@ -376,71 +376,64 @@ export function routeInBand(points: [number, number][], p: Pick<GlassProjection,
 
 /**
  * The whole canvas on the pane as a looking glass over a fixed map of it: the map is made once when the glass
- * opens and each h/j/k/l step only moves the lens over it, so every node keeps its place among the others.
+ * opens and each h/j/k/l step only moves the lens over it.
  *
- *  - the map (glassMap), each axis on its own: the canvas cut at the nodes' edges, a stretch some node covers
- *    kept as it is, a stretch no node covers counted at most `gapCanvas` px. The empty canvas between parts of
- *    the canvas is squeezed out, every node keeps its size, and nodes apart on the canvas stay apart.
+ *  - the map (glassMap): the canvas with its empty space packed out in both directions, every node at its own
+ *    size, no two nodes that are apart on the canvas overlapping (see glassMap).
  *  - the lens, each axis on its own, on the focused node (`at`): it is drawn in the middle of the pane at
  *    `focusBoost` times the scale `m` around it, the stretches its h/j/k/l targets cover `nextBoost` times; out
  *    to `ring` map px past its edges the map is shown so, which fills `core` of the pane on the tighter axis;
- *    past that, on each side, the rest of the map there at one scale, the one that puts its farthest node edge
- *    on the pane's edge, or m when it fits at m.
+ *    past that the scale falls the farther out, m·k/(k + d) for weighted map distance d beyond the ring, k set
+ *    for each side so its farthest node edge ends on the pane's edge (no fall on a side that fits at m).
  *  - each node drawn as the biggest box of its own shape inside the rectangle the lens maps it to, centred in
- *    it: the rectangles of nodes apart on the map are apart on the pane, so no two boxes overlap, and rows and
- *    columns stay straight.
+ *    it: the rectangles of nodes apart on the map are apart on the pane, so no two boxes overlap.
  */
-export interface FisheyeOptions { ring: number; core: number; gapCanvas: number; focusBoost: number; nextBoost: number }
-export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.9, gapCanvas: 200, focusBoost: 1.8, nextBoost: 1.5 };
+export interface FisheyeOptions { ring: number; core: number; gapCanvas: number; packMargin: number; focusBoost: number; nextBoost: number }
+export const FISHEYE_DEFAULTS: FisheyeOptions = { ring: 600, core: 0.9, gapCanvas: 200, packMargin: 1000, focusBoost: 1.8, nextBoost: 1.5 };
 
 export interface Fisheye {
   /** - each node as drawn */
   boxes: (GlassRect & { id: string })[];
 }
 
-/** - one axis of the map: canvas coordinates `c`, ascending, and where each lands, `m`; linear between them,
- *  scale 1 past the ends */
-interface AxisMap { c: number[]; m: number[] }
+/** - the fixed map of the canvas the looking glass moves its lens over: each node's top-left on it (glassMap) */
+export interface GlassMap { at: Map<string, { x: number; y: number }> }
 
-/** - the fixed map of the canvas the looking glass moves its lens over (see fisheye) */
-export interface GlassMap { x: AxisMap; y: AxisMap }
-
-function axisMap(spans: [number, number][], gapCanvas: number): AxisMap {
-  const sorted = spans.filter(([lo, hi]) => hi > lo).sort((p, q) => p[0] - q[0]);
-  const c: number[] = [], m: number[] = [];
-  let reach = -Infinity, at = 0;
-  for (const [lo, hi] of sorted) {
-    if (c.length === 0) {
-      c.push(lo, hi); m.push(0, hi - lo);
-      reach = hi; at = hi - lo;
-    } else if (lo > reach) {
-      at += Math.min(lo - reach, gapCanvas);
-      c.push(lo, hi); m.push(at, at + hi - lo);
-      reach = hi; at += hi - lo;
-    } else if (hi > reach) {
-      at += hi - reach; reach = hi;
-      c[c.length - 1] = hi; m[m.length - 1] = at;
+/**
+ * One axis of the packing: each node's position on it, from its canvas position `p` and size `s`. Taken in the
+ * order of `p`, a node goes as far down the axis as these allow:
+ *  - a node it must stay apart from (`apart`) that comes first: after its far edge, by the gap between them on
+ *    the canvas, at most `gap`; a node that overlaps it on the canvas keeps its offset;
+ *  - any other node that comes first by more than `gap`: at least `gap` after it, so the order of the two stays.
+ */
+function packAxis(p: number[], s: number[], gap: number, apart: (a: number, b: number) => boolean): number[] {
+  const order = p.map((_, i) => i).sort((i, j) => p[i] - p[j]);
+  const out = new Array<number>(p.length).fill(0);
+  for (let k = 0; k < order.length; k++) {
+    const b = order[k];
+    let v = 0;
+    for (let j = 0; j < k; j++) {
+      const a = order[j], d = p[b] - p[a];
+      if (apart(a, b)) v = Math.max(v, p[a] + s[a] <= p[b] ? out[a] + s[a] + Math.min(p[b] - p[a] - s[a], gap) : out[a] + d);
+      else if (d > gap) v = Math.max(v, out[a] + Math.min(d, gap));
     }
+    out[b] = v;
   }
-  return { c, m };
+  return out;
 }
 
-function onAxis(a: AxisMap, v: number): number {
-  const { c, m } = a;
-  const n = c.length;
-  if (n === 0) return v;
-  if (v <= c[0]) return m[0] + v - c[0];
-  if (v >= c[n - 1]) return m[n - 1] + v - c[n - 1];
-  let lo = 0, hi = n - 1;
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (c[mid] <= v) lo = mid; else hi = mid; }
-  return m[lo] + ((v - c[lo]) / (c[hi] - c[lo])) * (m[hi] - m[lo]);
-}
-
-export function glassMap(nodes: GlassNode[], o: Pick<FisheyeOptions, 'gapCanvas'> = FISHEYE_DEFAULTS): GlassMap {
-  return {
-    x: axisMap(nodes.map(n => [n.x, n.x + n.w]), o.gapCanvas),
-    y: axisMap(nodes.map(n => [n.y, n.y + n.h]), o.gapCanvas),
-  };
+/**
+ * The fixed map: the canvas's empty space packed out, across first, then down. Across, two nodes whose rows
+ * come within `packMargin` of each other stay apart; down, two nodes that overlap across on the packed map do,
+ * so no two nodes overlap there that do not on the canvas. Gaps count at most `gapCanvas` (packAxis).
+ */
+export function glassMap(nodes: GlassNode[], o: Pick<FisheyeOptions, 'gapCanvas' | 'packMargin'> = FISHEYE_DEFAULTS): GlassMap {
+  const M = o.packMargin;
+  const X = packAxis(nodes.map(n => n.x), nodes.map(n => n.w), o.gapCanvas,
+    (a, b) => nodes[a].y < nodes[b].y + nodes[b].h + M && nodes[b].y < nodes[a].y + nodes[a].h + M);
+  const Y = packAxis(nodes.map(n => n.y), nodes.map(n => n.h), o.gapCanvas,
+    (a, b) => X[a] < X[b] + nodes[b].w && X[b] < X[a] + nodes[a].w);
+  return { at: new Map(nodes.map((n, i) => [n.id, { x: X[i], y: Y[i] }])) };
 }
 
 /**
@@ -462,18 +455,23 @@ function weightedLength(spans: [number, number, number][]): (d: number) => numbe
 /**
  * One axis of the lens: the pane offset from the middle for the map offset `d` from the focused node's centre.
  * Out to `reach` map px each side, `m` times the weighted length (weightedLength: the focused node's span and
- * the h/j/k/l targets' bigger); past it, the rest of that side at one scale, the one that puts its farthest node
- * edge (`before`, `after` map px out) on the pane's edge at `room`, or m when it fits at m.
+ * the h/j/k/l targets' bigger); past it, m·k·ln(1 + x/k) for weighted length x past the reach, k for each side
+ * such that its farthest node edge (`before`, `after` map px out) ends on the pane's edge at `room`, no fall on
+ * a side that fits at m.
  */
 function axisLens(L: (d: number) => number, reach: number, m: number, room: number, before: number, after: number): (d: number) => number {
   const side = (sign: number, far: number) => {
-    const inner = Math.abs(L(sign * reach)), total = Math.abs(L(sign * far));
-    return { inner, scale: far > reach ? Math.min(m, (room - m * inner) / (total - inner)) : m };
+    const inner = Math.abs(L(sign * reach)), over = Math.abs(L(sign * far)) - inner, left = room - m * inner;
+    if (over <= 0 || m * over <= left) return { inner, k: Infinity };
+    // - m·k·ln(1 + over/k) grows with k, from 0 to m·over: the k where it is `left`
+    let lo = 1e-9, hi = 1e12;
+    for (let i = 0; i < 100; i++) { const k = Math.sqrt(lo * hi); if (m * k * Math.log1p(over / k) < left) lo = k; else hi = k; }
+    return { inner, k: Math.sqrt(lo * hi) };
   };
   const neg = side(-1, before), pos = side(1, after);
   return (d: number) => {
-    const sd = d < 0 ? neg : pos, l = Math.abs(L(d));
-    const s = Math.abs(d) <= reach ? m * l : m * sd.inner + sd.scale * (l - sd.inner);
+    const sd = d < 0 ? neg : pos, l = Math.abs(L(d)), x = l - sd.inner;
+    const s = Math.abs(d) <= reach ? m * l : m * sd.inner + (sd.k === Infinity ? m * x : m * sd.k * Math.log1p(x / sd.k));
     return d < 0 ? -s : s;
   };
 }
@@ -484,15 +482,20 @@ export function focusedScale(w: number, h: number, W: number, H: number, o: Fish
   return o.core * o.focusBoost * Math.min(W / 2 / ((o.focusBoost * w) / 2 + o.ring), H / 2 / ((o.focusBoost * h) / 2 + o.ring));
 }
 
-/** - `map`: the one made when the glass opened (glassMap); made from `nodes` when not given. `targets`: the nodes
- *  h/j/k/l go to, drawn `nextBoost` times the scale around them: the stretches of both axes they cover are */
-export function fisheye(nodes: GlassNode[], at: GlassRect, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS, map: GlassMap = glassMap(nodes, o), targets: string[] = []): Fisheye {
+/** - `at`: the focused node, or a point (w, h 0) when nothing is focused. `map`: the one made when the glass opened
+ *  (glassMap); made from `nodes` when not given. `targets`: the nodes h/j/k/l go to, drawn `nextBoost` times the
+ *  scale around them: the stretches of both axes they cover are */
+export function fisheye(nodes: GlassNode[], at: GlassRect & { id?: string }, W: number, H: number, o: FisheyeOptions = FISHEYE_DEFAULTS, map: GlassMap = glassMap(nodes, o), targets: string[] = []): Fisheye {
   if (nodes.length === 0) return { boxes: [] };
   const cx = W / 2, cy = H / 2;
-  const ax0 = onAxis(map.x, at.x), ax1 = onAxis(map.x, at.x + at.w);
-  const ay0 = onAxis(map.y, at.y), ay1 = onAxis(map.y, at.y + at.h);
-  const fx = (ax0 + ax1) / 2, fy = (ay0 + ay1) / 2, hx = (ax1 - ax0) / 2, hy = (ay1 - ay0) / 2;
-  const onMap = nodes.map(n => [onAxis(map.x, n.x), onAxis(map.x, n.x + n.w), onAxis(map.y, n.y), onAxis(map.y, n.y + n.h)]);
+  const placeOf = (n: GlassNode) => map.at.get(n.id) ?? { x: n.x, y: n.y };
+  const onMap = nodes.map(n => { const q = placeOf(n); return [q.x, q.x + n.w, q.y, q.y + n.h]; });
+  // - the focused node where the map has it; a point moves with the node nearest it on the canvas
+  const near = at.id !== undefined && map.at.has(at.id) ? nodes.find(n => n.id === at.id)!
+    : nodes.reduce((b, n) => (Math.hypot(n.x + n.w / 2 - at.x, n.y + n.h / 2 - at.y) < Math.hypot(b.x + b.w / 2 - at.x, b.y + b.h / 2 - at.y) ? n : b));
+  const nq = placeOf(near);
+  const ax0 = nq.x + at.x - near.x, ay0 = nq.y + at.y - near.y;
+  const fx = ax0 + at.w / 2, fy = ay0 + at.h / 2, hx = at.w / 2, hy = at.h / 2;
   const spansX: [number, number, number][] = [[-hx, hx, o.focusBoost]], spansY: [number, number, number][] = [[-hy, hy, o.focusBoost]];
   for (const id of targets) {
     const i = nodes.findIndex(n => n.id === id);
