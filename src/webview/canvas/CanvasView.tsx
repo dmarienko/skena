@@ -2219,7 +2219,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
    * restoration. Every move of the focus is a Ctrl+O / Ctrl+I entry, except Ctrl+O / Ctrl+I walking the
    * history (`noHistory`).
    */
-  const focusNodeById = useCallback((id: string, forceCenter = false, noHistory = false) => {
+  // - `stay`: the view does not move (the node is where the user left it)
+  const focusNodeById = useCallback((id: string, forceCenter = false, noHistory = false, stay = false) => {
     if (!noHistory) noteJump(id);
     recordPreviousPosition(id);
     lastFocusedNodeId.set(canvasPath, id);
@@ -2227,7 +2228,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     // - new objects only for the nodes whose selection changes: React Flow rebuilds a node whose object changed
     setNodes(nds => nds.map(n => (!!n.selected === (n.id === id) ? n : { ...n, selected: n.id === id })));
     window.dispatchEvent(new CustomEvent('skena:focusNode', { detail: { id } }));
-    revealNode(id, forceCenter);
+    if (!stay) revealNode(id, forceCenter);
   }, [setNodes, canvasPath, revealNode, recordPreviousPosition, setSelectedBand, noteJump]);
 
   /**
@@ -5271,12 +5272,14 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   //
   // When the user presses Alt+I while the chat input is active, FloatingChat
   // dispatches skena:restoreCanvasFocus.  We focus the last keyboard-focused
-  // node while a fold does not hide it, else what focusFromView picks.
+  // node while a fold does not hide it, else what focusFromView picks. The view stays as the user left
+  // it: the chat's open conversation would otherwise count as covering the pane's lower part across its
+  // whole width, and the node be panned up out of the place it was put in.
 
   useEffect(() => {
     const handler = () => {
       const id = lastFocusedNodeId.get(canvasPath);
-      if (id && nodesRef.current.some(n => n.id === id) && !hiddenByFoldRef.current.has(id)) focusNodeById(id);
+      if (id && nodesRef.current.some(n => n.id === id) && !hiddenByFoldRef.current.has(id)) focusNodeById(id, false, true, true);
       else focusFromView();
     };
     window.addEventListener('skena:restoreCanvasFocus', handler);
