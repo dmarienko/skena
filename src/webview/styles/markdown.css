@@ -216,6 +216,9 @@
    - content still uses the full node width. */
 .skena-markdown { max-width: var(--skena-md-maxw, none); }
 .skena-markdown table, .skena-markdown pre, .skena-markdown img { max-width: 100%; }
+/* - in the chat the reading width holds for the text alone: a code block or a table takes the panel's width */
+.skena-markdown.skena-chat-md { max-width: none; }
+.skena-chat-md > :not(pre):not(table):not(.katex-display) { max-width: var(--skena-md-maxw, none); }
 
 /* - a knowledge node rendering only the start of its text appends the footnote definitions so the
    - references in it render; the list they make belongs at the end, so it stays hidden until then */
