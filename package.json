@@ -88,19 +88,19 @@
       },
       {
         "command": "skena.addTextNodeDown",
-        "title": "Skena: Add Text Node Below"
+        "title": "Skena: Add Node Below (code beside code, else text)"
       },
       {
         "command": "skena.addTextNodeUp",
-        "title": "Skena: Add Text Node Above"
+        "title": "Skena: Add Node Above (code beside code, else text)"
       },
       {
         "command": "skena.addTextNodeLeft",
-        "title": "Skena: Add Text Node Left"
+        "title": "Skena: Add Node Left (code beside code, else text)"
       },
       {
         "command": "skena.addTextNodeRight",
-        "title": "Skena: Add Text Node Right"
+        "title": "Skena: Add Node Right (code beside code, else text)"
       },
       {
         "command": "skena.addKernel",

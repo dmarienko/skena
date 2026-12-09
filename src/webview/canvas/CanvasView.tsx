@@ -2499,13 +2499,16 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
    * placed in direction dir (H=left, J=down, K=up, L=right), collision-free.
    * Reuses the skena:addNodeResult handler for wiring (nodes, edges, save, focus, autoEdit).
    */
-  const addTextNodeInDirection = useCallback((dir: 'H' | 'J' | 'K' | 'L') => {
+  // - Ctrl+Shift+h/j/k/l, `o`: a new node that way, of the focused node's kind for a code cell (its language) or a
+  //   text node, else a text node
+  const addNodeInDirection = useCallback((dir: 'H' | 'J' | 'K' | 'L') => {
     const current = nodesRef.current.find(n => n.selected);
     if (!current) return;
 
     const cw = Number(current.style?.width  ?? 400);
     const ch = Number(current.style?.height ?? 300);
-    const nw = NEW_NODE_W, nh = NEW_NODE_H, GAP = NEW_NODE_GAP;
+    const code = current.type === 'code';
+    const nw = code ? NODE_SIZE.code.w : NEW_NODE_W, nh = code ? NODE_SIZE.code.h : NEW_NODE_H, GAP = NEW_NODE_GAP;
 
     const dirMap: Record<string, { dx: number; dy: number; pushX: -1|0|1; pushY: -1|0|1; fromSide: NodeSide; toSide: NodeSide }> = {
       L: { dx:  cw + GAP, dy: 0,         pushX:  1, pushY:  0, fromSide: 'right',  toSide: 'left'   },
@@ -2531,8 +2534,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     const rawY = current.position.y + dy;
     const { x, y } = slot ?? findFreePosition(nodesRef.current, rawX, rawY, nw, nh, pushX, pushY);
 
-    const nodeId = `text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    const newTextNode: CanvasNode = { id: nodeId, type: 'text', text: '', x, y, width: nw, height: nh };
+    const nodeId = `${code ? 'code' : 'text'}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const language = (current.data as { language?: string }).language ?? 'python';
+    const newTextNode: CanvasNode = code
+      ? { id: nodeId, type: 'code', code: '', language, x: snapGrid(x), y, width: nw, height: nh }
+      : { id: nodeId, type: 'text', text: '', x, y, width: nw, height: nh };
     const newTextEdge: CanvasEdge = {
       id:       `${current.id}-${nodeId}-${Date.now()}`,
       fromNode: current.id,
@@ -2570,11 +2576,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   useEffect(() => {
     const handler = (e: Event) => {
       const { direction } = (e as CustomEvent<{ direction: 'H' | 'J' | 'K' | 'L' }>).detail;
-      addTextNodeInDirection(direction);
+      addNodeInDirection(direction);
     };
     window.addEventListener('skena:addTextNodeTrigger', handler);
     return () => window.removeEventListener('skena:addTextNodeTrigger', handler);
-  }, [addTextNodeInDirection]);
+  }, [addNodeInDirection]);
 
   // - "Skena: Add Kernel" command → place the kernel at the CURRENT viewport centre (so it lands where
   //   you're looking, not off near the last node). App relays the command as this window event.
@@ -3887,7 +3893,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (e.ctrlKey && e.shiftKey && ['H', 'L'].includes(e.key)) {
         if (!nodesRef.current.some(n => n.selected)) return;
         e.preventDefault();
-        addTextNodeInDirection(e.key as 'H' | 'L');
+        addNodeInDirection(e.key as 'H' | 'L');
         return;
       }
 
@@ -4017,7 +4023,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         const current = nodesRef.current.find(n => n.selected);
         if (current && current.type !== 'code') {
           e.preventDefault();
-          addTextNodeInDirection('J');
+          addNodeInDirection('J');
           return;
         }
       }
@@ -4386,7 +4392,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       window.removeEventListener('keydown', panCapture, { capture: true });
       window.removeEventListener('keydown', scrollCapture, { capture: true });
     };
-  }, [setNodes, setEdges, focusNodeById, revealAndFocus, focusFromView, flowView, selectBand, setSelectedBand, addTextNodeInDirection, addNodeAbove, undo, redo, scheduleSave, setSearchOpen, setMarksOpen, closeKnowledge, pushHistory, handleCopy, pasteInternalClipboard, deleteSelectedNodes, performDelete, jumpToRegister, engineNodesOf, runEngineAfterMove, anchoredBy, runEngineForCells, withKeepRow, canvasPath, closeG, revealBox, closeJump, storedY, nodeShift, anchoredY]); // - nodesRef + spaceSelectedRef carry live state
+  }, [setNodes, setEdges, focusNodeById, revealAndFocus, focusFromView, flowView, selectBand, setSelectedBand, addNodeInDirection, addNodeAbove, undo, redo, scheduleSave, setSearchOpen, setMarksOpen, closeKnowledge, pushHistory, handleCopy, pasteInternalClipboard, deleteSelectedNodes, performDelete, jumpToRegister, engineNodesOf, runEngineAfterMove, anchoredBy, runEngineForCells, withKeepRow, canvasPath, closeG, revealBox, closeJump, storedY, nodeShift, anchoredY]); // - nodesRef + spaceSelectedRef carry live state
 
   // - expose a viewport snapshot for the AI companion (what the user actually sees:
   // - zoom, on-screen node labels, scroll position within the focused node)
