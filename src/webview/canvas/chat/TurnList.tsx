@@ -9,7 +9,7 @@ import { useHostMarkdown } from '../../hooks/useHostMarkdown';
 import { useHighlightedHtml } from '../../lib/codeHighlight';
 import { ChatTurn, clockTime, firstLine, noteAddedLabel, turnAnswer, turnCost } from './chatTurns';
 import { isTurnOpen } from './turnFold';
-import { toolCardView } from './toolCardView';
+import { toolCardView, turnRows } from './toolCardView';
 
 interface TurnListProps {
   turns:     ChatTurn[];
@@ -74,7 +74,9 @@ function OpenTurn({ turn, streaming, thinking, working, onToggle, onCopy, onAddN
       {turn.prompt !== null && (
         <div className="cc-user" data-turn-head={turn.key} onClick={() => onToggle(turn.key)}>{turn.prompt}</div>
       )}
-      {turn.items.map((it, i) => <TurnItem key={it.kind === 'tool' ? it.id : `${it.kind}-${i}`} item={it} />)}
+      {turnRows(turn.items).map((row, i) => (row.kind === 'run'
+        ? <ToolRun key={row.key} title={row.title} status={row.status} calls={row.calls} />
+        : <TurnItem key={row.item.kind === 'tool' ? row.item.id : `${row.item.kind}-${i}`} item={row.item} />))}
       {streaming !== '' && <AnswerText content={streaming} streaming />}
       {thinking && streaming === '' && <div className="cc-dots">● ● ●</div>}
       {answer !== '' && (
@@ -130,13 +132,28 @@ function NoteAddedLine({ label, nodeId }: { label: string; nodeId: string }): JS
   );
 }
 
+const statusMark = (status: 'running' | 'ok' | 'error') => (status === 'running' ? <span className="run">●</span>
+  : status === 'ok' ? <span className="ok">✓</span>
+  : <span className="err">✗</span>);
+
+// - calls in a row to the same tool (turnRows): one line with their count, opened to show each
+function ToolRun({ title, status, calls }: { title: string; status: 'running' | 'ok' | 'error'; calls: Extract<ChatItem, { kind: 'tool' }>[] }): JSX.Element {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="cc-step">
+      <div className="cc-tool" onClick={() => setOpen(o => !o)}>
+        {statusMark(status)}<span>{title}</span><span className="cc-run-count">×{calls.length}</span><span>{open ? '▾' : '▸'}</span>
+      </div>
+      {open && <div className="cc-run-calls">{calls.map(c => <ToolStep key={c.id} item={c} />)}</div>}
+    </div>
+  );
+}
+
 function ToolStep({ item }: { item: Extract<ChatItem, { kind: 'tool' }> }): JSX.Element | null {
   const [open, setOpen] = useState(false);
   const v = toolCardView(item.name, item.input);
   if (v.hidden) return null;
-  const mark = item.status === 'running' ? <span className="run">●</span>
-             : item.status === 'ok'      ? <span className="ok">✓</span>
-             :                             <span className="err">✗</span>;
+  const mark = statusMark(item.status);
   const canOpen = v.kind !== 'todo';
   return (
     <div className="cc-step">

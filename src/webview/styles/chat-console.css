@@ -139,6 +139,9 @@
 .cc-tool .ok  { color: var(--cc-done); }
 .cc-tool .run { color: var(--cc-running); }
 .cc-tool .err { color: var(--cc-error); }
+/* - a run of calls to one tool (TurnList ToolRun): its count, and its calls when opened */
+.cc-tool .cc-run-count { opacity: 0.7; }
+.cc-run-calls { display: flex; flex-direction: column; gap: 3px; margin: 3px 0 0 14px; }
 .cc-tool-detail {
   margin: 3px 0 0 8px;
   white-space: pre-wrap;

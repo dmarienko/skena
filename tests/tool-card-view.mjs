@@ -42,3 +42,30 @@ test('mcp__skena__canvas_add_node → friendly canvas label', () => {
 test('unknown tool → raw name', () => {
   assert.equal(toolCardView('Grep', { pattern: 'x' }).title, 'Grep');
 });
+
+import { turnRows } from './.build/toolCardView.mjs';
+
+const call = (id, name, input = {}, status = 'ok') => ({ kind: 'tool', id, name, input, status });
+
+test('calls in a row to the same tool are one row with a count; one call stays as it is', () => {
+  const rows = turnRows([
+    call('a', 'mcp__skena__canvas_read', { ref: 'N1' }), call('b', 'mcp__skena__canvas_read', { ref: 'N2' }), call('c', 'mcp__skena__canvas_read', { ref: 'N3' }),
+    call('d', 'ToolSearch'),
+    { kind: 'text', role: 'assistant', content: 'x' },
+    call('e', 'Bash', { command: 'ls' }), call('f', 'Bash', { command: 'cat a' }),
+  ]);
+  assert.deepEqual(rows.map(r => (r.kind === 'run' ? `${r.title} x${r.calls.length}` : r.item.kind === 'tool' ? r.item.name : r.item.kind)), ['canvas: read x3', 'ToolSearch', 'text', 'Bash x2']);
+  assert.deepEqual(rows[0].calls.map(c => c.input.ref), ['N1', 'N2', 'N3']);
+});
+
+test('a canvas call names the node it is about', () => {
+  assert.equal(toolCardView('mcp__skena__canvas_read', { ref: 'E5' }).title, 'canvas: read E5');
+});
+
+test("a run is running while one of its calls runs, failed if one failed; a hidden Read does not end it", () => {
+  const [r] = turnRows([call('a', 'Bash', { command: 'ls' }), call('r', 'Read', { file_path: '/x' }), call('b', 'Bash', { command: 'pwd' }, 'running')]);
+  assert.equal(r.kind, 'run');
+  assert.equal(r.status, 'running');
+  assert.equal(r.calls.length, 2);
+  assert.equal(turnRows([call('a', 'Bash', {}, 'ok'), call('b', 'Bash', {}, 'error')])[0].status, 'error');
+});
