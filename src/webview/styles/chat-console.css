@@ -119,6 +119,9 @@
 }
 .cc-fold-line::before { content: '▸'; }
 .cc-user::before { content: '▾'; position: absolute; left: 0; top: 0; }
+/* - a prompt's lines after its first (TurnList UserPrompt): rendered, in the prompt's colour, under its head */
+.cc-user-rest { padding-left: 14px; margin-top: -4px; border-left: 2px solid rgba(127, 227, 184, 0.25); margin-left: 4px; }
+.cc-user-rest .cc-reply { font-size: 12.5px; color: var(--cc-accent); opacity: 0.9; }
 
 .cc-step { display: flex; flex-direction: column; }
 .cc-tool {

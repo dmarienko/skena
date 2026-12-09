@@ -71,9 +71,7 @@ function OpenTurn({ turn, streaming, thinking, working, onToggle, onCopy, onAddN
   const cost   = working ? null : turnCost(turn);
   return (
     <div className="cc-turn">
-      {turn.prompt !== null && (
-        <div className="cc-user" data-turn-head={turn.key} onClick={() => onToggle(turn.key)}>{turn.prompt}</div>
-      )}
+      {turn.prompt !== null && <UserPrompt text={turn.prompt} turnKey={turn.key} onToggle={onToggle} />}
       {turnRows(turn.items).map((row, i) => (row.kind === 'run'
         ? <ToolRun key={row.key} title={row.title} status={row.status} calls={row.calls} />
         : <TurnItem key={row.item.kind === 'tool' ? row.item.id : `${row.item.kind}-${i}`} item={row.item} />))}
@@ -95,7 +93,7 @@ function OpenTurn({ turn, streaming, thinking, working, onToggle, onCopy, onAddN
 // - memoized: an item object is replaced only when it changes, so the other rows skip re-rendering
 const TurnItem = memo(function TurnItem({ item }: { item: ChatItem }): JSX.Element | null {
   if (item.kind === 'text') {
-    if (item.role === 'user') return <div className="cc-user">{item.content}</div>;
+    if (item.role === 'user') return <UserPrompt text={item.content} />;
     // - the ＋ canvas line only, and only once it carries the node's id (older history has the text
     // - alone); anything else, including that same line without an id, renders as plain markdown as before
     const label = item.nodeRef ? noteAddedLabel(item.content) : null;
@@ -129,6 +127,20 @@ function NoteAddedLine({ label, nodeId }: { label: string; nodeId: string }): JS
       </button>
       {' to the canvas'}
     </div>
+  );
+}
+
+// - the user's prompt: its first line as the turn's head, bold (a click folds the turn); the rest rendered as an
+//   answer is (markdown, LaTeX, typst, code)
+function UserPrompt({ text, turnKey, onToggle }: { text: string; turnKey?: string; onToggle?: (key: string) => void }): JSX.Element {
+  const nl = text.indexOf('\n');
+  const head = nl < 0 ? text : text.slice(0, nl);
+  const rest = nl < 0 ? '' : text.slice(nl + 1);
+  return (
+    <>
+      <div className="cc-user" data-turn-head={turnKey} onClick={turnKey && onToggle ? () => onToggle(turnKey) : undefined}>{head}</div>
+      {rest.trim() !== '' && <div className="cc-user-rest"><AnswerText content={rest} /></div>}
+    </>
   );
 }
 
