@@ -74,6 +74,7 @@ import { WHEEL_IDLE_MS, createGestureTracker, type GestureTracker } from './gest
 import { JumpTags, type ShownTags } from './JumpTags';
 import { LookingGlass, type GlassShown } from './LookingGlass';
 import { ProgressBox } from './ProgressBox';
+import { cellKernelView, resolveCellKernel } from '../../shared/kernelBinding';
 import { connector, fisheye, focusedScale, glassMap, placeTags, FISHEYE_DEFAULTS, type GlassMap, type GlassNode, type GlassRect } from './glassLayout';
 import { glassSettings } from './glassSettings';
 import { FocusFrame } from './FocusFrame';
@@ -602,6 +603,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const lastCPressRef = useRef<number>(0);
   const lastYPressRef = useRef<number>(0);
   const lastDPressRef = useRef<number>(0);
+  // - the moment 0 was pressed, for 00 (restart the focused node's kernel)
+  const lastZeroPressRef = useRef<{ at: number; key: number }>({ at: 0, key: -1 });
   const lastXPressRef = useRef<number>(0);
   // - OS clipboard text captured at last yy; discriminates internal vs content paste (no clipboard timestamps exist)
   const yySnapshotRef      = useRef<string | null>(null);
@@ -3506,6 +3509,15 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (m.kind === 'jump') revealAndFocus(shown.ids[m.index]);
     };
 
+    // - 00, Alt+X i: the kernel the focused node (else the one focused last) runs on, as a run would find it
+    //   (an edge to a kernel node, else its section's kernel)
+    const kernelKey = (action: 'restart' | 'interrupt') => {
+      const id = focusedNode()?.id ?? lastFocusedNodeId.get(canvasPath);
+      const kid = id ? resolveCellKernel(id, cellKernelView(canvasRef.current)) : null;
+      if (!kid) { vscodePostMessage({ type: 'showWarning', text: 'Skena: the focused node has no kernel.' }); return; }
+      vscodePostMessage({ type: 'kernelAction', action, kernelNodeId: kid });
+    };
+
     // - the section the keys act on: the selected band's, the focused node's, or — after a fold
     //   dropped the selection — the one holding the node focused last
     const currentLane = () => {
@@ -3696,6 +3708,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         e.preventDefault();
         if (!e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && ['h', 'j', 'k', 'l'].includes(e.key)) {
           requestAddNodeInDirection(e.key.toUpperCase() as 'H' | 'J' | 'K' | 'L');
+        } else if (!e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'i') {
+          // - Alt+X i: interrupt the kernel the focused node runs on
+          kernelKey('interrupt');
         }
         // - any other key silently cancels the chord (swallowed, no action)
         return;
@@ -4108,6 +4123,20 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           handleCopy();
         } else {
           lastYPressRef.current = now;
+        }
+        return;
+      }
+
+      // - 00 (double-tap 0 within 400 ms): restart the kernel the focused node runs on; the host asks first
+      //   and only for two 0s in a row: another key between them starts over (keydownCount counts every key)
+      if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey && e.key === '0') {
+        const now = Date.now(), last = lastZeroPressRef.current;
+        if (now - last.at < 400 && last.key === keydownCount - 1) {
+          lastZeroPressRef.current = { at: 0, key: -1 };
+          e.preventDefault();
+          kernelKey('restart');
+        } else {
+          lastZeroPressRef.current = { at: now, key: keydownCount };
         }
         return;
       }
