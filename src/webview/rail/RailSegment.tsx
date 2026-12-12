@@ -128,10 +128,10 @@ export function RailSegment({ lane, seg, color, kernel, current, selected, runna
             case 'shutdown':
               return <button key={item} style={{ ...btn, color: 'var(--sk-text1)' }} title="shut the kernel down" onClick={() => onKernelAction(lane.id, 'shutdown')}><Power /></button>;
             case 'select':
-              return <button key={item} data-sk-popover-anchor="" style={{ ...btn, color: 'var(--sk-text1)' }} title="select kernel" onClick={e => onKernel(lane.id, anchor(e))}><Swap /></button>;
+              return <button key={item} data-sk-popover-anchor="" data-sk-kernel-pick="" style={{ ...btn, color: 'var(--sk-text1)' }} title="select kernel" onClick={e => onKernel(lane.id, anchor(e))}><Swap /></button>;
             case 'kernel':
               return (
-                <button key={item} data-sk-popover-anchor="" style={{ ...btn, height: DOT_BTN_H }} title={kernelName ? `kernel: ${kernelName}` : 'bind a kernel'} onClick={e => onKernel(lane.id, anchor(e))}>
+                <button key={item} data-sk-popover-anchor="" data-sk-kernel-pick="" style={{ ...btn, height: DOT_BTN_H }} title={kernelName ? `kernel: ${kernelName}` : 'bind a kernel'} onClick={e => onKernel(lane.id, anchor(e))}>
                   {/* - unbound stays a hollow ring, but in the section's colour: "no kernel yet" without breaking the stripe */}
                   <span style={{ width: DOT_PX, height: DOT_PX, borderRadius: '50%', background: kernel ? color : 'transparent', border: kernel ? 'none' : `1.5px solid ${color}`, display: 'block' }} />
                 </button>

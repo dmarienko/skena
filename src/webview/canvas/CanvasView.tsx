@@ -630,6 +630,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const draggingRef = useRef(false);
   // - Alt+X add-node chord: armed until the next h/j/k/l (or 2s timeout)
   const chordRef       = useRef(false);
+  // - Alt+X k: the section whose kernel picker the rail opens (a new seq opens it again)
+  const [kernelPick, setKernelPick] = useState<{ laneId: string; seq: number } | null>(null);
   const chordTimerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
   // - g chord: the moment g was pressed, 0 when disarmed. Badges on screen wait for the next key or
   //   click; a g that shows nothing lasts G_CHORD_MS (see gChordStep)
@@ -3701,16 +3703,22 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         return;
       }
 
-      // ── Alt+X chord: consume second key (h/j/k/l → add node in that direction) ──
+      // ── Alt+X chord: consume second key (h/j/l → add node in that direction, k → kernel picker, i → interrupt) ──
       if (chordRef.current) {
         if (chordTimerRef.current) { clearTimeout(chordTimerRef.current); chordTimerRef.current = null; }
         chordRef.current = false;
         e.preventDefault();
-        if (!e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && ['h', 'j', 'k', 'l'].includes(e.key)) {
-          requestAddNodeInDirection(e.key.toUpperCase() as 'H' | 'J' | 'K' | 'L');
-        } else if (!e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'i') {
+        const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+        if (plain && ['h', 'j', 'l'].includes(e.key)) {
+          requestAddNodeInDirection(e.key.toUpperCase() as 'H' | 'J' | 'L');
+        } else if (plain && e.key === 'i') {
           // - Alt+X i: interrupt the kernel the focused node runs on
           kernelKey('interrupt');
+        } else if (plain && e.key === 'k') {
+          // - Alt+X k: the kernel picker of the focused node's section (adding above is Ctrl+Shift+K)
+          const lane = currentLane();
+          if (lane) setKernelPick(p => ({ laneId: lane.id, seq: (p?.seq ?? 0) + 1 }));
+          else vscodePostMessage({ type: 'showWarning', text: 'Skena: the focused node is not in a section.' });
         }
         // - any other key silently cancels the chord (swallowed, no action)
         return;
@@ -3755,7 +3763,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         return;
       }
 
-      // - Alt+X: arm the add-node chord (next h/j/k/l adds a node off the focused node)
+      // - Alt+X: arm the chord (next h/j/l adds a node off the focused node, k picks the kernel, i interrupts)
       if (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'x' || e.key === 'X')) {
         e.preventDefault();
         chordRef.current = true;
@@ -5403,7 +5411,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       onFold={handleFoldLane} onRun={handleRunLane} onStop={handleStopLane} onReflow={handleReflowLane} onDelete={handleDeleteLane}
       onBindKernel={handleBindKernel} onRename={handleRenameLane} onNewSection={handleNewSectionClick}
       onNewKernel={handleNewKernel} onRemoveKernel={handleRemoveKernel} onKernelAction={handleKernelActionForLane}
-      onCopyReference={handleCopySectionReference} />
+      onCopyReference={handleCopySectionReference} pickKernel={kernelPick} />
     <div ref={wrapperRef} style={{ flex: '1 1 auto', minWidth: 0, position: 'relative' }} onContextMenu={handleContextMenu}>
       <React.Profiler id="canvas" onRender={onCanvasRender}>
       <ReactFlow

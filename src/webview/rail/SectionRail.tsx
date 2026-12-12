@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStore } from '@xyflow/react';
 import type { DerivedLane } from '../../shared/sectionLanes';
 import { kernelColor } from '../canvas/palette';
@@ -25,7 +25,7 @@ export function laneColor(lane: { kernelId?: string; index: number }, kernels: R
   return { color: kernelColor(k ? k.colorIndex : lane.index), kernel: k };
 }
 
-export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, runningIds, runningCells, onFold, onRun, onStop, onJump, onReflow, onDelete, onBindKernel, onRename, onNewSection, onNewKernel, onRemoveKernel, onKernelAction, onCopyReference }: {
+export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, runningIds, runningCells, onFold, onRun, onStop, onJump, onReflow, onDelete, onBindKernel, onRename, onNewSection, onNewKernel, onRemoveKernel, onKernelAction, onCopyReference, pickKernel }: {
   lanes: DerivedLane[];
   kernels: RailKernel[];
   selectedNodeId: string | null;
@@ -49,6 +49,8 @@ export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, ru
   onRemoveKernel: (kernelRef: string) => void;
   onKernelAction: (laneId: string, action: 'start' | 'interrupt' | 'restart' | 'shutdown') => void;
   onCopyReference: (laneId: string) => void;
+  /** - Alt+X k: open this section's kernel picker, keys on; a new seq opens it again */
+  pickKernel: { laneId: string; seq: number } | null;
 }): JSX.Element {
   const ty = useStore(s => s.transform[1]);
   const zoom = useStore(s => s.transform[2]);
@@ -62,7 +64,7 @@ export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, ru
   // - one popover at a time, anchored to the control that opened it. The menu also keeps the
   //   segment's rect, so a picker opened from a menu row still lands beside the segment.
   const [pop, setPop] = useState<
-    | { kind: 'kernel' | 'title'; laneId: string; anchor: DOMRect }
+    | { kind: 'kernel' | 'title'; laneId: string; anchor: DOMRect; keys?: boolean }
     | { kind: 'menu'; laneId: string; at: { x: number; y: number }; anchor: DOMRect }
     | null
   >(null);
@@ -75,9 +77,17 @@ export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, ru
   const popLane = pop ? byId.get(pop.laneId) : undefined;
   // - the lane can go away under an open popover (deleted, or undone)
   useEffect(() => { if (pop && !byId.has(pop.laneId)) setPop(null); }, [pop, lanes]);
+  // - anchored as a click would anchor it: the segment's kernel button, else the segment, else the rail
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!pickKernel) return;
+    const seg = rootRef.current?.querySelector(`[data-sk-lane="${CSS.escape(pickKernel.laneId)}"]`);
+    const at = seg?.querySelector('[data-sk-kernel-pick]') ?? seg ?? rootRef.current;
+    if (at) setPop({ kind: 'kernel', laneId: pickKernel.laneId, anchor: at.getBoundingClientRect(), keys: true });
+  }, [pickKernel]);
 
   return (
-    <div style={{ width: RAIL_W, flex: '0 0 auto', position: 'relative', background: 'var(--skena-rail-bg)', borderRight: '1px solid var(--skena-rail-border)', overflow: 'hidden' }}>
+    <div ref={rootRef} style={{ width: RAIL_W, flex: '0 0 auto', position: 'relative', background: 'var(--skena-rail-bg)', borderRight: '1px solid var(--skena-rail-border)', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: PLUS_H, overflow: 'hidden' }}>
         {segs.map(seg => {
           const lane = byId.get(seg.id);
@@ -99,7 +109,7 @@ export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, ru
         +
       </button>
       {pop && popLane && pop.kind === 'kernel' && (
-        <KernelPicker key={pop.laneId} anchor={pop.anchor} kernels={kernels} currentId={popLane.kernelId ?? null}
+        <KernelPicker key={pop.laneId} anchor={pop.anchor} kernels={kernels} currentId={popLane.kernelId ?? null} fromKeys={!!pop.keys}
           onPick={kid => onBindKernel(popLane.id, kid)} onNew={() => onNewKernel(popLane.id)} onRemove={onRemoveKernel} onClose={closePop} />
       )}
       {pop && popLane && pop.kind === 'title' && (
