@@ -49,7 +49,7 @@ export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, ru
   onRemoveKernel: (kernelRef: string) => void;
   onKernelAction: (laneId: string, action: 'start' | 'interrupt' | 'restart' | 'shutdown') => void;
   onCopyReference: (laneId: string) => void;
-  /** - Alt+X k: open this section's kernel picker, keys on; a new seq opens it again */
+  /** - Alt+X 0: open this section's kernel picker, keys on; a new seq opens it again */
   pickKernel: { laneId: string; seq: number } | null;
 }): JSX.Element {
   const ty = useStore(s => s.transform[1]);

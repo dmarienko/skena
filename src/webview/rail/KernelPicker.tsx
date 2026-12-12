@@ -19,7 +19,7 @@ export function KernelPicker({ anchor, kernels, currentId, fromKeys = false, onP
   anchor: DOMRect;
   kernels: RailKernel[];
   currentId: string | null;
-  /** - opened by Alt+X k: a row is highlighted from the start */
+  /** - opened by Alt+X 0: a row is highlighted from the start */
   fromKeys?: boolean;
   onPick: (kernelId: string | null) => void;
   onNew: () => void;

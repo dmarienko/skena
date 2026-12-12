@@ -120,11 +120,11 @@ Navigate the canvas without touching the mouse:
 | `Ctrl+D` / `Ctrl+U` | Next section down / up, from the focused node's section (with nothing focused, the one at the view centre); no wrap. An open section focuses its first node (by y, then x), a folded one selects its band |
 | On a selected band | `Ctrl+D` / `Ctrl+U` go on to the next section, `Enter` unfolds it and focuses its first node, `h` / `j` / `k` / `l` go to the nearest visible node that way, `Esc` drops it |
 | `Enter` / `Ctrl+Enter` | Open focused file in editor (beside the canvas / in the canvas's own editor group); on a knowledge node, open its source in the server's web reader, as `↗` does |
-| `Alt+X` then `h/j/l` | Add a node connected in that direction, picked from a menu: new text note, **code node**, URL, or a vault / workspace file. In a section the new node takes the column slot beside or below the anchor and that column packs (above: `Ctrl+Shift+K`). On a code cell `h` / `l` branch left / right: `l` goes into the nearest column to the right that already holds a code cell, on the cell's row (under the cell's own output when that column is the one its output sits in) |
+| `Alt+X` then `h/j/k/l` | Add a node connected in that direction, picked from a menu: new text note, **code node**, URL, or a vault / workspace file. In a section the new node takes the column slot beside, below or above the anchor and that column packs. On a code cell `h` / `l` branch left / right: `l` goes into the nearest column to the right that already holds a code cell, on the cell's row (under the cell's own output when that column is the one its output sits in) |
 | `Ctrl+Shift+H/J/K/L` or arrows | Add a connected empty node in that direction — a code cell beside a code cell, else a text node — and start editing it |
 | `00` | Restart the kernel the focused node runs on (its kernel edge, else its section's kernel); asks first, then shows the restart's progress |
 | `Alt+X` then `i` | Interrupt the kernel the focused node runs on |
-| `Alt+X` then `k` | Open the kernel picker of the focused node's section: `j` / `k` or arrows move, `Enter` binds, `Esc` closes |
+| `Alt+X` then `0` | Open the kernel picker of the focused node's section: `j` / `k` or arrows move, `Enter` binds, `Esc` closes |
 | `Space` | Pin node for group movement or edge connection |
 | `Shift+H/J/K/L` | Move pinned nodes one grid step, and the view follows them — or scroll focused node's content if nothing is pinned |
 | `c` | With exactly one pinned node: toggle an edge between it and the focused node (connect / disconnect) |
