@@ -14,11 +14,14 @@ export type NodeAdded = { note: string } | { turnKey: string; label: string; id:
 export interface RestoredChat {
   history: unknown[];
   width:   number | null;
+  height:  number | null;
   folded:  boolean;
 }
 
 export function useFloatingChat(postMessage: (msg: unknown) => void) {
   const [width,       setWidthState]       = useState(DEFAULT_CONSOLE_WIDTH);
+  // - the conversation's dragged height; null: it fits its content
+  const [height,      setHeightState]      = useState<number | null>(null);
   const [folded,      setFolded]           = useState(false);
   const [history,     setHistory]          = useState<ChatItem[]>([]);
   const [streaming,   setStreaming]        = useState('');
@@ -34,6 +37,7 @@ export function useFloatingChat(postMessage: (msg: unknown) => void) {
   const historyRef     = useRef<ChatItem[]>([]);
   const streamingRef   = useRef('');
   const widthRef       = useRef(DEFAULT_CONSOLE_WIDTH);
+  const heightRef      = useRef<number | null>(null);
   const foldedRef      = useRef(false);
   const attachmentsRef = useRef<ChatAttachment[]>([]);
 
@@ -42,13 +46,19 @@ export function useFloatingChat(postMessage: (msg: unknown) => void) {
   }, [postMessage]);
 
   const saveUIState = useCallback(() => {
-    postMessage({ type: 'floatingChatSaveUIState', width: widthRef.current, folded: foldedRef.current });
+    postMessage({ type: 'floatingChatSaveUIState', width: widthRef.current, height: heightRef.current, folded: foldedRef.current });
   }, [postMessage]);
 
   // - runs on every mousemove of an edge drag; the caller saves once on mouseup
   const setWidth = useCallback((w: number) => {
     widthRef.current = w;
     setWidthState(w);
+  }, []);
+
+  // - as setWidth, for the top edge; null puts the conversation back to fitting its content
+  const setHeight = useCallback((h: number | null) => {
+    heightRef.current = h;
+    setHeightState(h);
   }, []);
 
   const toggleFolded = useCallback(() => {
@@ -166,6 +176,8 @@ export function useFloatingChat(postMessage: (msg: unknown) => void) {
       widthRef.current = payload.width;
       setWidthState(payload.width);
     }
+    heightRef.current = payload.height ?? null;
+    setHeightState(heightRef.current);
   }, []);
 
   const addNodeAdded = useCallback((added: NodeAdded) => {
@@ -179,8 +191,8 @@ export function useFloatingChat(postMessage: (msg: unknown) => void) {
   }, [persistHistory]);
 
   return {
-    width, folded, history, streaming, thinking, working, error, usage, attachments,
-    setWidth, saveUIState, toggleFolded,
+    width, height, folded, history, streaming, thinking, working, error, usage, attachments,
+    setWidth, setHeight, saveUIState, toggleFolded,
     addAttachments, removeAttachment,
     sendMessage,
     appendDelta, completeDelta, handleError, addNodeAdded,

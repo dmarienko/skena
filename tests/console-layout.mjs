@@ -1,7 +1,7 @@
 // - run: npx esbuild src/webview/canvas/chat/consoleLayout.ts --bundle --format=esm --outfile=tests/.build/consoleLayout.mjs && node --test tests/console-layout.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { INPUT_LINE_H, INPUT_MAX_LINES, MIN_CONSOLE_W, clampConsoleWidth, dragWidth, focusAreaBottom, inputHeight } from './.build/consoleLayout.mjs';
+import { INPUT_LINE_H, INPUT_MAX_LINES, MIN_CONSOLE_W, MIN_CONSOLE_H, CONSOLE_H_RESERVE, clampConsoleWidth, dragWidth, clampConsoleHeight, dragHeight, focusAreaBottom, inputHeight } from './.build/consoleLayout.mjs';
 
 test('the input starts one line high', () => {
   assert.equal(inputHeight(0), INPUT_LINE_H);
@@ -51,4 +51,17 @@ test('a console over three quarters of the pane still leaves the top quarter', (
 
 test('a console top below the pane leaves the whole pane', () => {
   assert.equal(focusAreaBottom(1000, 1200), 1000);
+});
+
+test('dragging the conversation\'s top edge up makes it taller, down makes it shorter', () => {
+  assert.equal(dragHeight(300, -50), 350);
+  assert.equal(dragHeight(300, 80), 220);
+});
+
+test('the conversation\'s height stays between its minimum and the window less the room kept for the input', () => {
+  assert.equal(clampConsoleHeight(20, 1000), MIN_CONSOLE_H);
+  assert.equal(clampConsoleHeight(450.4, 1000), 450);
+  assert.equal(clampConsoleHeight(5000, 1000), 1000 - CONSOLE_H_RESERVE);
+  // - a window too low for both: the minimum wins
+  assert.equal(clampConsoleHeight(300, 200), MIN_CONSOLE_H);
 });

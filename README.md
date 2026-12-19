@@ -62,6 +62,7 @@ A chat console docked at the bottom of the canvas itself, not in a side panel. I
 - **Input bar** — always on screen, even with the conversation folded. A Monaco editor with vim bindings that grows with each line up to 8 lines. `+` attaches the nodes you picked with `Space`, a file from the workspace, or (with `harness`) an image from the clipboard; attachments show as chips at the start of the input. While the agent works, the send button becomes **Stop**.
 - **Conversation** — above the input bar, up to 60% of the view's height. Each turn starts with your prompt on one line, marked ▾ when open and ▸ when folded; click it to fold or open the turn. Under each answer: **copy** it, or **add it to the canvas** as a note connected to the focused node. New text scrolls the view only when you are already at the bottom, so you can read back while an answer streams.
 - **Width** — drag either side edge; 900 px by default, saved per canvas.
+- **Height** — drag the conversation's top edge; until then it fits its content, up to 60 % of the window. Double-click the edge to go back to fitting. Saved per canvas.
 - **History** — markdown + math (KaTeX + Typst) in answers; history and the console's width and fold state are kept per canvas in VS Code's workspace storage (not in the `.canvas` file); **Reset** (new session) and **Compact** (summarise to shrink the context) in the header.
 
 | Key | Action |

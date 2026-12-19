@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { ChatItem, ChatTokenUsage } from '../../../shared/types';
 import { clockTime, groupTurns } from './chatTurns';
 import { clearFolds, isAtBottom, isTurnOpen, toggleTurn, turnScroll, type TurnClick } from './turnFold';
@@ -14,6 +14,10 @@ interface Props {
   compacting:   boolean;
   usage:        ChatTokenUsage | null;
   folded:       boolean;
+  /** - the dragged height; null: fit the content, up to 60vh */
+  height:       number | null;
+  onTopEdgeDown: (e: ReactMouseEvent) => void;
+  onTopEdgeReset: () => void;
   onToggleFold: () => void;
   onCompact:    () => void;
   onReset:      () => void;
@@ -112,7 +116,11 @@ export function ConversationPanel(p: Props): JSX.Element | null {
   const status = busy ? 'working' : latest ? clockTime(latest.time) : '';
 
   return (
-    <div className="cc-out">
+    <div className="cc-out" style={p.height !== null && !p.folded ? { height: p.height, maxHeight: 'none' } : undefined}>
+      {!p.folded && (
+        <div className="cc-edge-top" title="Drag to change the height · double-click to fit the conversation"
+          onMouseDown={p.onTopEdgeDown} onDoubleClick={p.onTopEdgeReset} />
+      )}
       <div className="cc-out-h">
         <span>Latest turn{status ? ` · ${status}` : ''}</span>
         <span className="grow" />

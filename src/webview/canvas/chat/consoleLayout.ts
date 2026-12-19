@@ -21,6 +21,20 @@ export function dragWidth(startW: number, dx: number, edge: 'left' | 'right'): n
   return startW + (edge === 'right' ? 2 * dx : -2 * dx);
 }
 
+// - the conversation panel's height once its top edge is dragged (until then it fits its content, up to 60vh)
+export const MIN_CONSOLE_H     = 100;
+// - window height kept free of the conversation: the input bar at its 8 lines, plus a margin above
+export const CONSOLE_H_RESERVE = 240;
+
+export function clampConsoleHeight(height: number, viewportH: number): number {
+  return Math.round(Math.max(MIN_CONSOLE_H, Math.min(viewportH - CONSOLE_H_RESERVE, height)));
+}
+
+// - the panel sits on the input bar, so its top edge moves and its bottom stays: up (dy < 0) is taller
+export function dragHeight(startH: number, dy: number): number {
+  return startH - dy;
+}
+
 // - share of the pane height kept for the focused node when the console is taller than the rest
 export const MIN_FOCUS_AREA_SHARE = 0.25;
 

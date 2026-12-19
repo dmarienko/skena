@@ -462,13 +462,16 @@ export interface MsgFloatingChatHistoryRestored {
   history: ChatItem[];
   // - null: nothing saved; the console uses its default width
   width:   number | null;
+  // - null: never dragged; the conversation fits its content
+  height:  number | null;
   folded:  boolean;
 }
 
-// - webview → host: save the console's width and folded state for this canvas
+// - webview → host: save the console's width, conversation height and folded state for this canvas
 export interface MsgFloatingChatSaveUIState {
   type:   'floatingChatSaveUIState';
   width:  number;
+  height: number | null;
   folded: boolean;
 }
 

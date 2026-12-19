@@ -453,6 +453,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
               type:    'floatingChatHistoryRestored',
               history: savedHistory as ChatItem[],
               width:   savedUI.width,
+              height:  savedUI.height,
               folded:  savedUI.folded,
             } satisfies MsgFloatingChatHistoryRestored);
             // - restore canvas marks (vim-style bookmarks) from .vscode/skena-bookmarks.json
@@ -623,7 +624,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         }
         case 'floatingChatSaveUIState': {
           const uiKey = `skena.chatUI.${document.uri.toString()}`;
-          const ui: ChatUIState = { width: (msg as MsgFloatingChatSaveUIState).width, folded: (msg as MsgFloatingChatSaveUIState).folded };
+          const m = msg as MsgFloatingChatSaveUIState;
+          const ui: ChatUIState = { width: m.width, height: m.height ?? null, folded: m.folded };
           void this.context.workspaceState.update(uiKey, ui);
           break;
         }

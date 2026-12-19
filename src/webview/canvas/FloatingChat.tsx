@@ -6,7 +6,7 @@ import { useFloatingChat, type NodeAdded, type RestoredChat } from '../hooks/use
 import { ConversationPanel } from './chat/ConversationPanel';
 import { InputBar } from './chat/InputBar';
 import type { ChatInputHandle } from './chat/ChatInput';
-import { clampConsoleWidth, dragWidth } from './chat/consoleLayout';
+import { clampConsoleHeight, clampConsoleWidth, dragHeight, dragWidth } from './chat/consoleLayout';
 import { isVsCodeKey } from './vscodeKeys';
 
 interface Props {
@@ -36,6 +36,7 @@ export function FloatingChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [compacting, setCompacting] = useState(false);
   const [viewportW,  setViewportW]  = useState(() => window.innerWidth);
+  const [viewportH,  setViewportH]  = useState(() => window.innerHeight);
 
   // - read at send time, so a send never uses a stale focused node
   const activeNodeIdRef = useRef(activeNodeId);
@@ -57,7 +58,7 @@ export function FloatingChat({
   }, []);
 
   useEffect(() => {
-    const on = () => setViewportW(window.innerWidth);
+    const on = () => { setViewportW(window.innerWidth); setViewportH(window.innerHeight); };
     window.addEventListener('resize', on);
     return () => window.removeEventListener('resize', on);
   }, []);
@@ -73,6 +74,7 @@ export function FloatingChat({
   }, [addAttachments]);
 
   const width = clampConsoleWidth(chat.width, viewportW);
+  const height = chat.height === null ? null : clampConsoleHeight(chat.height, viewportH);
 
   const onEdgeDown = (edge: 'left' | 'right') => (e: ReactMouseEvent) => {
     e.preventDefault();
@@ -87,6 +89,22 @@ export function FloatingChat({
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
   };
+
+  // - the conversation's top edge: it starts from the height the panel has now, dragged or fitted
+  const onTopEdgeDown = (e: ReactMouseEvent) => {
+    e.preventDefault();
+    const startY = e.clientY;
+    const startH = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect().height;
+    const onMove = (me: MouseEvent) => chat.setHeight(clampConsoleHeight(dragHeight(startH, me.clientY - startY), window.innerHeight));
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      chat.saveUIState();
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+  const onTopEdgeReset = () => { chat.setHeight(null); chat.saveUIState(); };
 
   // - stable, so the turn list (memo) does not re-render every turn when the panel folds or opens
   const onCopy = useCallback((text: string) => postMessage({ type: 'writeClipboard', text }), [postMessage]);
@@ -132,6 +150,9 @@ export function FloatingChat({
         compacting={compacting}
         usage={chat.usage}
         folded={chat.folded}
+        height={height}
+        onTopEdgeDown={onTopEdgeDown}
+        onTopEdgeReset={onTopEdgeReset}
         onToggleFold={chat.toggleFolded}
         onCompact={() => postMessage({ type: 'floatingChatCompact' })}
         onReset={() => postMessage({ type: 'floatingChatReset' })}

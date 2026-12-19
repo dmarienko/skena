@@ -335,7 +335,7 @@ export function App(): JSX.Element {
           break;
         }
         case 'floatingChatHistoryRestored':
-          historyRestoredEvt.current.emit({ history: msg.history, width: msg.width, folded: msg.folded });
+          historyRestoredEvt.current.emit({ history: msg.history, width: msg.width, height: msg.height ?? null, folded: msg.folded });
           break;
         case 'floatingChatFilesPicked':
           window.dispatchEvent(new CustomEvent('skena:chatFilesPicked', { detail: msg.files }));
