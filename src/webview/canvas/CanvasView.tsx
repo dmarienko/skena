@@ -4812,9 +4812,16 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       }
       // - one answer for this delta: the output cell is new to the canvas, not a re-run updating it
       const isNewOutput = !!out && !canvasRef.current?.nodes.some(n => n.id === out.id);
+      // - the run showed nothing and the host removed the output an earlier run left (dropOutput): the
+      //   columns it leaves a hole in are read while it is still here, as performDelete reads them
+      const rid = d.removedOutputId;
+      const ridGone = rid ? new Set([rid]) : null;
+      const ridHoles = ridGone ? columnsOfDeleted(ridGone) : [];
+      const ridFocused = !!rid && !!nodesRef.current.find(n => n.id === rid)?.selected;
+      const linkOf = (dd: MsgRunOutput) => (out ? { outputNodeId: out.id } : dd.removedOutputId ? { outputNodeId: undefined } : {});
       setNodes(nds => {
-        let next = nds.map(n => {
-          if (n.id === d.codeNodeId) return { ...n, data: { ...n.data, lastStatus: d.lastStatus, ...(d.lastRun !== undefined ? { lastRun: d.lastRun } : {}), ...(d.lastStatus !== 'running' ? { lastTook: d.lastTook } : {}), ...(out ? { outputNodeId: out.id } : {}) } };
+        let next = (rid ? nds.filter(n => n.id !== rid) : nds).map(n => {
+          if (n.id === d.codeNodeId) return { ...n, data: { ...n.data, lastStatus: d.lastStatus, ...(d.lastRun !== undefined ? { lastRun: d.lastRun } : {}), ...(d.lastStatus !== 'running' ? { lastTook: d.lastTook } : {}), ...linkOf(d) } };
           if (d.kernelId && n.id === d.kernelNodeId) return { ...n, data: { ...n.data, kernelId: d.kernelId } };
           // - update content only, NEVER position: an output node being live-updated must stay where
           //   the user dragged it (new nodes are centered on create via toFlowNode below)
@@ -4825,19 +4832,22 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         return next;
       });
       if (d.edge) setEdges(eds => eds.some(x => x.id === d.edge!.id) ? eds : [...eds, toFlowEdge(d.edge!)]);
+      if (rid) setEdges(eds => eds.filter(x => x.source !== rid && x.target !== rid));
       // - mirror EVERY delta (incl. 'running') into canvasRef so the output node + its edge + the
       // - code node's outputNodeId are durable: a concurrent scheduleSave() then keeps them, and the
       // - host also persists the node once on first output. This is what lets a close+reopen mid-run
       // - restore the output node. (Reload flicker from the resulting writes is absorbed by reconcile.)
       const mirrorOf = (dd: MsgRunOutput) => (cr: CanvasData): CanvasData => {
-        let nodes = cr.nodes.map(n => {
-          if (n.id === dd.codeNodeId) return { ...n, lastStatus: dd.lastStatus, ...(dd.lastRun !== undefined ? { lastRun: dd.lastRun } : {}), ...(dd.lastStatus !== 'running' ? { lastTook: dd.lastTook } : {}), ...(out ? { outputNodeId: out.id } : {}) } as CanvasNode;
+        const gone = dd.removedOutputId;
+        let nodes = (gone ? cr.nodes.filter(n => n.id !== gone) : cr.nodes).map(n => {
+          if (n.id === dd.codeNodeId) return { ...n, lastStatus: dd.lastStatus, ...(dd.lastRun !== undefined ? { lastRun: dd.lastRun } : {}), ...(dd.lastStatus !== 'running' ? { lastTook: dd.lastTook } : {}), ...linkOf(dd) } as CanvasNode;
           if (dd.kernelId && n.id === dd.kernelNodeId) return { ...n, kernelId: dd.kernelId } as CanvasNode;
           if (out && n.id === out.id) return { ...n, format: out.format, content: out.content, ...(out.nodeLabel ? { nodeLabel: out.nodeLabel } : {}) } as CanvasNode;
           return n;
         });
         if (out && !cr.nodes.some(n => n.id === out.id)) nodes = [...nodes, out];
-        const edges = dd.edge && !cr.edges.some(x => x.id === dd.edge!.id) ? [...cr.edges, dd.edge] : cr.edges;
+        let edges = dd.edge && !cr.edges.some(x => x.id === dd.edge!.id) ? [...cr.edges, dd.edge] : cr.edges;
+        if (gone) edges = edges.filter(x => x.fromNode !== gone && x.toNode !== gone);
         return { ...cr, nodes, edges };
       };
       const mirror = mirrorOf(d);
@@ -4873,6 +4883,13 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         pushHistory();
         runEngine({ nodeId: d.codeNodeId }, { moverIds: [out.id], extraIds: [out.id] });
       }
+      // - the removed output's column closes up, as after xx; the host's write did the same
+      if (ridGone) {
+        pruneFolded(ridGone);
+        if (ridHoles.length > 0) pushHistory();
+        for (const h of ridHoles) runEngine({ sectionId: h.sectionId }, { columnX: h.columnX });
+        if (ridFocused) requestAnimationFrame(() => focusNodeById(d.codeNodeId));
+      }
       // - the patches above only reach kernel NODES; when the run went to a record, its live id is
       //   what the host just started or restarted
       const liveId = d.kernelId;
@@ -4885,7 +4902,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     };
     window.addEventListener('skena:runOutput', handler);
     return () => window.removeEventListener('skena:runOutput', handler);
-  }, [setNodes, setEdges, commitKernels, commitLanes, pushHistory, runEngine, scheduleSave]);
+  }, [setNodes, setEdges, commitKernels, commitLanes, pushHistory, runEngine, scheduleSave, columnsOfDeleted, pruneFolded, focusNodeById]);
 
   // - receive add-node result from QuickPick (Ctrl+N / Shift+hjkl)
   useEffect(() => {

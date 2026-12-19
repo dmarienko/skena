@@ -48,7 +48,7 @@ import { postExport } from './exportRequest';
 import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
-import { markRunEnd } from '../../shared/runEnd';
+import { markRunEnd, dropOutput } from '../../shared/runEnd';
 
 // - "port:token" from the host (SKENA_RUN_IPC) → the 127.0.0.1 relay for live agent-run output
 function parseRunIpc(raw: string | undefined): { port: number; token: string } | null {
@@ -1363,6 +1363,7 @@ async function runCellCore(
       phase: 'done', cellNodeId: cell.id, kernelNodeId: kernel.id, kernelId,
       outputNodeId: outId, status: out.status === 'error' ? 'error' : 'ok',
       output: hasOutput ? { format, content } : null,
+      ...(hasOutput ? {} : { noOutput: true as const }),
     });
     cell.lastStatus = out.status === 'error' ? 'error' : 'ok';
     cell.lastRun    = Date.now();
@@ -1400,6 +1401,8 @@ async function runCellCore(
         outLabel = labeled.nodeLabel ?? labeled.id;
       }
     }
+    // - nothing shown: an earlier output (an error) would read as this run's result
+    const removedOutputId = hasOutput ? null : dropOutput(d, cell);
 
     Object.assign(d, applyLaneFit(d, Date.now(), own));   // - every write fits the sections; d is reused for the next cell of a chain, so a discarded result would be undone by that cell's write
     moved = movedLabels(d, before);
@@ -1409,7 +1412,7 @@ async function runCellCore(
     if (ipc) {
       const message = hasOutput
         ? { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' }, edge: outEdge }
-        : { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp' };
+        : { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', ...(removedOutputId ? { removedOutputId } : {}) };
       void fetch(`http://127.0.0.1:${ipc.port}/delta`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-skena-token': ipc.token },

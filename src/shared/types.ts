@@ -667,6 +667,7 @@ export interface MsgRunOutput {
   kernelId?:    string;
   outputNode?:  CellNode;    // - present when the run produced output (upsert by id)
   edge?:        CanvasEdge;  // - present only when the output node was newly created
+  removedOutputId?: string;  // - the run showed nothing: the output an earlier run left was removed (dropOutput)
   source?:      'host' | 'mcp';   // - TEMP diagnosis: which agent-run path emitted this (single-writer host vs MCP fallback)
   // - the host wrote this run's result: the file went from prevVersion to version with exactly this change,
   //   plus the nodes it moved making room for a new output (`moved`: their new x/y)
@@ -694,6 +695,7 @@ export interface AgentRunPersist {
   outputNodeId?: string;                                                                          // - 'done': the id the host returned on 'start'
   status?:       'ok' | 'error';                                                                  // - 'done' only
   output?:       { format: 'markdown' | 'image' | 'html' | 'plotly'; content: string } | null;   // - 'done' only
+  noOutput?:     true;                                                                            // - 'done': the run completed and showed nothing, so an earlier output goes (dropOutput)
 }
 export interface AgentRunPersistResult {
   handled:       boolean;        // - false when no panel is open for this canvas → MCP falls back to writeCanvas

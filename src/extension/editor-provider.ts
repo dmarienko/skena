@@ -103,7 +103,7 @@ import { youtubeId, YOUTUBE_NODE } from '../shared/youtube';
 import { findDefinitions, showDefinitions } from './definition/goToDefinition';
 import { findReferences } from './definition/findReferences';
 import { failureReason } from '../shared/findReferences';
-import { markRunEnd } from '../shared/runEnd';
+import { markRunEnd, dropOutput } from '../shared/runEnd';
 
 // - a host step or message slower than this is logged to the Skena channel
 const SLOW_MS = 250;
@@ -1777,15 +1777,17 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
             c.edges.push(edge);
           }
         }
-        return { outputNode, edge, ...ended };
+        const removedOutputId = !payload.output && payload.noOutput ? dropOutput(c, cn) ?? undefined : undefined;
+        return { outputNode, edge, removedOutputId, ...ended };
       }, { step: res => res !== null });
       if (!r.result) return { handled: true };
-      const { outputNode, edge, lastRun, lastTook } = r.result;
+      const { outputNode, edge, removedOutputId, lastRun, lastTook } = r.result;
       send({
         type: 'runOutput', codeNodeId: payload.cellNodeId, lastStatus: payload.status ?? 'ok', lastRun, lastTook,
         kernelNodeId: payload.kernelNodeId, kernelId: payload.kernelId, source: 'host',
         ...(outputNode ? { outputNode } : {}),
         ...(edge ? { edge } : {}),
+        ...(removedOutputId ? { removedOutputId } : {}),
         ...r.step,
       });
       return { handled: true };
@@ -1879,12 +1881,14 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     // - watcher reload), and return the output node/edge so the caller can push a TARGETED runOutput
     // - update to the webview, with the version step when the write merged nothing in.
     // - This avoids a full canvas reload (which re-syncs every node → focus jump + shift).
+    // - `completed`: the kernel answered; a run that failed to reach it leaves the earlier output be
     const applyAndPersist = async (
       status: 'ok' | 'error',
       output: { format: 'markdown' | 'image' | 'html' | 'plotly'; content: string } | null,
       presetId?: string,
-    ): Promise<{ outputNode?: CellNode; edge?: CanvasEdge; lastRun?: number; lastTook?: number } & Step> => {
-      const r = await commit(c => applyRun(c, status, output, presetId), { step: res => res !== null });
+      completed = true,
+    ): Promise<{ outputNode?: CellNode; edge?: CanvasEdge; removedOutputId?: string; lastRun?: number; lastTook?: number } & Step> => {
+      const r = await commit(c => applyRun(c, status, output, presetId, completed), { step: res => res !== null });
       if (!r.result) return {};
       return { ...r.result, ...r.step };
     };
@@ -1893,7 +1897,8 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       status: 'ok' | 'error',
       output: { format: 'markdown' | 'image' | 'html' | 'plotly'; content: string } | null,
       presetId?: string,
-    ): { outputNode?: CellNode; edge?: CanvasEdge; lastRun?: number; lastTook?: number } | null => {
+      completed = true,
+    ): { outputNode?: CellNode; edge?: CanvasEdge; removedOutputId?: string; lastRun?: number; lastTook?: number } | null => {
       const cn = c.nodes.find(n => n.id === msg.cellNodeId && n.type === 'code') as CodeNode | undefined;
       if (!cn) return null;                       // - cell deleted mid-run
       // - the code that ran was written with the running mark; an edit made during the run is kept
@@ -1939,7 +1944,9 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
           c.edges.push(edge);
         }
       }
-      return { outputNode, edge, ...ended };
+      // - nothing shown: an earlier output (an error) would read as this run's result
+      const removedOutputId = !output && completed ? dropOutput(c, cn) ?? undefined : undefined;
+      return { outputNode, edge, removedOutputId, ...ended };
     };
 
     // - relaunch the SAME environment on a restart via the kernel's kernelspec. Older kernel nodes
@@ -2042,7 +2049,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         // - same id so the live node reconciles to disk instead of being orphaned in the webview.
         const snap = latest as CollectedOutput | null;   // - CFA narrows the closure-assigned `latest` to null; widen it
         const streamed = snap && hasVisibleOutput(snap) ? renderOutput(snap) : null;
-        const done = await applyAndPersist('error', streamed, liveOutputId);
+        const done = await applyAndPersist('error', streamed, liveOutputId, false);
         send({ type: 'runOutput', codeNodeId: codeNode.id, lastStatus: 'error', kernelNodeId: kernel.id, kernelId, ...done });
       } catch { /* non-fatal */ }
       fail(`execution failed: ${e instanceof Error ? e.message : String(e)}`);
