@@ -949,15 +949,52 @@ In `runEngineAfterMove`, replace `runEngine({ nodeId: grabbed }, { moverIds, dra
         ? new Map([...from].filter(([, p]) => p.y >= lane.top && p.y < lane.bottom))
         : from;
       runEngine({ nodeId: grabbed }, { moverIds, draggedFrom: fromHere });
-``` Update the `Patch` comment in `layoutEngine.ts` (line 15-16) to: `// - \`w\`/\`h\`: only the mosaic layout (mosaicLayout.ts) sends a size`.
+```
 
-- [ ] **Step 7: Typecheck, build, commit**
+Update the `Patch` comment in `layoutEngine.ts` (line 15-16) to: `// - \`w\`/\`h\`: only the mosaic layout (mosaicLayout.ts) sends a size`.
+
+- [ ] **Step 7: Holds checked with the mosaic layout**
+
+`holdsInPlace` decides whether an edge may keep its target on its source's row by running the engine; on a
+mosaic canvas today's engine moves mosaic-spaced nodes, so every hold would be refused, and
+`markKeepRowOnLoad` would turn every stored `keepRow: true` into `false` on each open. Append to
+`tests/mosaic-engine.mjs` (add `keepRowOf, markKeepRowOnLoad` to its import):
+
+```js
+test('on a mosaic canvas a cell level with its source in the next column is held there, and stays held on load', () => {
+  const nodes = [
+    { id: 'E1', type: 'code', x: 0, y: 0, w: 766, h: 216 },
+    { id: 'F', type: 'text', x: 790, y: 0, w: 766, h: 216 },
+  ];
+  const edge = { id: 'e', fromNode: 'E1', fromSide: 'right', toNode: 'F', toSide: 'left' };
+  assert.equal(keepRowOf(nodes, [], edge, true), true);
+  const shaped = nodes.map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, width: n.w, height: n.h }));
+  assert.equal(markKeepRowOnLoad(shaped, [{ id: 's', y: 0, createdAt: 1 }], [{ ...edge, keepRow: true }], true)[0].keepRow, true);
+});
+```
+
+Run it: fails (`keepRowOf` returns false). Then in `layoutEngine.ts`:
+- `holdsInPlace(nodes, edges, tested)` → `holdsInPlace(nodes, edges, tested, mosaic = false)`, and add `mosaic` to both
+  `layoutSection(...)` option objects inside it;
+- `keepRowOf(nodes, edges, edge)` → `keepRowOf(nodes, edges, edge, mosaic = false)`, passing `mosaic` to `holdsInPlace`;
+- `markKeepRowOnLoad(nodes, sections, edges)` → `markKeepRowOnLoad(nodes, sections, edges, mosaic = false)`, passing
+  `mosaic` to `holdsInPlace`.
+
+Callers pass the flag of the canvas they work on:
+- `src/extension/editor-provider.ts`: `markKeepRowOnLoad(canvas.nodes, canvas.metadata?.sections ?? [], stored)` → add `, isMosaic(canvas)`;
+- `src/extension/mcp/server.ts`: `markKeepRowOnLoad(data.nodes, data.metadata?.sections ?? [], data.edges)` → add `, isMosaic(data)`; the three `keepRowOf(...)` calls (edge add, edge update, pin edge) → add `, isMosaic(d)` as the last argument;
+- `src/shared/chatNote.ts`: `keepRowOf(around, [...canvas.edges, drawn], drawn)` → add `, isMosaic(canvas)`;
+- `src/webview/canvas/CanvasView.tsx` (`withKeepRow`): `keepRowOf(nodes, edges, edge)` → add `, isMosaic(canvasRef.current)`.
+
+Run the test: passes; `tests/layout-engine.mjs` unchanged.
+
+- [ ] **Step 8: Typecheck, build, commit**
 
 `npm run -s typecheck 2>&1 | grep -c "error TS"` → `3`; `npm run -s build 2>&1 | grep -i error` → nothing.
 
 ```bash
-git add src/shared/layoutEngine.ts src/extension/mcp/server.ts src/webview/canvas/CanvasView.tsx tests/mosaic-engine.mjs
-git commit -m "feat(mosaic): the engine hands a mosaic canvas to mosaicLayout"
+git add src/shared/layoutEngine.ts src/shared/chatNote.ts src/extension/mcp/server.ts src/extension/editor-provider.ts src/webview/canvas/CanvasView.tsx tests/mosaic-engine.mjs
+git commit -m "feat(mosaic): the engine hands a mosaic canvas to mosaicLayout, and holds are checked with it"
 ```
 
 ---
@@ -1311,7 +1348,10 @@ Inside `if (spaceSelectedRef.current.size > 0) {`, right after `pushHistory();`,
             const key = e.key as 'H' | 'J' | 'K' | 'L';
             const from = new Map<string, { x: number; y: number }>();
             const to = new Map<string, { x: number; y: number }>();
-            for (const id of spaceSelectedRef.current) {
+            // - a pinned output moves with its code cell: the cell is what moves
+            const cells = new Set([...spaceSelectedRef.current].map(id =>
+              canvasRef.current.nodes.find(n => n.type === 'code' && n.outputNodeId === id)?.id ?? id));
+            for (const id of cells) {
               const around = engineNodesOf({ nodeId: id });
               const cn = canvasRef.current.nodes.find(n => n.id === id);
               const p = around && cn && mosaicStep(around, id, key);
@@ -1356,7 +1396,12 @@ At each place `canvasUpdateNode` or `canvasLayout` assigns a width or height fro
 
 (use the variable names the tool uses for the canvas and the node). The engine call that follows in the same tool lays the section out by the mosaic rules (Task 7).
 
-- [ ] **Step 3: Rebuild the MCP bundle, typecheck, commit**
+- [ ] **Step 3: The section error text**
+
+In `canvasAddSection`, the two "already starts at" messages print `snapGrid(y)`; on a mosaic canvas the y used
+is `Math.round(y / laneMetricOf(d).step) * laneMetricOf(d).step`. Print that value instead (both messages).
+
+- [ ] **Step 4: Rebuild the MCP bundle, typecheck, commit**
 
 `npm run -s build` copies the bundle to `.vscode/skena-mcp.js`.
 
