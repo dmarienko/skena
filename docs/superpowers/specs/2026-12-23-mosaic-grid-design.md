@@ -87,8 +87,11 @@ Only on a canvas whose metadata has `layout: "mosaic"`.
   4. rows by rule A; a fork column starts on its parent cell's row; any other column starts level with the
      already placed node whose y today is the nearest at or above its own first member (0 when none);
   5. sections laid out top to bottom on row lines.
-- Turning it off clears the flag and keeps every node where it is; today's engine takes over. There is no
-  conversion back; undo right after turning it on restores the old layout.
+- Turning it on also sets `sectionSpacing: "mosaic"` in the metadata. Turning it off clears `layout` only:
+  sections keep the mosaic spacing (rows of 240 px), so nothing moves, and nodes are placed by today's engine
+  from then on (decided by the user 2026-12-23, over refitting the sections with today's rules). There is no
+  conversion back; undo right after turning it on restores the old layout and clears both fields.
+- The webview owns both fields, as it owns the sections: a save writes them as the webview sent them.
 - A canvas without the flag is not touched by any of this.
 
 ## 4. Code
@@ -121,3 +124,5 @@ Only on a canvas whose metadata has `layout: "mosaic"`.
 - A folded section taking one row (240 px) is more than today's 100 px band; a folded LAST section is still drawn 100 px (`deriveLanes` uses its own pad).
 - Edges from a node's bottom to another column's top (today's "hanging" nodes that move down with a node) do not move anything on a mosaic canvas.
 - Every section's first column is at x 0 (decided by the user 2026-12-23): an emptied first column closes up.
+- A node dragged out of a section does not re-lay out the section it left (as today's engine): a column it headed
+  keeps its next node's row, and an emptied first column stays until that section is laid out again.

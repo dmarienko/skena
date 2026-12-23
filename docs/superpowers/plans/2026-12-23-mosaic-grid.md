@@ -1396,12 +1396,23 @@ At each place `canvasUpdateNode` or `canvasLayout` assigns a width or height fro
 
 (use the variable names the tool uses for the canvas and the node). The engine call that follows in the same tool lays the section out by the mosaic rules (Task 7).
 
-- [ ] **Step 3: The section error text**
+- [ ] **Step 3: An MCP move is a drop, as a drag is**
+
+The spec says MCP x/y is "a drop at that point", run by the same code as the webview. A drag passes the moved
+nodes' previous positions (`draggedFrom`), so a column whose top node moved keeps its top row; the MCP tools
+pass nothing, so the same move leaves an empty row 0. In `canvasUpdateNode` and `canvasLayout`, record each
+moved node's x/y before the move, and on a mosaic canvas pass them to `applyEngine` as `draggedFrom`, keeping
+only the entries whose old y lies in the section the engine lays out (as `runEngineAfterMove` does). Give
+`applyEngine` an optional `draggedFrom` parameter that it puts into the `layoutSection` options. Test with a
+scratch script against the built MCP bundle or the shared modules: a column E1 r0, E2 r1, E3 r2 with E1 moved
+to row 2 ends E2 r0, E1 r1, E3 r2 (the webview drag's result).
+
+- [ ] **Step 4: The section error text**
 
 In `canvasAddSection`, the two "already starts at" messages print `snapGrid(y)`; on a mosaic canvas the y used
 is `Math.round(y / laneMetricOf(d).step) * laneMetricOf(d).step`. Print that value instead (both messages).
 
-- [ ] **Step 4: Rebuild the MCP bundle, typecheck, commit**
+- [ ] **Step 5: Rebuild the MCP bundle, typecheck, commit**
 
 `npm run -s build` copies the bundle to `.vscode/skena-mcp.js`.
 
