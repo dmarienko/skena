@@ -1512,7 +1512,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const now = Date.now();
       // - the shared insert snaps the y, refuses one a lane already sits on and keeps the id unique
       //   against a lane seeded in the same millisecond; same reference = nothing was added
-      const next = insertLaneAt(lanesRef.current, flowY, now);
+      const next = insertLaneAt(lanesRef.current, flowY, now, undefined, laneMetricOf(canvasRef.current).step);
       if (next === lanesRef.current) return;
       pushHistory();
       commitLanes(next);

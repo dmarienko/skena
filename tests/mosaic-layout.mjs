@@ -108,6 +108,14 @@ test('a gap left by a delete closes: the column moves up', () => {
   assert.deepEqual(cell(apply(nodes, mosaicSection(nodes)), 'E3'), [0, 1, 1, 1]);
 });
 
+test('the first column starts at x 0: with column 0 emptied, the next two columns move to 0 and 1', () => {
+  const laid = [box('A', 'code', 0, 0), box('B', 'text', 1, 0), box('C', 'text', 2, 0)];
+  const nodes = laid.filter(n => n.id !== 'A');
+  const after = apply(nodes, mosaicSection(nodes));
+  assert.deepEqual(cell(after, 'B'), [0, 0, 1, 1]);
+  assert.deepEqual(cell(after, 'C'), [1, 0, 1, 1]);
+});
+
 test('a node dropped on a column\'s outputs starts a new column right after that column', () => {
   const nodes = [
     box('E1', 'code', 0, 0, 1, 1, { outputNodeId: 'O1' }),
@@ -123,6 +131,19 @@ test('a node dropped on a column\'s outputs starts a new column right after that
 test('a node dropped right of the last column starts a column right after it', () => {
   const nodes = [box('E1', 'code', 0, 0), box('M', 'text', 9, 0)];
   assert.equal(cell(apply(nodes, mosaicSection(nodes, { moverIds: ['M'] })), 'M')[0], 1);
+});
+
+test('a kernel node is in no column: it gets no patch, and the code cell under it heads column 0', () => {
+  const nodes = [{ id: 'K1', type: 'kernel', x: 0, y: 0, w: 140, h: 160 }, box('E1', 'code', 0, 1)];
+  assert.deepEqual(mosaicSection(nodes), {});
+  const c = convertToMosaic({
+    nodes: [
+      { id: 'K1', type: 'kernel', x: 0, y: 0, width: 140, height: 160 },
+      { id: 'E1', type: 'code', x: 0, y: 300, width: 700, height: 200, code: 'a' },
+    ],
+    edges: [], metadata: { sections: [{ id: 's1', y: 0, createdAt: 1 }] },
+  });
+  assert.deepEqual(c.nodes.map(n => [n.id, n.x, n.y, n.width, n.height]), [['K1', 0, 0, 140, 160], ['E1', 0, 0, 766, 216]]);
 });
 
 test('sizes snap to whole cells: a 700 x 300 note takes 1 column and 2 rows', () => {
@@ -151,6 +172,15 @@ test('beside to the left: the previous column, or none left of the first column 
   const nodes = [box('E1', 'code', 0, 0), box('N1', 'text', 2, 1)];
   assert.deepEqual(mosaicSlot(nodes, 'N1', 'H'), { x: 0, y: R });
   assert.equal(mosaicSlot(nodes, 'E1', 'H'), null);
+});
+
+test('a slot taken from an output is the slot of its code cell', () => {
+  const nodes = [box('E1', 'code', 0, 0, 1, 1, { outputNodeId: 'O1' }), box('O1', 'cell', 1, 0, 1, 2), box('E2', 'code', 0, 2), box('N9', 'text', 2, 0)];
+  assert.deepEqual(mosaicSlot(nodes, 'O1', 'J'), { x: 0, y: 2 * R });
+  assert.deepEqual(mosaicSlot(nodes, 'O1', 'L'), { x: 2 * P, y: 0 });
+  assert.deepEqual(mosaicInsertAfter(nodes, 'O1'), mosaicInsertAfter(nodes, 'E1'));
+  assert.deepEqual(mosaicStep(nodes, 'O1', 'J'), mosaicStep(nodes, 'E1', 'J'));
+  assert.deepEqual(mosaicStep(nodes, 'O1', 'L'), { x: 2 * P, y: 0 });
 });
 
 test('an output goes right of its column\'s widest member, on the cell\'s row', () => {
@@ -200,4 +230,23 @@ test('a converted canvas is laid out already: re-stacking it moves nothing', () 
   const c = convertToMosaic(canvasOf());
   const s1 = c.nodes.filter(n => n.y < 960).map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, w: n.width, h: n.height, outputNodeId: n.outputNodeId }));
   assert.deepEqual(mosaicSection(s1), {});
+});
+
+test('converting holds a held node on its source\'s row also when it is not the head of its column', () => {
+  const c = convertToMosaic({
+    nodes: [
+      { id: 'E1', type: 'code', x: 0, y: 0, width: 700, height: 200, code: 'a', outputNodeId: 'O1' },
+      { id: 'O1', type: 'cell', x: 800, y: 0, width: 600, height: 650 },
+      { id: 'E2', type: 'code', x: 0, y: 700, width: 700, height: 200, code: 'b' },
+      { id: 'N1', type: 'text', x: 1500, y: 0, width: 600, height: 200, text: 'n1' },
+      { id: 'N2', type: 'text', x: 1500, y: 700, width: 600, height: 200, text: 'n2' },
+    ],
+    edges: [
+      { id: 'eo', fromNode: 'E1', fromSide: 'right', toNode: 'O1', toSide: 'left' },
+      { id: 'k', fromNode: 'E2', fromSide: 'right', toNode: 'N2', toSide: 'left', keepRow: true },
+    ],
+    metadata: { sections: [{ id: 's1', y: 0, createdAt: 1 }] },
+  });
+  const s1 = c.nodes.map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, w: n.width, h: n.height, outputNodeId: n.outputNodeId }));
+  assert.deepEqual(mosaicSection(s1, { riders: new Map([['N2', 'E2']]) }), {});
 });

@@ -1,7 +1,7 @@
 // - run: npx esbuild src/shared/sectionLanes.ts --bundle --format=esm --platform=node --outfile=tests/.build/sectionLanesM.mjs --log-level=error && node --test tests/mosaic-lanes.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { fitLanes, sectionTargetHeight, MOSAIC_LANES, laneMetricOf, GRID_LANES } from './.build/sectionLanesM.mjs';
+import { fitLanes, sectionTargetHeight, MOSAIC_LANES, laneMetricOf, GRID_LANES, insertLaneAt } from './.build/sectionLanesM.mjs';
 
 test('a mosaic section ends one gap under its content, on a row line', () => {
   const lanes = [{ id: 's1', y: 0, createdAt: 1 }, { id: 's2', y: 2000, createdAt: 2 }];
@@ -23,4 +23,16 @@ test('a folded mosaic section takes one row; an empty one two', () => {
 test('the metric follows the canvas flag', () => {
   assert.equal(laneMetricOf({ metadata: { layout: 'mosaic' } }), MOSAIC_LANES);
   assert.equal(laneMetricOf({ metadata: {} }), GRID_LANES);
+});
+
+test('a section added off a row line on a mosaic canvas starts on one, and the fit keeps every node on row lines', () => {
+  const nodes = [
+    { id: 'A', x: 0, y: 0, width: 766, height: 456 },
+    { id: 'B', x: 0, y: 720, width: 766, height: 216 },
+  ];
+  const lanes = insertLaneAt([{ id: 's1', y: 0, createdAt: 1 }], 600, 2, undefined, 240);
+  const added = lanes.find(l => l.id !== 's1');
+  assert.equal(added.y % 240, 0);
+  const f = fitLanes(lanes, nodes, undefined, MOSAIC_LANES);
+  for (const n of nodes) assert.equal((n.y + (f.nodeShifts[n.id] ?? 0)) % 240, 0, n.id);
 });

@@ -6,7 +6,6 @@
  */
 
 import { GRID, SECTION_MIN_H, SECTION_FOLDED_H, MOSAIC } from './constants';
-import { snapGrid } from './grid';
 import type { CanvasData, CanvasNode } from './types';
 
 export { SECTION_MIN_H, SECTION_FOLDED_H };
@@ -285,13 +284,13 @@ export function sectionByRef(lanes: SectionLane[], ref: string): SectionLane | n
 }
 
 /**
- * Insert a lane starting at `y` (snapped to the grid): the lane it lands in is split, nodes stay where
- * they are and membership follows `y`. Same reference when a lane already starts there or `y` is above
- * the origin.
+ * Insert a lane starting at `y` (snapped to the nearest multiple of `step`: the grid, or the row pitch on a
+ * mosaic canvas): the lane it lands in is split, nodes stay where they are and membership follows `y`.
+ * Same reference when a lane already starts there or `y` is above the origin.
  */
-export function insertLaneAt(lanes: SectionLane[], y: number, now: number, id = `sec-${now.toString(36)}`): SectionLane[] {
-  const at = snapGrid(y);
-  // - the raw argument decides: snapGrid(-40) is -0, which passes every `< 0` test
+export function insertLaneAt(lanes: SectionLane[], y: number, now: number, id = `sec-${now.toString(36)}`, step = GRID): SectionLane[] {
+  const at = Math.round(y / step) * step;
+  // - the raw argument decides: the snap of -40 is -0, which passes every `< 0` test
   if (y < 0 || lanes.some(l => l.y === at)) return lanes;
   // - the default id is the millisecond, so a lane added in the same one as the last would reuse it,
   //   and every id lookup (sectionByRef, a fold, a kernel binding) would land on the wrong lane

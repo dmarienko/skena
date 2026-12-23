@@ -62,6 +62,9 @@ export function ownersOf(nodes: EngineNode[]): Map<string, string> {
   return owners;
 }
 
+// - as layoutEngine's isMember: an output rides with its cell, and a kernel node is parked by hand
+const isMember = (n: { id: string; type: string }, owners: Map<string, string>): boolean => !owners.has(n.id) && n.type !== 'kernel';
+
 /**
  * Lay out one section on the mosaic by rule A with one x per column. Returns a patch (x, y, w, h) for every
  * node whose box changes; an empty object when the section is laid out already.
@@ -71,7 +74,7 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
   const outputIdOf = new Map([...owners].map(([o, c]) => [c, o] as const));
   const byId = new Map(input.map(n => [n.id, n] as const));
   const movers = new Set(opts.moverIds ?? []);
-  const members = input.filter(n => !owners.has(n.id));
+  const members = input.filter(n => isMember(n, owners));
   if (members.length === 0) return {};
   const cols = (n: EngineNode) => colsFor(n.w);
   const rows = (n: EngineNode) => rowsFor(n.h);
@@ -109,7 +112,7 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
     if (n.x !== x || n.y !== y || n.w !== w || n.h !== h) patches[n.id] = { x, y, w, h };
   };
   const rowAt = new Map<string, number>();
-  let start = Math.floor(columns[0].key);
+  let start = 0;
   for (const { key, list } of columns) {
     const memberCols = Math.max(...list.map(cols));
     let outCols = 0;
@@ -142,8 +145,8 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
 function columnAround(nodes: EngineNode[], id: string): { start: number; memberCols: number; outCols: number; starts: number[] } | null {
   const owners = ownersOf(nodes);
   const node = nodes.find(n => n.id === id);
-  if (!node || owners.has(id)) return null;
-  const members = nodes.filter(n => !owners.has(n.id));
+  if (!node || !isMember(node, owners)) return null;
+  const members = nodes.filter(n => isMember(n, owners));
   const start = colOf(node.x);
   const list = members.filter(n => colOf(n.x) === start);
   const byId = new Map(nodes.map(n => [n.id, n] as const));
@@ -152,11 +155,13 @@ function columnAround(nodes: EngineNode[], id: string): { start: number; memberC
   return { start, memberCols: Math.max(...list.map(n => colsFor(n.w))), outCols, starts };
 }
 
-/** Where a node added under `afterId` goes: the row under the taller of that node and its output. */
-export function mosaicInsertAfter(nodes: EngineNode[], afterId: string): { x: number; y: number } | null {
+/** Where a node added under `fromId` goes: the row under the taller of that node and its output. An output stands for its code cell. */
+export function mosaicInsertAfter(nodes: EngineNode[], fromId: string): { x: number; y: number } | null {
+  const owners = ownersOf(nodes);
+  const afterId = owners.get(fromId) ?? fromId;
   const after = nodes.find(n => n.id === afterId);
   if (!after) return null;
-  const outId = [...ownersOf(nodes)].find(([, c]) => c === afterId)?.[0];
+  const outId = [...owners].find(([, c]) => c === afterId)?.[0];
   const out = outId ? nodes.find(n => n.id === outId) : undefined;
   const taken = Math.max(rowsFor(after.h), out ? rowsFor(out.h) : 0);
   return { x: colOf(after.x) * PITCH_X, y: (rowOf(after.y) + taken) * PITCH_Y };
@@ -165,9 +170,11 @@ export function mosaicInsertAfter(nodes: EngineNode[], afterId: string): { x: nu
 /**
  * Where a node added from `anchorId` in direction `dir` goes (`Alt+X`, Ctrl+Shift+hjkl, `O`, a fork, a chat
  * note): J under it, K above it, L in the next column on its row (a new column past its outputs when there
- * is none), H in the previous column on its row (none left of the first column at the origin).
+ * is none), H in the previous column on its row (none left of the first column at the origin). An output
+ * stands for its code cell.
  */
-export function mosaicSlot(nodes: EngineNode[], anchorId: string, dir: 'H' | 'J' | 'K' | 'L'): { x: number; y: number } | null {
+export function mosaicSlot(nodes: EngineNode[], fromId: string, dir: 'H' | 'J' | 'K' | 'L'): { x: number; y: number } | null {
+  const anchorId = ownersOf(nodes).get(fromId) ?? fromId;
   const a = nodes.find(n => n.id === anchorId);
   if (!a) return null;
   if (dir === 'J') return mosaicInsertAfter(nodes, anchorId);
@@ -195,15 +202,17 @@ export function mosaicOutput(nodes: EngineNode[], codeId: string, existing?: { w
 /**
  * Shift+hjkl on a pinned node: the point to move it to before re-stacking. J/K: past the member below /
  * onto the member above, so the two swap; H/L: the previous / next column, on its row. Null when there is
- * nothing to swap with or no column that way.
+ * nothing to swap with or no column that way. An output stands for its code cell.
  */
-export function mosaicStep(nodes: EngineNode[], id: string, key: 'H' | 'J' | 'K' | 'L'): { x: number; y: number } | null {
+export function mosaicStep(nodes: EngineNode[], fromId: string, key: 'H' | 'J' | 'K' | 'L'): { x: number; y: number } | null {
+  const owners = ownersOf(nodes);
+  const id = owners.get(fromId) ?? fromId;
   const n = nodes.find(q => q.id === id);
   if (!n) return null;
   if (key === 'H' || key === 'L') return mosaicSlot(nodes, id, key);
-  const owners = ownersOf(nodes);
-  const column = nodes.filter(q => !owners.has(q.id) && colOf(q.x) === colOf(n.x)).sort((p, q) => p.y - q.y);
+  const column = nodes.filter(q => isMember(q, owners) && colOf(q.x) === colOf(n.x)).sort((p, q) => p.y - q.y);
   const i = column.findIndex(q => q.id === id);
+  if (i < 0) return null;
   const other = column[key === 'J' ? i + 1 : i - 1];
   if (!other) return null;
   return { x: n.x, y: (rowOf(other.y) + (key === 'J' ? 1 : 0)) * PITCH_Y };
@@ -237,37 +246,51 @@ export function convertToMosaic(canvas: CanvasData): CanvasData {
 
   for (const lane of derived) {
     laneY.set(lane.id, topRow * PITCH_Y);
-    const members = lane.memberIds.map(id => byId.get(id)!).filter(n => n && !owners.has(n.id));
+    const members = lane.memberIds.map(id => byId.get(id)!).filter(n => n && isMember(n, owners));
     const groups = new Map<number, CanvasNode[]>();
     for (const n of members) { const k = snapGrid(n.x); const g = groups.get(k); if (g) g.push(n); else groups.set(k, [n]); }
     const columns = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list.sort((a, b) => a.y - b.y || a.id.localeCompare(b.id)));
     // - row inside this section of every node placed so far in it, with its y today
-    const rowOf2 = new Map<string, number>();
+    const rowInSection = new Map<string, number>();
     const today: { id: string; y: number }[] = [];
+    // - nodes of the columns already placed: as in ridersOf, only a source left of the target's column holds it
+    const done = new Set<string>();
+    // - the row an edge holds `n` on: the leftmost source, ties to the lower id, as ridersOf picks it
+    const heldRow = (n: CanvasNode): number | undefined => {
+      let best: string | undefined;
+      for (const e of canvas.edges) {
+        if (e.keepRow !== true || e.toNode !== n.id || (e.fromSide ?? 'right') !== 'right' || (e.toSide ?? 'left') !== 'left') continue;
+        const src = owners.get(e.fromNode) ?? e.fromNode;
+        if (!done.has(src)) continue;
+        const x = placed.get(src)!.x, bx = best === undefined ? Infinity : placed.get(best)!.x;
+        if (x < bx || (x === bx && src < best!)) best = src;
+      }
+      return best === undefined ? undefined : rowInSection.get(best);
+    };
     let start = 0, contentRows = 0;
     for (const list of columns) {
       const sizes = list.map(n => convertedSize(n, false));
       const memberCols = Math.max(...sizes.map(s => s.cols));
       let outCols = 0, row = 0;
       list.forEach((n, i) => {
+        const held = heldRow(n);
         if (i === 0) {
-          const hold = canvas.edges.find(e => e.keepRow === true && e.toNode === n.id && (e.fromSide ?? 'right') === 'right' && (e.toSide ?? 'left') === 'left' && rowOf2.has(owners.get(e.fromNode) ?? e.fromNode));
-          if (hold) row = rowOf2.get(owners.get(hold.fromNode) ?? hold.fromNode)!;
+          if (held !== undefined) row = held;
           else {
             const level = today.filter(t => t.y <= n.y).sort((a, b) => b.y - a.y)[0];
-            row = level ? rowOf2.get(level.id)! : 0;
+            row = level ? rowInSection.get(level.id)! : 0;
           }
-        }
+        } else if (held !== undefined) row = Math.max(row, held);
         const s = sizes[i];
         placed.set(n.id, { x: start * PITCH_X, y: (topRow + row) * PITCH_Y, width: spanW(s.cols), height: spanH(s.rows) });
-        rowOf2.set(n.id, row);
+        rowInSection.set(n.id, row);
         today.push({ id: n.id, y: n.y });
         let taken = s.rows;
         const o = byId.get(outputIdOf.get(n.id) ?? '');
         if (o) {
           const os = convertedSize(o, true);
           placed.set(o.id, { x: (start + memberCols) * PITCH_X, y: (topRow + row) * PITCH_Y, width: spanW(os.cols), height: spanH(os.rows) });
-          rowOf2.set(o.id, row);
+          rowInSection.set(o.id, row);
           today.push({ id: o.id, y: o.y });
           outCols = Math.max(outCols, os.cols);
           taken = Math.max(taken, os.rows);
@@ -275,6 +298,7 @@ export function convertToMosaic(canvas: CanvasData): CanvasData {
         row += taken;
         contentRows = Math.max(contentRows, row);
       });
+      for (const n of list) done.add(n.id);
       start += memberCols + outCols;
     }
     topRow += lane.folded ? 1 : Math.max(2, contentRows);

@@ -1506,7 +1506,7 @@ async function canvasAddSection(args: Record<string, unknown>): Promise<string> 
     let next: SectionLane[];
     if (args.y !== undefined) {
       const y = args.y as number;
-      next = insertLaneAt(lanes, y, now);
+      next = insertLaneAt(lanes, y, now, undefined, laneMetricOf(d).step);
       if (next === lanes) {
         return y < 0 ? 'error: y must be ≥ 0' : `error: a section already starts at y=${snapGrid(y)}`;
       }
@@ -1519,7 +1519,7 @@ async function canvasAddSection(args: Record<string, unknown>): Promise<string> 
         const visible = d.nodes.filter(n => last.memberIds.includes(n.id) && !hidden.has(n.id));
         y = last.top + sectionTargetHeight(last, visible, laneMetricOf(d));
       }
-      next = insertLaneAt(lanes, y, now);
+      next = insertLaneAt(lanes, y, now, undefined, laneMetricOf(d).step);
       if (next === lanes) return `error: a section already starts at y=${snapGrid(y)}`;
     }
 
