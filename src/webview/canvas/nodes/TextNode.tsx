@@ -49,6 +49,7 @@ import { isVsCodeKey, releaseVsCodeKeys } from '../vscodeKeys';
 import { dropStrayCaret } from '../strayCaret';
 import { bindEditorKey } from '../monacoKeys';
 import { setNodeEditing } from './editingNodes';
+import { useContentSizeReport } from './contentSize';
 
 function vscodePostMessage(msg: unknown) {
   (window as unknown as Record<string, { postMessage: (m: unknown) => void }>)['vscodeApi']?.postMessage(msg);
@@ -665,6 +666,9 @@ export function TextNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   const scrollableRef   = useRef<HTMLDivElement | null>(null);
   // - far out, a picture of the rendered text in place of drawing it (nodePictures.ts)
   const picture = pictureProps(useNodePicture(id, scrollableRef, shownHtml ?? hostHtml ?? draft, node.width, node.height));
+  // - keyed by what the preview renders, and null while editing: the preview is a new element after an edit
+  //   and when the host's html replaces the in-webview markdown, and the report must measure that one
+  useContentSizeReport(id, scrollableRef, editing ? null : (shownHtml ?? hostHtml ?? draft));
   // - cursor-line fraction (0–1): fallback when text-anchor search fails
   const pendingScrollFraction = useRef<number | null>(null);
   // - stripped text near cursor line: used to find the matching rendered element

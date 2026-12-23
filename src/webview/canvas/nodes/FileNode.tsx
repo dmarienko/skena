@@ -21,7 +21,7 @@
  *    → zoom does NOT reach here: skips the full ReactMarkdown pipeline
  */
 
-import React, { useCallback, memo } from 'react';
+import React, { useCallback, useRef, memo } from 'react';
 import { NodeProps, Handle, Position, NodeResizer } from '@xyflow/react';
 import { FileNode } from '../../../shared/types';
 import { useFileContent } from '../../hooks/useFileContent';
@@ -38,6 +38,7 @@ import { useHighlightedHtml } from '../../lib/codeHighlight';
 import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
+import { useContentSizeReport } from './contentSize';
 
 function vscodePostMessage(msg: unknown) {
   (window as unknown as Record<string, { postMessage: (m: unknown) => void }>)['vscodeApi']?.postMessage(msg);
@@ -179,9 +180,12 @@ function ZoomGate({ id, status, content, fileType, resourceUri, error, truncated
   // - there is no expensive parse to protect. will-change:transform + content-visibility
   // - handle GPU and layout costs; hiding at overview buys nothing.
   const hidden = zoom === 'minimal';
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // - not while loading, as it does again after each change to the file: the placeholder would fit the node to one row
+  useContentSizeReport(id, scrollRef, status === 'loaded' ? (html ?? content) : status === 'error' ? `error:${error}` : null);
 
   return (
-    <ScrollableContent scrollKey={id} hidden={hidden} contentLoaded={status === 'loaded'} className={BAND_CLASS} style={{ ...bandVars, ...bandHeldScroller(6, 8, 6, 8) }}>
+    <ScrollableContent ref={scrollRef} scrollKey={id} hidden={hidden} contentLoaded={status === 'loaded'} className={BAND_CLASS} style={{ ...bandVars, ...bandHeldScroller(6, 8, 6, 8) }}>
       {status === 'loading' && <div className="skena-loading">Loading...</div>}
       {status === 'error'   && <div className="skena-error">{error === 'TOO_LARGE' ? 'File too large to preview' : `Error: ${error}`}</div>}
       {status === 'loaded'  && (

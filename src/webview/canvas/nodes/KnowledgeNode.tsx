@@ -20,6 +20,7 @@ import { sanitizeHtmlAttrs } from './knowledgeHtml';
 import { useKnowledgeAssets } from '../knowledgeAssets';
 import { chunkEnd, definitionsAfter } from '../textWindow';
 import { normalizeMath } from '../../../shared/mathDelims';
+import { useContentSizeReport } from './contentSize';
 
 function vscodePostMessage(msg: unknown) {
   (window as unknown as Record<string, { postMessage: (m: unknown) => void }>)['vscodeApi']?.postMessage(msg);
@@ -112,6 +113,7 @@ export function KnowledgeNodeComponent({ data, id, selected }: NodeProps): JSX.E
   const scrollRef = useRef<HTMLDivElement>(null);
   // - far out, a picture of the rendered text in place of drawing it (nodePictures.ts)
   const picture = pictureProps(useNodePicture(id, scrollRef, safeHtml ?? shownText, node.width, node.height));
+  useContentSizeReport(id, scrollRef, safeHtml ?? shownText);
   // - a saved scroll offset past the first window: the window grows until it reaches that far, and
   //   only then is ScrollableContent told the content is loaded, so it restores the offset
   const [restoreTo] = useState(() => getScrollPosition(id) ?? 0);

@@ -89,7 +89,7 @@ import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
-import { codeRowsFor, convertToMosaic, isMosaic, mosaicInsertAfter, mosaicSlot, nearestCols, nearestRows, PITCH_Y, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
+import { codeRowsFor, colsFor, convertToMosaic, FIT_MAX_ROWS, isMosaic, mosaicInsertAfter, mosaicSlot, nearestCols, nearestRows, OUTPUT_MAX_COLS, PITCH_Y, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
 import { useLaneFit, flowGeom } from '../rail/useLaneFit';
@@ -4750,6 +4750,28 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     return () => window.removeEventListener('skena:codeHeight', handler);
   }, [setNodes, scheduleSave, runEngine]);
 
+  // - mosaic auto-fit of outputs and notes: the rows (and an output's columns) its content needs, within the
+  //   caps; past them the content scrolls. A node sized by hand keeps its size.
+  useEffect(() => {
+    const handler = (e: Event) => {
+      if (!isMosaic(canvasRef.current)) return;
+      const { id, width: needW, height: needH } = (e as CustomEvent<{ id: string; width: number; height: number }>).detail;
+      const cur = canvasRef.current.nodes.find(n => n.id === id);
+      if (!cur || cur.handSized || cur.type === 'code') return;
+      const isOutput = canvasRef.current.nodes.some(o => o.type === 'code' && o.outputNodeId === id);
+      if (!isOutput && !['text', 'file', 'knowledge'].includes(cur.type)) return;
+      const width = isOutput ? spanW(colsFor(needW, OUTPUT_MAX_COLS)) : cur.width;
+      const height = spanH(rowsFor(needH, FIT_MAX_ROWS));
+      if (width === cur.width && height === cur.height) return;
+      canvasRef.current = { ...canvasRef.current, nodes: canvasRef.current.nodes.map(n => n.id === id ? { ...n, width, height } : n) };
+      setNodes(nds => nds.map(n => n.id === id ? { ...n, style: { ...n.style, width, height }, width, height } : n));
+      runEngine({ nodeId: id }, { moverIds: [id], resized: [id] });
+      scheduleSave();
+    };
+    window.addEventListener('skena:contentSize', handler);
+    return () => window.removeEventListener('skena:contentSize', handler);
+  }, [setNodes, runEngine, scheduleSave]);
+
   // - the page of an interactive html node (HtmlFrame) changed what it keeps: stored on the node and saved.
   //   No history entry: an answer typed into the page is the page's, not a canvas step to undo.
   useEffect(() => {
@@ -4875,13 +4897,17 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const ridHoles = ridGone ? columnsOfDeleted(ridGone) : [];
       const ridFocused = !!rid && !!nodesRef.current.find(n => n.id === rid)?.selected;
       const linkOf = (dd: MsgRunOutput) => (out ? { outputNodeId: out.id } : dd.removedOutputId ? { outputNodeId: undefined } : {});
+      // - on a mosaic canvas a finished run's output starts one column wide: its content report can only
+      //   show content wider than the box, so a narrower result would keep the old width
+      const narrow = isMosaic(canvasRef.current) && d.lastStatus !== 'running' && !!out
+        && !canvasRef.current.nodes.find(n => n.id === out.id)?.handSized;
       setNodes(nds => {
         let next = (rid ? nds.filter(n => n.id !== rid) : nds).map(n => {
           if (n.id === d.codeNodeId) return { ...n, data: { ...n.data, lastStatus: d.lastStatus, ...(d.lastRun !== undefined ? { lastRun: d.lastRun } : {}), ...(d.lastStatus !== 'running' ? { lastTook: d.lastTook } : {}), ...linkOf(d) } };
           if (d.kernelId && n.id === d.kernelNodeId) return { ...n, data: { ...n.data, kernelId: d.kernelId } };
           // - update content only, NEVER position: an output node being live-updated must stay where
           //   the user dragged it (new nodes are centered on create via toFlowNode below)
-          if (out && n.id === out.id) return { ...n, data: { ...n.data, format: out.format, content: out.content, ...(out.nodeLabel ? { nodeLabel: out.nodeLabel } : {}) } };
+          if (out && n.id === out.id) return { ...n, ...(narrow ? { width: spanW(1), style: { ...n.style, width: spanW(1) } } : {}), data: { ...n.data, format: out.format, content: out.content, ...(out.nodeLabel ? { nodeLabel: out.nodeLabel } : {}) } };
           return n;
         });
         if (out && !nds.some(n => n.id === out.id)) next = [...next, { ...toFlowNode(out), selected: false }];
@@ -4893,12 +4919,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - code node's outputNodeId are durable: a concurrent scheduleSave() then keeps them, and the
       // - host also persists the node once on first output. This is what lets a close+reopen mid-run
       // - restore the output node. (Reload flicker from the resulting writes is absorbed by reconcile.)
-      const mirrorOf = (dd: MsgRunOutput) => (cr: CanvasData): CanvasData => {
+      const mirrorOf = (dd: MsgRunOutput, narrowed = false) => (cr: CanvasData): CanvasData => {
         const gone = dd.removedOutputId;
         let nodes = (gone ? cr.nodes.filter(n => n.id !== gone) : cr.nodes).map(n => {
           if (n.id === dd.codeNodeId) return { ...n, lastStatus: dd.lastStatus, ...(dd.lastRun !== undefined ? { lastRun: dd.lastRun } : {}), ...(dd.lastStatus !== 'running' ? { lastTook: dd.lastTook } : {}), ...linkOf(dd) } as CanvasNode;
           if (dd.kernelId && n.id === dd.kernelNodeId) return { ...n, kernelId: dd.kernelId } as CanvasNode;
-          if (out && n.id === out.id) return { ...n, format: out.format, content: out.content, ...(out.nodeLabel ? { nodeLabel: out.nodeLabel } : {}) } as CanvasNode;
+          if (out && n.id === out.id) return { ...n, ...(narrowed ? { width: spanW(1) } : {}), format: out.format, content: out.content, ...(out.nodeLabel ? { nodeLabel: out.nodeLabel } : {}) } as CanvasNode;
           return n;
         });
         if (out && !cr.nodes.some(n => n.id === out.id)) nodes = [...nodes, out];
@@ -4906,7 +4932,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         if (gone) edges = edges.filter(x => x.fromNode !== gone && x.toNode !== gone);
         return { ...cr, nodes, edges };
       };
-      const mirror = mirrorOf(d);
+      // - the host wrote the output at its old width: the base below keeps that one, so a save sends the new one
+      const mirror = mirrorOf(d, narrow);
       const beforeRun = canvasRef.current;
       canvasRef.current = mirror(beforeRun);
       // - the run's result is not the user's step: undo and redo keep it, as they keep another writer's change
@@ -4926,7 +4953,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         hostBaseRef.current = atHost(hostBaseRef.current);
         baseVersionRef.current = d.version;
       }
-      if (edited) scheduleSave();
+      const narrowed = narrow && !!out && !isNewOutput && beforeRun.nodes.find(n => n.id === out.id)?.width !== spanW(1);
+      if (edited || narrowed) scheduleSave();
       // - the host pinned this output to the folded section under a suppressed write; mirror it, or the
       //   fit counts the new node as visible content and expands the fold
       if (out && isNewOutput) {

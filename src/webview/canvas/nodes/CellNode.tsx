@@ -19,6 +19,7 @@ import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInset
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
 import { charAt, keepSelectionIn, selectWord, TextChar } from './cellTextSelect';
+import { useContentSizeReport } from './contentSize';
 
 // - the text in select mode: the mouse selects it instead of moving the node or panning the canvas
 //   (canvas.css: .skena-cell-text)
@@ -122,6 +123,7 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   //   visible — but only if the user is already near the bottom (don't yank them back if they
   //   scrolled up to read earlier output).
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  useContentSizeReport(id, scrollRef, node.content);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
