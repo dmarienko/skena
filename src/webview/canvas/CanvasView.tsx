@@ -4955,6 +4955,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       }
       const narrowed = narrow && !!out && !isNewOutput && beforeRun.nodes.find(n => n.id === out.id)?.width !== spanW(1);
       if (edited || narrowed) scheduleSave();
+      // - the columns right of a narrowed output close up; its content report widens it again where it overflows
+      if (narrowed) runEngine({ nodeId: d.codeNodeId });
       // - the host pinned this output to the folded section under a suppressed write; mirror it, or the
       //   fit counts the new node as visible content and expands the fold
       if (out && isNewOutput) {
