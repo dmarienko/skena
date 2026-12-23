@@ -49,6 +49,7 @@ import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
 import { markRunEnd, dropOutput } from '../../shared/runEnd';
+import { isMosaic } from '../../shared/mosaicLayout';
 
 // - "port:token" from the host (SKENA_RUN_IPC) → the 127.0.0.1 relay for live agent-run output
 function parseRunIpc(raw: string | undefined): { port: number; token: string } | null {
@@ -193,7 +194,7 @@ function canvasFromText(raw: string): CanvasData {
   data.nodes = ensureLabels(data.nodes);
   // - an edge stored with no `keepRow` gets true where holding its target moves nothing (§3.5); it
   //   reaches the file with the write the tool makes, if any
-  data.edges = markKeepRowOnLoad(data.nodes, data.metadata?.sections ?? [], data.edges);
+  data.edges = markKeepRowOnLoad(data.nodes, data.metadata?.sections ?? [], data.edges, isMosaic(data));
   return data;
 }
 
@@ -404,7 +405,7 @@ function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string
     const members = toEngineNodes(d.nodes.filter(n => job.members.has(n.id)));
     // - the cells a sequence edge holds on another cell's row, and the nodes hanging below another node
     //   (§3.5), as the webview reads them
-    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, kept, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), report });
+    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, kept, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), report, mosaic: isMosaic(d) });
     if (Object.keys(patches).length === 0) continue;
     d.nodes = applyPatchesToCanvas(d.nodes, patches);
   }
@@ -1074,7 +1075,7 @@ async function canvasAddEdge(args: Record<string, unknown>): Promise<string> {
   };
   // - connecting moves nothing: the edge keeps its target on the source's row only where holding it
   //   moves nothing (§3.5), as when the user draws one
-  d.edges.push({ ...edge, keepRow: keepRowOf(holdSection(d, edge), d.edges, edge) });
+  d.edges.push({ ...edge, keepRow: keepRowOf(holdSection(d, edge), d.edges, edge, isMosaic(d)) });
   await writeCanvas(p, d);
   return `Connected ${fn.nodeLabel ?? fn.id} → ${tn.nodeLabel ?? tn.id}  (edge id: ${edge.id})`;
   }); // - withFileLock
@@ -1099,7 +1100,7 @@ async function canvasUpdateEdge(args: Record<string, unknown>): Promise<string> 
     if (args.color    !== undefined) e.color    = args.color as CanvasEdge['color'];
     if (args.fromSide !== undefined) e.fromSide = args.fromSide as CanvasEdge['fromSide'];
     if (args.toSide   !== undefined) e.toSide   = args.toSide as CanvasEdge['toSide'];
-    if (newSides) e.keepRow = keepRowOf(around, d.edges, e);
+    if (newSides) e.keepRow = keepRowOf(around, d.edges, e, isMosaic(d));
     const before = geomOf(d);
     const report: { capped?: boolean } = {};
     if (was && !ridersOf(around, [e]).has(e.toNode)) {
@@ -1249,7 +1250,7 @@ async function canvasPinOutput(args: Record<string, unknown>): Promise<string> {
   if (sourceNode && d.metadata?.sections) d.metadata = { ...d.metadata, sections: pinOutputToLane(d.metadata.sections, sourceNode.id, labeled.id) };   // - an output of a folded cell stays folded
   // - a free pin is a column member its edge could hold: `keepRow` as for any new edge, read in the
   //   source's section with the pin joining it (§3.5)
-  if (pinEdge) d.edges.push({ ...pinEdge, keepRow: keepRowOf(sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], sourceNode!.id, [labeled.id]) ?? toEngineNodes(d.nodes), d.edges, pinEdge) });
+  if (pinEdge) d.edges.push({ ...pinEdge, keepRow: keepRowOf(sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], sourceNode!.id, [labeled.id]) ?? toEngineNodes(d.nodes), d.edges, pinEdge, isMosaic(d)) });
   // - an adopted pin is the mover, as a run's output is. A free one is NOT: it starts beside a code
   //   cell that already has an output, so it has to be the node the settle pushes down and clear,
   //   not the one that stays put — the code cell is what the engine is asked to lay out around.
@@ -1629,7 +1630,7 @@ async function canvasReflowSection(args: Record<string, unknown>): Promise<strin
 
     const members = new Set(derived?.memberIds ?? []);
     const around  = toEngineNodes(d.nodes.filter(n => members.has(n.id)));
-    const patches = reflowSection(around, { riders: ridersOf(around, d.edges) });
+    const patches = reflowSection(around, { riders: ridersOf(around, d.edges), mosaic: isMosaic(d) });
     const count   = Object.keys(patches).length;
     // - nothing moved: no write, so a reflow of a packed section leaves the file's mtime alone
     if (count === 0) return `Reflowed ${label}: nothing moved`;

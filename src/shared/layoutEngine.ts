@@ -1,6 +1,7 @@
 import { GRID, NODE_SIZE, CODE_MIN_H, CODE_MAX_H, CODE_H_STEP, CODE_LINE_H_ESTIMATE, CODE_CHROME_ESTIMATE, OUTPUT_MIN_W, OUTPUT_MAX_H, OUTPUT_DEFAULT_H, NOTE_LINE_H_ESTIMATE, NOTE_CHARS_PER_LINE_ESTIMATE, NOTE_MATH_LINES_ESTIMATE, NOTE_CHROME_ESTIMATE } from './constants';
 import { snapGrid } from './grid';
 import { deriveLanes, isGroup, type SectionLane } from './sectionLanes';
+import { mosaicSection, isMosaic } from './mosaicLayout';
 import type { CanvasData } from './types';
 
 /**
@@ -12,8 +13,7 @@ import type { CanvasData } from './types';
  */
 
 export interface EngineNode { id: string; type: string; x: number; y: number; w: number; h: number; outputNodeId?: string }
-// - `w`/`h` are reserved for content measurement: no engine function emits a size yet, so every
-//   patch a caller receives today carries only x/y.
+// - `w`/`h`: only the mosaic layout (mosaicLayout.ts) sends a size
 export interface Patch { x: number; y: number; w?: number; h?: number }
 export type Patches = Record<string, Patch>;
 export interface Column { x: number; width: number; cellIds: string[] }
@@ -39,7 +39,8 @@ export interface Pair { column: Column; outputX: number; outputW: number; right:
 //   moves instead (a code cell with its output). A node added from another one (`o`, beside, a paste)
 //   lands exactly where it was put; without this, an output of another column on the slot sent it
 //   past every output below it (decided by the user 2026-11-22: every new node is placed predictably).
-export interface LayoutOpts { moverIds?: Iterable<string>; columnX?: number; riders?: Map<string, string>; hanging?: Map<string, string[]>; draggedFrom?: Map<string, { x: number; y: number }>; insertedIds?: Iterable<string>; resized?: Iterable<string>; kept?: Iterable<string>; report?: { capped?: boolean }; maxSteps?: number }
+// - `mosaic`: the canvas has `layout: "mosaic"`; mosaicLayout.ts lays the section out instead
+export interface LayoutOpts { moverIds?: Iterable<string>; columnX?: number; riders?: Map<string, string>; hanging?: Map<string, string[]>; draggedFrom?: Map<string, { x: number; y: number }>; insertedIds?: Iterable<string>; resized?: Iterable<string>; kept?: Iterable<string>; report?: { capped?: boolean }; maxSteps?: number; mosaic?: boolean }
 
 // - what a column pack needs from the call around it (§3.5): `held` = the movers, their pair partners
 //   and the riders of the packed columns (a rider goes under these); `noBump` = the nodes no bump
@@ -209,7 +210,7 @@ export interface HoldEdge { id: string; fromNode: string; toNode: string; fromSi
  * hold where the same pack without the tested holds leaves it: a node already held to a row keeps it
  * against a new hold. `nodes` = one section.
  */
-export function holdsInPlace(nodes: EngineNode[], edges: HoldEdge[], tested: Set<string>): Set<string> {
+export function holdsInPlace(nodes: EngineNode[], edges: HoldEdge[], tested: Set<string>, mosaic = false): Set<string> {
   const probe = edges.map(e => (tested.has(e.id) ? { ...e, keepRow: true } : e));
   const riders = ridersOf(nodes, probe);
   const hanging = hangingBelow(nodes, probe);
@@ -229,13 +230,13 @@ export function holdsInPlace(nodes: EngineNode[], edges: HoldEdge[], tested: Set
     let ok = stays.get(e.toNode);
     if (ok === undefined) {
       const t = map.get(e.toNode)!;
-      const p = layoutSection(nodes, { columnX: t.x, riders, hanging });
+      const p = layoutSection(nodes, { columnX: t.x, riders, hanging, mosaic });
       ok = yIn(p, t) === t.y;
       // - only the target's column: a held node elsewhere also moves when its source does
       const x = snapGrid(t.x);
       const mates = [...stored.keys()].map(id => map.get(id)!).filter(n => n.id !== t.id && snapGrid(n.x) === x);
       if (ok && mates.length > 0) {
-        const base = bases.get(x) ?? layoutSection(nodes, { columnX: x, riders: stored, hanging: storedHanging });
+        const base = bases.get(x) ?? layoutSection(nodes, { columnX: x, riders: stored, hanging: storedHanging, mosaic });
         bases.set(x, base);
         ok = mates.every(n => yIn(p, n) === yIn(base, n));
       }
@@ -250,8 +251,8 @@ export function holdsInPlace(nodes: EngineNode[], edges: HoldEdge[], tested: Set
  * `keepRow` for an edge being created, or whose sides changed (§3.5): true only when holding its target
  * moves nothing (`holdsInPlace`), the other edges read as stored. `nodes` = the target's section.
  */
-export function keepRowOf(nodes: EngineNode[], edges: HoldEdge[], edge: HoldEdge): boolean {
-  return holdsInPlace(nodes, [...edges.filter(e => e.id !== edge.id), edge], new Set([edge.id])).has(edge.id);
+export function keepRowOf(nodes: EngineNode[], edges: HoldEdge[], edge: HoldEdge, mosaic = false): boolean {
+  return holdsInPlace(nodes, [...edges.filter(e => e.id !== edge.id), edge], new Set([edge.id]), mosaic).has(edge.id);
 }
 
 /**
@@ -263,7 +264,7 @@ export function keepRowOf(nodes: EngineNode[], edges: HoldEdge[], edge: HoldEdge
  * An edge with no field that fails keeps no field. `false` is left alone. A canvas with no sections is
  * read as one. Returns `edges` itself when no edge changes.
  */
-export function markKeepRowOnLoad<E extends HoldEdge>(nodes: CanvasShapedNode[], sections: SectionLane[], edges: E[]): E[] {
+export function markKeepRowOnLoad<E extends HoldEdge>(nodes: CanvasShapedNode[], sections: SectionLane[], edges: E[], mosaic = false): E[] {
   const tested = new Set(edges.filter(e => e.keepRow === undefined || e.keepRow === true).map(e => e.id));
   if (tested.size === 0) return edges;
   const groups = sections.length ? deriveLanes(nodes, sections).map(l => new Set(l.memberIds)) : [new Set(nodes.map(n => n.id))];
@@ -271,7 +272,7 @@ export function markKeepRowOnLoad<E extends HoldEdge>(nodes: CanvasShapedNode[],
   for (const ids of groups) {
     const section = toEngineNodes(nodes.filter(n => ids.has(n.id)));
     const map = byId(section);
-    for (const id of holdsInPlace(section, edges, tested)) {
+    for (const id of holdsInPlace(section, edges, tested, mosaic)) {
       // - a held target off its source's row stays put in a pack, but the next call that moves the source
       //   pulls it onto the row: only a target already on it is held
       const e = edges.find(x => x.id === id)!;
@@ -861,6 +862,7 @@ function diff(before: EngineNode[], after: EngineNode[]): Patches {
  * (§3.2). Same input → same output; a second call changes nothing.
  */
 export function layoutSection(input: EngineNode[], opts: LayoutOpts = {}): Patches {
+  if (opts.mosaic) return mosaicSection(input, { riders: opts.riders, moverIds: opts.moverIds, draggedFrom: opts.draggedFrom });
   return layoutCall(input, opts, true);
 }
 
@@ -1114,7 +1116,8 @@ function layoutCall(input: EngineNode[], opts: LayoutOpts, recheck: boolean): Pa
  * Whole-section pack: every code cell snapped to its column, every column and every pair tight.
  * `riders` anchors the nodes an edge holds on another node's row (§3.5), as in `layoutSection`.
  */
-export function reflowSection(input: EngineNode[], opts: { riders?: Map<string, string> } = {}): Patches {
+export function reflowSection(input: EngineNode[], opts: { riders?: Map<string, string>; mosaic?: boolean } = {}): Patches {
+  if (opts.mosaic) return mosaicSection(input, { riders: opts.riders });
   const nodes = clone(input);
   const map = byId(nodes);
   // - snap x onto columns, left → right: a node joins the nearest column found so far that reaches it,
@@ -1346,7 +1349,7 @@ export function layoutAround(canvas: CanvasData, nodeId: string, opts: LayoutOpt
   //   (§3.5), as the webview reads them
   const riders = ridersOf(around, canvas.edges);
   const hanging = hangingBelow(around, canvas.edges);
-  canvas.nodes = applyPatchesToCanvas(canvas.nodes, layoutSection(around, { ...opts, riders, hanging }));
+  canvas.nodes = applyPatchesToCanvas(canvas.nodes, layoutSection(around, { ...opts, riders, hanging, mosaic: isMosaic(canvas) }));
   return own;
 }
 

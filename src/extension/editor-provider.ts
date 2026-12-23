@@ -96,6 +96,7 @@ import { MAX_FILE_FULL_BYTES, MAX_FILE_PREVIEW_BYTES, MAX_NOTEBOOK_BYTES, NODE_S
 import { normalizeCanvasToOrigin } from '../shared/bounds';
 import { migrateSections, memberCodeCellsInRunOrder, applyLaneFit, outputCellGeom, pinOutputToLane } from '../shared/sectionLanes';
 import { placeOutput, sectionEngineNodes, markKeepRowOnLoad, layoutAround } from '../shared/layoutEngine';
+import { isMosaic } from '../shared/mosaicLayout';
 import { addChatNote } from '../shared/chatNote';
 import { SectionRuns } from '../shared/sectionRuns';
 import { copyNode, ownedOutputId } from '../shared/outputLink';
@@ -128,7 +129,7 @@ function openedCanvas(raw: CanvasData, was?: CanvasData): CanvasData {
   const canvas = normalizeCanvasToOrigin(migrateSections(raw, Date.now()));
   const held = new Map((was?.edges ?? []).filter(e => e.keepRow !== undefined).map(e => [e.id, e.keepRow] as const));
   const stored = held.size ? canvas.edges.map(e => (e.keepRow === undefined && held.has(e.id) ? { ...e, keepRow: held.get(e.id) } : e)) : canvas.edges;
-  const edges = markKeepRowOnLoad(canvas.nodes, canvas.metadata?.sections ?? [], stored);
+  const edges = markKeepRowOnLoad(canvas.nodes, canvas.metadata?.sections ?? [], stored, isMosaic(canvas));
   return edges === canvas.edges ? canvas : { ...canvas, edges };
 }
 

@@ -4,6 +4,7 @@ import { snapGrid } from './grid';
 import { assignLabel } from './nodeLabels';
 import { applyLaneFit, pinOutputToLane } from './sectionLanes';
 import { directionSlot, estimateNoteNeedPx, forkOf, keepRowOf, layoutAround, noteHeight, sectionEngineNodes, toEngineNodes } from './layoutEngine';
+import { isMosaic } from './mosaicLayout';
 
 /**
  * Add the chat's text note to `canvas`: the agent's `add_note` tool and the chat's ＋ canvas both come
@@ -55,7 +56,7 @@ export function addChatNote(
     //   in the focused node's section, before the engine runs
     const drawn: CanvasEdge = { id: `e-${id}`, fromNode: anchor.id, fromSide: 'right', toNode: id, toSide: 'left', toEnd: 'arrow' };
     const around = sectionEngineNodes(canvas.nodes, canvas.metadata?.sections ?? [], anchor.id, [id]) ?? toEngineNodes(canvas.nodes);
-    edge = { ...drawn, keepRow: keepRowOf(around, [...canvas.edges, drawn], drawn) };
+    edge = { ...drawn, keepRow: keepRowOf(around, [...canvas.edges, drawn], drawn, isMosaic(canvas)) };
     canvas.edges.push(edge);
   }
 

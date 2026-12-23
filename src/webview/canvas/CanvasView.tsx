@@ -89,6 +89,7 @@ import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
+import { isMosaic } from '../../shared/mosaicLayout';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
 import { useLaneFit, flowGeom } from '../rail/useLaneFit';
@@ -1302,9 +1303,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const applyPatches = useCallback((p: Patches) => {
     setNodes(nds => nds.map(n => {
       const q = p[n.id];
-      // - a patch carries x/y only: no engine function emits a size (`Patch.w`/`.h` are reserved for
-      //   content measurement), so there is no size to write here
-      return q ? { ...n, position: { x: q.x, y: q.y } } : n;
+      if (!q) return n;
+      // - only the mosaic engine sends a size: it snaps every node to whole cells
+      return q.w !== undefined && q.h !== undefined
+        ? { ...n, position: { x: q.x, y: q.y }, width: q.w, height: q.h, style: { ...n.style, width: q.w, height: q.h } }
+        : { ...n, position: { x: q.x, y: q.y } };
     }));
     canvasRef.current = { ...canvasRef.current, nodes: applyPatchesToCanvas(canvasRef.current.nodes, p) };
   }, [setNodes]);
@@ -1334,7 +1337,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     const riders = ridersOf(engineNodes, canvasRef.current.edges);
     const hanging = hangingBelow(engineNodes, canvasRef.current.edges, opts.draggedFrom);
     const tEngine = performance.now();
-    const patches = opts.reflow ? reflowSection(engineNodes, { riders }) : layoutSection(engineNodes, { ...opts, riders, hanging, report });
+    const mosaic = isMosaic(canvasRef.current);
+    const patches = opts.reflow ? reflowSection(engineNodes, { riders, mosaic }) : layoutSection(engineNodes, { ...opts, riders, hanging, report, mosaic });
     if (timingOn()) {
       const byId = new Map(engineNodes.map(n => [n.id, n]));
       const moves = Object.entries(patches).map(([id, p]) => { const n = byId.get(id); return n ? Math.max(Math.abs(p.x - n.x), Math.abs(p.y - n.y)) : 0; });
@@ -1381,7 +1385,13 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     for (const moverIds of groups.values()) {
       // - the grabbed node names its own section; the other groups are named by any mover in them
       const grabbed = grabbedId !== undefined && moverIds.includes(grabbedId) ? grabbedId : moverIds[0];
-      runEngine({ nodeId: grabbed }, { moverIds, draggedFrom: from });
+      // - mosaic: a column a node left keeps its top row (mosaicSection reads draggedFrom); a node that came
+      //   from another section must not count, its old row is in that section
+      const lane = lanes.find(l => l.memberIds.includes(grabbed));
+      const fromHere = isMosaic(canvasRef.current) && lane
+        ? new Map([...from].filter(([, p]) => p.y >= lane.top && p.y < lane.bottom))
+        : from;
+      runEngine({ nodeId: grabbed }, { moverIds, draggedFrom: fromHere });
     }
   }, [runEngine]);
 
@@ -1412,7 +1422,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
    */
   const withKeepRow = useCallback((edge: CanvasEdge, edges: CanvasEdge[], section?: { nodeId: string; extraIds: string[] }): CanvasEdge => {
     const nodes = engineNodesOf({ nodeId: section?.nodeId ?? edge.toNode }, section?.extraIds) ?? toEngineNodes(canvasRef.current.nodes);
-    return { ...edge, keepRow: keepRowOf(nodes, edges, edge) };
+    return { ...edge, keepRow: keepRowOf(nodes, edges, edge, isMosaic(canvasRef.current)) };
   }, [engineNodesOf]);
 
   // - a delete leaves a hole nothing moved into: read, BEFORE the removal, which column of which
