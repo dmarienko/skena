@@ -134,3 +134,74 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
   }
   return patches;
 }
+
+// - the column `id` stands in: its start index, its members' width and its widest output, in columns
+function columnAround(nodes: EngineNode[], id: string): { start: number; memberCols: number; outCols: number; starts: number[] } | null {
+  const owners = ownersOf(nodes);
+  const node = nodes.find(n => n.id === id);
+  if (!node || owners.has(id)) return null;
+  const members = nodes.filter(n => !owners.has(n.id));
+  const start = colOf(node.x);
+  const list = members.filter(n => colOf(n.x) === start);
+  const byId = new Map(nodes.map(n => [n.id, n] as const));
+  const outCols = Math.max(0, ...list.map(n => { const o = n.outputNodeId ? byId.get(n.outputNodeId) : undefined; return o && owners.get(o.id) === n.id ? colsFor(o.w) : 0; }));
+  const starts = [...new Set(members.map(n => colOf(n.x)))].sort((a, b) => a - b);
+  return { start, memberCols: Math.max(...list.map(n => colsFor(n.w))), outCols, starts };
+}
+
+/** Where a node added under `afterId` goes: the row under the taller of that node and its output. */
+export function mosaicInsertAfter(nodes: EngineNode[], afterId: string): { x: number; y: number } | null {
+  const after = nodes.find(n => n.id === afterId);
+  if (!after) return null;
+  const outId = [...ownersOf(nodes)].find(([, c]) => c === afterId)?.[0];
+  const out = outId ? nodes.find(n => n.id === outId) : undefined;
+  const taken = Math.max(rowsFor(after.h), out ? rowsFor(out.h) : 0);
+  return { x: colOf(after.x) * PITCH_X, y: (rowOf(after.y) + taken) * PITCH_Y };
+}
+
+/**
+ * Where a node added from `anchorId` in direction `dir` goes (`Alt+X`, Ctrl+Shift+hjkl, `O`, a fork, a chat
+ * note): J under it, K above it, L in the next column on its row (a new column past its outputs when there
+ * is none), H in the previous column on its row (none left of the first column at the origin).
+ */
+export function mosaicSlot(nodes: EngineNode[], anchorId: string, dir: 'H' | 'J' | 'K' | 'L'): { x: number; y: number } | null {
+  const a = nodes.find(n => n.id === anchorId);
+  if (!a) return null;
+  if (dir === 'J') return mosaicInsertAfter(nodes, anchorId);
+  const y = rowOf(a.y) * PITCH_Y;
+  if (dir === 'K') return { x: colOf(a.x) * PITCH_X, y };
+  const col = columnAround(nodes, anchorId);
+  if (!col) return null;
+  if (dir === 'L') {
+    const right = col.starts.find(s => s > col.start);
+    return { x: (right ?? col.start + col.memberCols + col.outCols) * PITCH_X, y };
+  }
+  const left = [...col.starts].reverse().find(s => s < col.start);
+  if (left !== undefined) return { x: left * PITCH_X, y };
+  return col.start > 0 ? { x: (col.start - 1) * PITCH_X, y } : null;
+}
+
+/** The box of a code cell's output: right of its column's widest member, on the cell's row. */
+export function mosaicOutput(nodes: EngineNode[], codeId: string, existing?: { w: number; h: number }): { x: number; y: number; width: number; height: number } | null {
+  const code = nodes.find(n => n.id === codeId);
+  const col = columnAround(nodes, codeId);
+  if (!code || !col) return null;
+  return { x: (col.start + col.memberCols) * PITCH_X, y: rowOf(code.y) * PITCH_Y, width: existing?.w ?? spanW(1), height: existing?.h ?? spanH(1) };
+}
+
+/**
+ * Shift+hjkl on a pinned node: the point to move it to before re-stacking. J/K: past the member below /
+ * onto the member above, so the two swap; H/L: the previous / next column, on its row. Null when there is
+ * nothing to swap with or no column that way.
+ */
+export function mosaicStep(nodes: EngineNode[], id: string, key: 'H' | 'J' | 'K' | 'L'): { x: number; y: number } | null {
+  const n = nodes.find(q => q.id === id);
+  if (!n) return null;
+  if (key === 'H' || key === 'L') return mosaicSlot(nodes, id, key);
+  const owners = ownersOf(nodes);
+  const column = nodes.filter(q => !owners.has(q.id) && colOf(q.x) === colOf(n.x)).sort((p, q) => p.y - q.y);
+  const i = column.findIndex(q => q.id === id);
+  const other = column[key === 'J' ? i + 1 : i - 1];
+  if (!other) return null;
+  return { x: n.x, y: (rowOf(other.y) + (key === 'J' ? 1 : 0)) * PITCH_Y };
+}

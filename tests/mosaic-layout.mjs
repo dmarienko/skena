@@ -1,7 +1,7 @@
 // - run: npx esbuild src/shared/mosaicLayout.ts --bundle --format=esm --platform=node --outfile=tests/.build/mosaicLayout.mjs --log-level=error && node --test tests/mosaic-layout.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { PITCH_X, PITCH_Y, spanW, spanH, colsFor, rowsFor, nearestCols, nearestRows, colOf, rowOf, codeRowsFor, estimateCodeRows, isMosaic, mosaicSection } from './.build/mosaicLayout.mjs';
+import { PITCH_X, PITCH_Y, spanW, spanH, colsFor, rowsFor, nearestCols, nearestRows, colOf, rowOf, codeRowsFor, estimateCodeRows, isMosaic, mosaicSection, mosaicInsertAfter, mosaicSlot, mosaicOutput, mosaicStep } from './.build/mosaicLayout.mjs';
 
 test('cell corners are 790 px across and 240 px down; n cells span n cells and n-1 gaps', () => {
   assert.equal(PITCH_X, 790);
@@ -128,4 +128,44 @@ test('a node dropped right of the last column starts a column right after it', (
 test('sizes snap to whole cells: a 700 x 300 note takes 1 column and 2 rows', () => {
   const nodes = [{ id: 'N', type: 'text', x: 0, y: 0, w: 700, h: 300 }];
   assert.deepEqual(mosaicSection(nodes), { N: { x: 0, y: 0, w: 766, h: 456 } });
+});
+
+test('under a cell: the row under the taller of the cell and its output', () => {
+  const nodes = [box('E1', 'code', 0, 0, 1, 1, { outputNodeId: 'O1' }), box('O1', 'cell', 1, 0, 1, 3)];
+  assert.deepEqual(mosaicInsertAfter(nodes, 'E1'), { x: 0, y: 3 * R });
+});
+
+test('above a node: its own corner, so the new node goes first on the tie', () => {
+  const nodes = [box('E1', 'code', 0, 0), box('E2', 'code', 0, 3)];
+  assert.deepEqual(mosaicSlot(nodes, 'E2', 'K'), { x: 0, y: 3 * R });
+});
+
+test('beside to the right: the next column\'s x on the anchor\'s row, or a new column past the anchor\'s outputs', () => {
+  const withRight = [box('E1', 'code', 0, 2, 1, 1, { outputNodeId: 'O1' }), box('O1', 'cell', 1, 2), box('N1', 'text', 2, 0)];
+  assert.deepEqual(mosaicSlot(withRight, 'E1', 'L'), { x: 2 * P, y: 2 * R });
+  const alone = [box('E1', 'code', 0, 2, 1, 1, { outputNodeId: 'O1' }), box('O1', 'cell', 1, 2)];
+  assert.deepEqual(mosaicSlot(alone, 'E1', 'L'), { x: 2 * P, y: 2 * R });
+});
+
+test('beside to the left: the previous column, or none left of the first column at the origin', () => {
+  const nodes = [box('E1', 'code', 0, 0), box('N1', 'text', 2, 1)];
+  assert.deepEqual(mosaicSlot(nodes, 'N1', 'H'), { x: 0, y: R });
+  assert.equal(mosaicSlot(nodes, 'E1', 'H'), null);
+});
+
+test('an output goes right of its column\'s widest member, on the cell\'s row', () => {
+  const nodes = [box('E1', 'code', 0, 2), box('N1', 'text', 0, 3, 2, 1)];
+  assert.deepEqual(mosaicOutput(nodes, 'E1'), { x: 2 * P, y: 2 * R, width: 766, height: 216 });
+  assert.deepEqual(mosaicOutput(nodes, 'E1', { w: 1556, h: 456 }), { x: 2 * P, y: 2 * R, width: 1556, height: 456 });
+});
+
+test('Shift+J swaps a node with the one below it; Shift+K with the one above', () => {
+  const nodes = [box('E1', 'code', 0, 0), box('E2', 'code', 0, 1), box('E3', 'code', 0, 2)];
+  const down = nodes.map(n => (n.id === 'E1' ? { ...n, ...mosaicStep(nodes, 'E1', 'J') } : n));
+  const after = apply(down, mosaicSection(down, { moverIds: ['E1'], draggedFrom: new Map([['E1', { x: 0, y: 0 }]]) }));
+  assert.deepEqual(['E1', 'E2', 'E3'].map(id => cell(after, id)[1]), [1, 0, 2]);
+  const up = nodes.map(n => (n.id === 'E3' ? { ...n, ...mosaicStep(nodes, 'E3', 'K') } : n));
+  const after2 = apply(up, mosaicSection(up, { moverIds: ['E3'] }));
+  assert.deepEqual(['E1', 'E2', 'E3'].map(id => cell(after2, id)[1]), [0, 2, 1]);
+  assert.equal(mosaicStep(nodes, 'E3', 'J'), null);
 });
