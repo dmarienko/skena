@@ -96,7 +96,7 @@ import { MAX_FILE_FULL_BYTES, MAX_FILE_PREVIEW_BYTES, MAX_NOTEBOOK_BYTES, NODE_S
 import { normalizeCanvasToOrigin } from '../shared/bounds';
 import { migrateSections, memberCodeCellsInRunOrder, applyLaneFit, outputCellGeom, pinOutputToLane } from '../shared/sectionLanes';
 import { placeOutput, sectionEngineNodes, markKeepRowOnLoad, layoutAround } from '../shared/layoutEngine';
-import { isMosaic } from '../shared/mosaicLayout';
+import { isMosaic, mosaicOutput } from '../shared/mosaicLayout';
 import { addChatNote } from '../shared/chatNote';
 import { SectionRuns } from '../shared/sectionRuns';
 import { copyNode, ownedOutputId } from '../shared/outputLink';
@@ -151,7 +151,8 @@ type Step = { version?: number; prevVersion?: number; moved?: Record<string, { x
 function outputGeomFor(canvas: CanvasData, cell: CodeNode, existing?: { width: number; height: number }): { x: number; y: number; width: number; height: number } {
   const sections = canvas.metadata?.sections ?? [];
   const around   = sectionEngineNodes(canvas.nodes, sections, cell.id);
-  const placed   = around && placeOutput(around, cell.id, existing ? { w: existing.width, h: existing.height } : undefined);
+  const size     = existing ? { w: existing.width, h: existing.height } : undefined;
+  const placed   = around && (isMosaic(canvas) ? mosaicOutput(around, cell.id, size) : placeOutput(around, cell.id, size));
   return placed ?? outputCellGeom(sections, cell);
 }
 

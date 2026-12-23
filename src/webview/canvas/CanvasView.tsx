@@ -89,7 +89,7 @@ import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
-import { isMosaic } from '../../shared/mosaicLayout';
+import { isMosaic, mosaicInsertAfter, mosaicSlot } from '../../shared/mosaicLayout';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
 import { useLaneFit, flowGeom } from '../rail/useLaneFit';
@@ -1292,6 +1292,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
    * land below that column's outputs. Beside anything else: one gap beside it (directionSlot).
    */
   const besideSlot = useCallback((anchor: Node, side: 'L' | 'H', anchorW: number, w: number, h: number, y: number = anchor.position.y): { x: number; y: number } | null => {
+    if (isMosaic(canvasRef.current)) {
+      const around = engineNodesOf({ nodeId: anchor.id });
+      return around && mosaicSlot(around, anchor.id, side);
+    }
     const section = anchor.type === 'code' ? engineNodesOf({ nodeId: anchor.id }) : null;
     const fork = section && forkOf(section, anchor.id, side === 'L' ? 'right' : 'left', w);
     if (fork) return { x: fork.x, y: fork.y + (y - anchor.position.y) };
@@ -2540,7 +2544,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     //   node under its occupant, and on an exact y tie the mover wins and the occupant moves down.
     //   No section: the free-slot search, as before.
     const section = engineNodesOf({ nodeId: current.id });
-    const slot = section && (dir === 'J'
+    const slot = section && (isMosaic(canvasRef.current) ? mosaicSlot(section, current.id, dir) : dir === 'J'
       ? insertAfter(section, current.id)
       : dir === 'K' ? directionSlot(dir, { x: current.position.x, y: current.position.y, w: cw }, nw, nh)
         : besideSlot(current, dir, cw, nw, nh));
@@ -2869,7 +2873,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (anchor) {
         const ah = Number(anchor.style?.height ?? NODE_SIZE.text.h);
         const section = engineNodesOf({ nodeId: anchor.id });
-        const slot = section && insertAfter(section, anchor.id);
+        const slot = section && (isMosaic(canvasRef.current) ? mosaicInsertAfter(section, anchor.id) : insertAfter(section, anchor.id));
         const free = slot ?? findFreePosition(nodesRef.current, anchor.position.x, anchor.position.y + ah + NEW_NODE_GAP, size.w, size.h, 0, 1);
         // - insertAfter's y is left as it is, as `o` on a code cell leaves it (the pack snaps it)
         x = snapGrid(free.x); y = slot ? free.y : snapGrid(free.y); inserted = !!slot;
@@ -3601,7 +3605,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const section = engineNodesOf({ nodeId: current.id });
       let slot: { x: number; y: number } | null = null;
       if (section) {
-        slot = (key === 'L' || key === 'H') && current.type === 'code'
+        slot = isMosaic(canvasRef.current) ? mosaicSlot(section, current.id, key) : (key === 'L' || key === 'H') && current.type === 'code'
           ? forkOf(section, current.id, key === 'L' ? 'right' : 'left', NODE_SIZE.code.w)
           : key === 'J'
             ? insertAfter(section, current.id)
@@ -4755,7 +4759,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       if (!src) return;
       const sh = Number(src.style?.height ?? NODE_SIZE.code.h);
       const section = engineNodesOf({ nodeId: sourceId });
-      const slot = section && insertAfter(section, sourceId);
+      const slot = section && (isMosaic(canvasRef.current) ? mosaicInsertAfter(section, sourceId) : insertAfter(section, sourceId));
       // - no section: the old free-slot search, gap = the shared NEW_NODE gap. Either way x is snapped,
       //   so the new cell lands on its column and not half a grid off.
       const at = slot ?? findFreePosition(nodesRef.current, src.position.x, src.position.y + sh + NEW_NODE_GAP, NODE_SIZE.code.w, NODE_SIZE.code.h, 0, 1);

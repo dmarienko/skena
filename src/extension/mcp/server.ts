@@ -49,7 +49,7 @@ import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
 import { markRunEnd, dropOutput } from '../../shared/runEnd';
-import { isMosaic } from '../../shared/mosaicLayout';
+import { isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot } from '../../shared/mosaicLayout';
 
 // - "port:token" from the host (SKENA_RUN_IPC) → the 127.0.0.1 relay for live agent-run output
 function parseRunIpc(raw: string | undefined): { port: number; token: string } | null {
@@ -763,7 +763,8 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
     // - the anchor's own section; a canvas that has no sections yet still gets a position out of this
     const around = sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], anchor.id) ?? toEngineNodes(d.nodes);
     placed = args.after !== undefined
-      ? insertAfter(around, anchor.id)
+      ? (isMosaic(d) ? mosaicInsertAfter(around, anchor.id) : insertAfter(around, anchor.id))
+      : isMosaic(d) ? mosaicSlot(around, anchor.id, (args.side as string | undefined) === 'left' ? 'H' : 'L')
       : forkOf(around, anchor.id, (args.side as 'right' | 'left' | undefined) ?? 'right', w);
     // - the anchor is a node of the section either way, so the only refusal left is a left fork off
     //   the edge
@@ -954,7 +955,7 @@ async function canvasAddKnowledge(args: Record<string, unknown>): Promise<string
   let placed: { x: number; y: number } | null = null;
   if (anchor) {
     const around = sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], anchor.id) ?? toEngineNodes(d.nodes);
-    placed = insertAfter(around, anchor.id);
+    placed = isMosaic(d) ? mosaicInsertAfter(around, anchor.id) : insertAfter(around, anchor.id);
   }
   const pos = placed ?? ((args.x !== undefined && args.y !== undefined)
     ? { x: args.x as number, y: args.y as number }
@@ -1207,7 +1208,7 @@ async function canvasPinOutput(args: Record<string, unknown>): Promise<string> {
       const around = sourceNode.type === 'code' && !ownedOutputId(d.nodes, d.edges, sourceNode)
         ? sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], sourceNode.id)
         : null;
-      const slot   = around && placeOutput(around, sourceNode.id);
+      const slot   = around && (isMosaic(d) ? mosaicOutput(around, sourceNode.id) : placeOutput(around, sourceNode.id));
       geom = slot ?? { ...outputCellGeom(d.metadata?.sections ?? [], sourceNode, 60), width: W, height: H };   // - W/H match outputCellGeom's 480x320; a manual pin keeps its 60px gap
     }
   }
@@ -1308,7 +1309,7 @@ async function runCellCore(
   //   covers a canvas with no sections; a code cell inside one is always in a column.
   const around  = sectionEngineNodes(d.nodes, d.metadata?.sections ?? [], cell.id);
   const outPrev = d.nodes.find(n => n.id === outId && n.type === 'cell');
-  const outGeom = (around && placeOutput(around, cell.id, outPrev ? { w: outPrev.width, h: outPrev.height } : undefined))
+  const outGeom = (around && (isMosaic(d) ? mosaicOutput(around, cell.id, outPrev ? { w: outPrev.width, h: outPrev.height } : undefined) : placeOutput(around, cell.id, outPrev ? { w: outPrev.width, h: outPrev.height } : undefined)))
     ?? outputCellGeom(d.metadata?.sections ?? [], cell);
   // - same edge-id scheme as the host persist (`e-${outId}`), so a streaming run's live-delta edge and
   // - the host's persisted edge are ONE edge, not two with different ids
