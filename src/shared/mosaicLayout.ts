@@ -230,7 +230,8 @@ function convertedSize(n: CanvasNode, isOutput: boolean): { cols: number; rows: 
 
 /**
  * Turn a canvas into a mosaic canvas (spec section 3): every section laid out by rule A with one x per
- * column, sections stacked on row lines, `metadata.layout` set. Returns a new canvas; edges are unchanged.
+ * column, sections stacked on row lines, `metadata.layout` and `metadata.sectionSpacing` set. Returns a new
+ * canvas; edges are unchanged.
  */
 export function convertToMosaic(canvas: CanvasData): CanvasData {
   const now = Date.now();
@@ -306,5 +307,5 @@ export function convertToMosaic(canvas: CanvasData): CanvasData {
 
   const nodes = canvas.nodes.map(n => { const p = placed.get(n.id); return p ? { ...n, ...p } : n; });
   const sections = lanes.map(l => ({ ...l, y: laneY.get(l.id) ?? l.y }));
-  return { ...canvas, nodes, metadata: { ...canvas.metadata, sections, layout: 'mosaic' } };
+  return { ...canvas, nodes, metadata: { ...canvas.metadata, sections, layout: 'mosaic', sectionSpacing: 'mosaic' } };
 }

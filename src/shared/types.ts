@@ -224,6 +224,8 @@ export interface CanvasData {
     aiEffort?: string;
     /** - 'mosaic': nodes sit on the mosaic cells and are placed by mosaicLayout.ts */
     layout?: 'mosaic';
+    /** - sections keep the mosaic row spacing; set when the mosaic is turned on, kept when it is turned off */
+    sectionSpacing?: 'mosaic';
     /** - virtual section lanes, sorted by y; geometry is derived, see sectionLanes.ts */
     sections?: SectionLane[];
     /** - kernels without a node; a section's kernelId may name one of these */

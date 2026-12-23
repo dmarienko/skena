@@ -10,6 +10,7 @@
  */
 
 import { applySaveDelta, onlyViewportDiffers } from '../shared/saveDelta';
+import { savedMetadata } from '../shared/savedMetadata';
 import { skenaChannel } from './skenaLog';
 import * as vscode from 'vscode';
 import * as path from 'path';
@@ -1189,17 +1190,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
       return {
         ...sent,
         nodes: mergedNodes,
-        // - aiModel is host-owned (set via pickModel); sections are webview-owned (fold/create/delete).
-        //   A blanket `metadata: document.canvas.metadata` would silently drop every lane edit.
-        metadata: {
-          ...document.canvas.metadata,
-          sections: sent.metadata?.sections ?? document.canvas.metadata?.sections,
-          // - kernels: the webview owns which records exist and their colour; the host owns the live kernelId and the healed spec
-          kernels: sent.metadata?.kernels?.map(k => {
-            const live = document.canvas.metadata?.kernels?.find(h => h.id === k.id);
-            return live ? { ...k, kernelId: live.kernelId, spec: live.spec ?? k.spec } : k;
-          }) ?? document.canvas.metadata?.kernels,
-        },
+        metadata: savedMetadata(document.canvas.metadata, sent.metadata),
       };
     };
     try {

@@ -155,8 +155,8 @@ export const GRID_LANES: LaneMetric = { step: GRID, pad: GRID, min: SECTION_MIN_
 export const MOSAIC_LANES: LaneMetric = {
   step: MOSAIC.cellH + MOSAIC.gap, pad: MOSAIC.gap, min: 2 * (MOSAIC.cellH + MOSAIC.gap), folded: MOSAIC.cellH + MOSAIC.gap,
 };
-export const laneMetricOf = (c: { metadata?: { layout?: string } } | undefined): LaneMetric =>
-  (c?.metadata?.layout === 'mosaic' ? MOSAIC_LANES : GRID_LANES);
+export const laneMetricOf = (c: { metadata?: { layout?: string; sectionSpacing?: string } } | undefined): LaneMetric =>
+  (c?.metadata?.layout === 'mosaic' || c?.metadata?.sectionSpacing === 'mosaic' ? MOSAIC_LANES : GRID_LANES);
 
 /**
  * A folded lane wants one grid, or its visible content when something visible sits in it; an

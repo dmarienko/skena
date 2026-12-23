@@ -909,12 +909,13 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const MAX_HISTORY = 50;
   // - no `kernels`: the records are host-owned (it creates and removes them, and writes the file
   //   itself), so undo never touches them
-  type HistoryEntry = { nodes: CanvasNode[]; edges: CanvasEdge[]; sections: SectionLane[]; layout?: 'mosaic' };
+  type HistoryEntry = { nodes: CanvasNode[]; edges: CanvasEdge[]; sections: SectionLane[]; layout?: 'mosaic'; sectionSpacing?: 'mosaic' };
   const undoStackRef = useRef<HistoryEntry[]>([]);
   const redoStackRef = useRef<HistoryEntry[]>([]);
   const historySnapshot = (): HistoryEntry => ({
     nodes: [...canvasRef.current.nodes], edges: [...canvasRef.current.edges],
     sections: [...(canvasRef.current.metadata?.sections ?? [])], layout: canvasRef.current.metadata?.layout,
+    sectionSpacing: canvasRef.current.metadata?.sectionSpacing,
   });
   // - the next geometry render comes from a restored entry, not a user edit; the fit must not re-run
   const fromHistoryRef = useRef(false);
@@ -1298,7 +1299,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const besideSlot = useCallback((anchor: Node, side: 'L' | 'H', anchorW: number, w: number, h: number, y: number = anchor.position.y): { x: number; y: number } | null => {
     if (isMosaic(canvasRef.current)) {
       const around = engineNodesOf({ nodeId: anchor.id });
-      return around && mosaicSlot(around, anchor.id, side);
+      const slot = around && mosaicSlot(around, anchor.id, side);
+      // - a batch (a multi-file drop, a paste) gives each node a y further down: later nodes go after earlier ones
+      return slot && { x: slot.x, y: slot.y + (y - anchor.position.y) };
     }
     const section = anchor.type === 'code' ? engineNodesOf({ nodeId: anchor.id }) : null;
     const fork = section && forkOf(section, anchor.id, side === 'L' ? 'right' : 'left', w);
@@ -1396,8 +1399,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       // - mosaic: a column a node left keeps its top row (mosaicSection reads draggedFrom); a node that came
       //   from another section must not count, its old row is in that section
       const lane = lanes.find(l => l.memberIds.includes(grabbed));
+      // - an earlier group's run can grow its section and move this one down; its old rows move with it
+      const dy = lane ? (canvasRef.current.metadata?.sections?.find(s => s.id === lane.id)?.y ?? lane.y) - lane.y : 0;
       const fromHere = isMosaic(canvasRef.current) && lane
-        ? new Map([...from].filter(([, p]) => p.y >= lane.top && p.y < lane.bottom))
+        ? new Map([...from].filter(([, p]) => p.y >= lane.top && p.y < lane.bottom).map(([id, p]) => [id, { x: p.x, y: p.y + dy }]))
         : from;
       runEngine({ nodeId: grabbed }, { moverIds, draggedFrom: fromHere });
     }
@@ -1707,7 +1712,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     fromHistoryRef.current = true;
     // - a label the file has given another node since this step is not taken back by undoing it
     const nodes = uniqueLabels(entry.nodes, labelsOf(baseRef.current.nodes));
-    canvasRef.current = { ...canvasRef.current, nodes, edges: entry.edges, metadata: { ...canvasRef.current.metadata, sections: entry.sections, layout: entry.layout } };
+    canvasRef.current = { ...canvasRef.current, nodes, edges: entry.edges, metadata: { ...canvasRef.current.metadata, sections: entry.sections, layout: entry.layout, sectionSpacing: entry.sectionSpacing } };
     setLanes(entry.sections);
     setNodes(toFlowNodes(nodes));
     setEdges(toFlowEdges(entry.edges, nodes));

@@ -213,9 +213,10 @@ const canvasOf = () => ({
 });
 const geom = (c, id) => { const n = c.nodes.find(q => q.id === id); return [n.x, n.y, n.width, n.height]; };
 
-test('converting: rule A in each section, sizes in whole cells, sections stacked on row lines, the flag set', () => {
+test('converting: rule A in each section, sizes in whole cells, sections stacked on row lines, the flag and the mosaic section spacing set', () => {
   const c = convertToMosaic(canvasOf());
   assert.equal(c.metadata.layout, 'mosaic');
+  assert.equal(c.metadata.sectionSpacing, 'mosaic');
   assert.deepEqual(geom(c, 'E1'), [0, 0, 766, 216]);
   assert.deepEqual(geom(c, 'O1'), [790, 0, 766, 456]);
   assert.deepEqual(geom(c, 'N1'), [0, 480, 766, 456]);
