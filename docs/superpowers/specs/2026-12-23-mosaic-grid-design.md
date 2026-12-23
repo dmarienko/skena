@@ -118,4 +118,6 @@ Only on a canvas whose metadata has `layout: "mosaic"`.
 
 - 5 rows as the cap for code cells and notes is my assumption; the user set the cap only for outputs.
 - Link, node reference and portal nodes at 1 × 1 cells are large for their content.
-- A folded section taking one row (240 px) is more than today's 100 px band.
+- A folded section taking one row (240 px) is more than today's 100 px band; a folded LAST section is still drawn 100 px (`deriveLanes` uses its own pad).
+- Edges from a node's bottom to another column's top (today's "hanging" nodes that move down with a node) do not move anything on a mosaic canvas.
+- Every section's first column is at x 0 (decided by the user 2026-12-23): an emptied first column closes up.

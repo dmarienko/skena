@@ -937,7 +937,19 @@ Replace `applyPatches`'s `setNodes` body with:
     }));
 ```
 
-and delete the old comment above `return q ? ...` that says no engine function emits a size. Update the `Patch` comment in `layoutEngine.ts` (line 15-16) to: `// - \`w\`/\`h\`: only the mosaic layout (mosaicLayout.ts) sends a size`.
+and delete the old comment above `return q ? ...` that says no engine function emits a size.
+
+In `runEngineAfterMove`, replace `runEngine({ nodeId: grabbed }, { moverIds, draggedFrom: from });` with:
+
+```ts
+      // - mosaic: a column a node left keeps its top row (mosaicSection reads draggedFrom); a node that came
+      //   from another section must not count, its old row is in that section
+      const lane = lanes.find(l => l.memberIds.includes(grabbed));
+      const fromHere = isMosaic(canvasRef.current) && lane
+        ? new Map([...from].filter(([, p]) => p.y >= lane.top && p.y < lane.bottom))
+        : from;
+      runEngine({ nodeId: grabbed }, { moverIds, draggedFrom: fromHere });
+``` Update the `Patch` comment in `layoutEngine.ts` (line 15-16) to: `// - \`w\`/\`h\`: only the mosaic layout (mosaicLayout.ts) sends a size`.
 
 - [ ] **Step 7: Typecheck, build, commit**
 
@@ -1366,7 +1378,7 @@ Run each `tests/*.mjs` with the command in its first line; compare with the coun
 - [ ] **Step 2: Convert the factors copy**
 
 Scratch script (in the session scratchpad, not the repo): bundle `src/shared/mosaicLayout.ts`, read the scratch copy `fe-proj.canvas`, `convertToMosaic` it, and check:
-- no two non-group nodes overlap (boxes intersect with positive area);
+- no two non-group nodes overlap (boxes intersect with positive area), leaving out the members a folded section hides (they are stacked under its one row until it unfolds);
 - every node's x is a multiple of 790 and y of 240; width = `spanW(k)`, height = `spanH(m)` for whole k, m;
 - every output's y equals its code cell's y;
 - every section's y is a multiple of 240.
@@ -1374,7 +1386,7 @@ Print the counts of each failure (expected 0) and the converted board size per s
 
 - [ ] **Step 3: Harness**
 
-Load the converted copy in the headless harness (`harness-csp.html`), screenshot one section at 35 % zoom. Then post a `runOutput` that makes one output a row taller and check the nodes below it in that column move down 240 px and nothing else moves.
+Load the converted copy in the headless harness (`harness-csp.html`), screenshot one section at 35 % zoom. Then post a `runOutput` that makes one output a row taller and check the nodes below it in that column move down 240 px and nothing else moves. Then drag a node from one section down into the next and check that no node of the target section moves above that section's top.
 
 - [ ] **Step 4: Build the VSIX**
 
