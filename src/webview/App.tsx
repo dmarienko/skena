@@ -258,6 +258,9 @@ export function App(): JSX.Element {
         case 'newSectionTrigger':
           window.dispatchEvent(new CustomEvent('skena:newSection'));
           break;
+        case 'toggleMosaicTrigger':
+          window.dispatchEvent(new CustomEvent('skena:toggleMosaic'));
+          break;
         case 'doDelete':
           window.dispatchEvent(new CustomEvent('skena:doDelete', { detail: { confirmed: msg.confirmed } }));
           break;

@@ -3,7 +3,7 @@
  *
  * Registers:
  * - Custom editor provider for *.canvas files
- * - Commands: openCanvas, quickSearch, addNode, addTextNode*, addKernel, newSection, exportHtml
+ * - Commands: openCanvas, quickSearch, addNode, addTextNode*, addKernel, newSection, toggleMosaic, exportHtml
  * - Vault indexer + file watcher lifecycle
  */
 
@@ -131,6 +131,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       const panel = SkenaEditorProvider.activePanel;
       if (!panel) { void vscode.window.showInformationMessage('Skena: open a canvas first.'); return; }
       panel.webview.postMessage({ type: 'newSectionTrigger' });
+    }),
+    vscode.commands.registerCommand('skena.toggleMosaic', () => {
+      const panel = SkenaEditorProvider.activePanel;
+      if (!panel) { void vscode.window.showInformationMessage('Skena: open a canvas first.'); return; }
+      panel.webview.postMessage({ type: 'toggleMosaicTrigger' });
     }),
 
     // - the export module (shiki, the markdown renderers) is loaded on first use, not at activation

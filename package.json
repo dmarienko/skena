@@ -111,6 +111,10 @@
         "title": "Skena: New Section"
       },
       {
+        "command": "skena.toggleMosaic",
+        "title": "Skena: Mosaic layout for this canvas"
+      },
+      {
         "command": "skena.exportHtml",
         "title": "Skena: Export canvas to HTML"
       }

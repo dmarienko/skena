@@ -89,7 +89,7 @@ import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
-import { isMosaic, mosaicInsertAfter, mosaicSlot } from '../../shared/mosaicLayout';
+import { convertToMosaic, isMosaic, mosaicInsertAfter, mosaicSlot } from '../../shared/mosaicLayout';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
 import { useLaneFit, flowGeom } from '../rail/useLaneFit';
@@ -909,9 +909,13 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const MAX_HISTORY = 50;
   // - no `kernels`: the records are host-owned (it creates and removes them, and writes the file
   //   itself), so undo never touches them
-  type HistoryEntry = { nodes: CanvasNode[]; edges: CanvasEdge[]; sections: SectionLane[] };
+  type HistoryEntry = { nodes: CanvasNode[]; edges: CanvasEdge[]; sections: SectionLane[]; layout?: 'mosaic' };
   const undoStackRef = useRef<HistoryEntry[]>([]);
   const redoStackRef = useRef<HistoryEntry[]>([]);
+  const historySnapshot = (): HistoryEntry => ({
+    nodes: [...canvasRef.current.nodes], edges: [...canvasRef.current.edges],
+    sections: [...(canvasRef.current.metadata?.sections ?? [])], layout: canvasRef.current.metadata?.layout,
+  });
   // - the next geometry render comes from a restored entry, not a user edit; the fit must not re-run
   const fromHistoryRef = useRef(false);
 
@@ -1089,7 +1093,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const pushHistory = useCallback(() => {
     undoStackRef.current = [
       ...undoStackRef.current.slice(-(MAX_HISTORY - 1)),
-      { nodes: [...canvasRef.current.nodes], edges: [...canvasRef.current.edges], sections: [...(canvasRef.current.metadata?.sections ?? [])] },
+      historySnapshot(),
     ];
     redoStackRef.current = []; // - new action clears redo
   }, []); // - canvasRef is a ref, always current
@@ -1538,6 +1542,27 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     return () => window.removeEventListener('skena:newSection', handler);
   }, [lanes, derivedLanes, nodes, commitLanes, pushHistory, drawnY]);
 
+  // - "Skena: Mosaic layout for this canvas": on converts the canvas once, off clears the flag and leaves
+  //   every node where it is; either way one undo step
+  useEffect(() => {
+    const handler = () => {
+      pushHistory();
+      const cur = canvasRef.current;
+      const next: CanvasData = isMosaic(cur) ? { ...cur, metadata: { ...cur.metadata, layout: undefined } } : convertToMosaic(cur);
+      canvasRef.current = next;
+      const byId = new Map(next.nodes.map(n => [n.id, n] as const));
+      setNodes(nds => nds.map(n => {
+        const c = byId.get(n.id);
+        return c ? { ...n, position: { x: c.x, y: c.y }, width: c.width, height: c.height, style: { ...n.style, width: c.width, height: c.height } } : n;
+      }));
+      setLanes(sortLanes(next.metadata?.sections ?? []));
+      scheduleSave();
+      vscodePostMessage({ type: 'notify', text: isMosaic(next) ? 'Skena: mosaic layout on — undo restores the old layout' : 'Skena: mosaic layout off' });
+    };
+    window.addEventListener('skena:toggleMosaic', handler);
+    return () => window.removeEventListener('skena:toggleMosaic', handler);
+  }, [pushHistory, setNodes, scheduleSave]);
+
   const handleDeleteLane = useCallback(async (id: string) => {
     const target = derivedLanes.find(l => l.id === id);
     if (!target) return;
@@ -1682,7 +1707,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     fromHistoryRef.current = true;
     // - a label the file has given another node since this step is not taken back by undoing it
     const nodes = uniqueLabels(entry.nodes, labelsOf(baseRef.current.nodes));
-    canvasRef.current = { ...canvasRef.current, nodes, edges: entry.edges, metadata: { ...canvasRef.current.metadata, sections: entry.sections } };
+    canvasRef.current = { ...canvasRef.current, nodes, edges: entry.edges, metadata: { ...canvasRef.current.metadata, sections: entry.sections, layout: entry.layout } };
     setLanes(entry.sections);
     setNodes(toFlowNodes(nodes));
     setEdges(toFlowEdges(entry.edges, nodes));
@@ -1694,7 +1719,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     const prev = undoStackRef.current[undoStackRef.current.length - 1];
     // - same-tick mirror, see pushHistory
     redoStackRef.current = [
-      { nodes: [...canvasRef.current.nodes], edges: [...canvasRef.current.edges], sections: [...(canvasRef.current.metadata?.sections ?? [])] },
+      historySnapshot(),
       ...redoStackRef.current.slice(0, MAX_HISTORY - 1),
     ];
     undoStackRef.current = undoStackRef.current.slice(0, -1);
@@ -1707,7 +1732,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     // - same-tick mirror, see pushHistory
     undoStackRef.current = [
       ...undoStackRef.current.slice(-(MAX_HISTORY - 1)),
-      { nodes: [...canvasRef.current.nodes], edges: [...canvasRef.current.edges], sections: [...(canvasRef.current.metadata?.sections ?? [])] },
+      historySnapshot(),
     ];
     redoStackRef.current = redoStackRef.current.slice(1);
     applyHistoryState(next);

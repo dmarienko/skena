@@ -614,6 +614,7 @@ export type HostToWebview =
   | MsgRunOutput
   | MsgAddKernelTrigger
   | MsgNewSectionTrigger
+  | MsgToggleMosaicTrigger
   | MsgDoDelete
   | MsgCompleteResult
   | MsgInspectResult
@@ -632,6 +633,7 @@ export type HostToWebview =
 // - addKernel message back to the host (where the QuickPick runs).
 export interface MsgAddKernelTrigger { type: 'addKernelTrigger'; }
 export interface MsgNewSectionTrigger { type: 'newSectionTrigger'; }
+export interface MsgToggleMosaicTrigger { type: 'toggleMosaicTrigger'; }
 // - host → webview: result of a confirmDelete modal (proceed only when confirmed)
 export interface MsgDoDelete { type: 'doDelete'; confirmed: boolean; }
 // - host → webview: kernel tab-completion matches for a pending complete request
