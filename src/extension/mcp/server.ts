@@ -29,7 +29,7 @@ import { assignLabel, ensureLabels } from '../../shared/nodeLabels';
 import { snapGrid } from '../../shared/grid';
 import { NODE_SIZE, OUTPUT_MAX_W, OUTPUT_MAX_H, CODE_MIN_H, CODE_MAX_H, CODE_H_STEP } from '../../shared/constants';
 import { clampToOrigin } from '../../shared/bounds';
-import { applyLaneFit, deriveLanes, isGroup, outputCellGeom, pinOutputToLane, pruneFoldedIds, sectionByRef, insertLaneAt, foldLane, unfoldLane, sectionTargetHeight, parkFirstLaneAtOrigin, memberCodeCellsInRunOrder, type SectionLane } from '../../shared/sectionLanes';
+import { applyLaneFit, deriveLanes, isGroup, outputCellGeom, pinOutputToLane, pruneFoldedIds, sectionByRef, insertLaneAt, foldLane, unfoldLane, sectionTargetHeight, laneMetricOf, parkFirstLaneAtOrigin, memberCodeCellsInRunOrder, type SectionLane } from '../../shared/sectionLanes';
 import { resolveCellKernel, cellKernelView, kernelById, upstreamCellsForRun, resolveKernelCellsInCanvas, type KernelLike } from '../../shared/kernelBinding';
 import { layoutSection, reflowSection, insertAfter, forkOf, placeOutput, applyPatchesToCanvas, columnsOfDeleted, ridersOf, hangingBelow, sectionEngineNodes, sectionMembership, toEngineNodes, codeCellHeight, estimateCodeNeedPx, keepRowOf, markKeepRowOnLoad } from '../../shared/layoutEngine';
 import { pickKernelServers, unknownServerText, type KernelServerConfig, type KernelLookup, type SettingsRead } from '../jupyter/config';
@@ -1517,7 +1517,7 @@ async function canvasAddSection(args: Record<string, unknown>): Promise<string> 
       if (last) {
         const hidden  = new Set(last.folded ?? []);
         const visible = d.nodes.filter(n => last.memberIds.includes(n.id) && !hidden.has(n.id));
-        y = last.top + sectionTargetHeight(last, visible);
+        y = last.top + sectionTargetHeight(last, visible, laneMetricOf(d));
       }
       next = insertLaneAt(lanes, y, now);
       if (next === lanes) return `error: a section already starts at y=${snapGrid(y)}`;
@@ -1596,7 +1596,7 @@ async function canvasUpdateSection(args: Record<string, unknown>): Promise<strin
         lanes = next;
       } else {
         // - grow the lane back before the members are released, or the one below adopts them
-        const u = unfoldLane(lanes, d.nodes, lane.id);
+        const u = unfoldLane(lanes, d.nodes, lane.id, laneMetricOf(d));
         foldNoop = u.lanes === lanes;
         if (foldNoop) changed.push('already unfolded');
         else {

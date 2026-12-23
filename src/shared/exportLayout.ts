@@ -4,7 +4,7 @@
  * around all of it. Pure; the HTML export (src/extension/export) builds the page from this.
  */
 
-import { deriveLanes, isGroup, migrateSections, sortLanes, unfoldLane, type DerivedLane, type SectionLane } from './sectionLanes';
+import { deriveLanes, isGroup, migrateSections, sortLanes, unfoldLane, laneMetricOf, type DerivedLane, type SectionLane } from './sectionLanes';
 import { ensureLabels } from './nodeLabels';
 import type { CanvasData, CanvasEdge, CanvasNode } from './types';
 
@@ -38,7 +38,7 @@ export function exportLayout(canvas: CanvasData, now: number): ExportLayout {
   let lanes: SectionLane[] = sortLanes(migrated.metadata?.sections ?? []);
   const foldedLaneIds = lanes.filter(l => l.folded).map(l => l.id);
   for (const id of foldedLaneIds) {
-    const r = unfoldLane(lanes, nodes, id);
+    const r = unfoldLane(lanes, nodes, id, laneMetricOf(canvas));
     nodes = nodes.map(n => (r.nodeShifts[n.id] ? { ...n, y: n.y + r.nodeShifts[n.id] } : n));
     lanes = r.lanes;
   }

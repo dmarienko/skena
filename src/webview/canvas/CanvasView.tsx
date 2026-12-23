@@ -87,7 +87,7 @@ import { vimSettings } from './vimSettings';
 import { SectionRail, type RailKernel } from '../rail/SectionRail';
 import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
-import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
+import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
@@ -1274,7 +1274,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     shiftNodes(g.nodeShifts);
     commitLanes((canvasRef.current.metadata?.sections ?? []).map(l => (g.laneShifts[l.id] ? { ...l, y: l.y + g.laneShifts[l.id] } : l)));
   }, [shiftNodes, commitLanes]);
-  useLaneFit(nodes, lanes, draggingRef, fromHistoryRef, applyFit);
+  useLaneFit(nodes, lanes, draggingRef, fromHistoryRef, applyFit, laneMetricOf(canvasRef.current));
 
   // - one section's nodes as the layout engine sees them, nodes AND lanes read from canvasRef and not
   //   from the React state: an action mirrors into canvasRef synchronously, while `nodes` / `lanes`
@@ -1354,7 +1354,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     if (!moved && !opts.extraIds?.length) return;
     const own = sectionMembership(canvasRef.current.nodes, canvasRef.current.metadata?.sections ?? [], anchor, opts.extraIds);
     if (moved) { opts.beforeApply?.(); applyPatches(patches); }
-    const fit = fitLanes(canvasRef.current.metadata?.sections ?? [], canvasRef.current.nodes, own);
+    const fit = fitLanes(canvasRef.current.metadata?.sections ?? [], canvasRef.current.nodes, own, laneMetricOf(canvasRef.current));
     if (Object.keys(fit.laneShifts).length) applyFit(fit);
     scheduleSave();
   }, [engineNodesOf, applyPatches, applyFit, scheduleSave]);
@@ -1474,7 +1474,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     if (target.folded) {
       // - unfold grows the range back in the SAME commit that drops the list: if the list were dropped
       //   first, the lane below would adopt the members sitting past its top edge
-      const u = unfoldLane(lanes, nodes.map(flowGeom), id);
+      const u = unfoldLane(lanes, nodes.map(flowGeom), id, laneMetricOf(canvasRef.current));
       pushHistory();
       shiftNodes(u.nodeShifts);
       commitLanes(u.lanes);
@@ -1508,7 +1508,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const last = derivedLanes[derivedLanes.length - 1];
       // - the new lane starts where the last one's fitted range ends (its content, or the minimum)
       const visible = last ? nodes.filter(n => last.memberIds.includes(n.id) && !(last.folded ?? []).includes(n.id)).map(flowGeom) : [];
-      const flowY = last ? snapGrid(last.top + sectionTargetHeight(last, visible)) : 0;
+      const flowY = last ? snapGrid(last.top + sectionTargetHeight(last, visible, laneMetricOf(canvasRef.current))) : 0;
       const now = Date.now();
       // - the shared insert snaps the y, refuses one a lane already sits on and keeps the id unique
       //   against a lane seeded in the same millisecond; same reference = nothing was added
@@ -2398,7 +2398,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       }
     }
     // - after the fit: the sections below have moved up by then, so the band and the next node are where they stay
-    if (pendingFoldRef.current && Object.keys(fitLanes(lanes, nodes.map(flowGeom)).laneShifts).length === 0) settleFold();
+    if (pendingFoldRef.current && Object.keys(fitLanes(lanes, nodes.map(flowGeom), undefined, laneMetricOf(canvasRef.current)).laneShifts).length === 0) settleFold();
   }, [nodes, lanes, hiddenByFold, canvasPath, settleFold]);
 
   // - jump to a named mark: restore its viewport, then focus its node (which records `` ` ``)

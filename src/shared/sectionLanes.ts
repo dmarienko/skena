@@ -5,7 +5,7 @@
  * a fold pins its hidden members to their lane (`folded`). Pure; bundled into host and webview.
  */
 
-import { GRID, SECTION_MIN_H, SECTION_FOLDED_H } from './constants';
+import { GRID, SECTION_MIN_H, SECTION_FOLDED_H, MOSAIC } from './constants';
 import { snapGrid } from './grid';
 import type { CanvasData, CanvasNode } from './types';
 
@@ -149,15 +149,25 @@ function visibleContentBottom(l: SectionLane, members: LaneNodeGeom[]): number {
   return bottom;
 }
 
+/** How sections are measured: their height steps, the space under content, the minimum and the folded height. */
+export interface LaneMetric { step: number; pad: number; min: number; folded: number }
+export const GRID_LANES: LaneMetric = { step: GRID, pad: GRID, min: SECTION_MIN_H, folded: SECTION_FOLDED_H };
+// - a mosaic section is whole rows: it ends one gap under its content, is at least two rows, folded one
+export const MOSAIC_LANES: LaneMetric = {
+  step: MOSAIC.cellH + MOSAIC.gap, pad: MOSAIC.gap, min: 2 * (MOSAIC.cellH + MOSAIC.gap), folded: MOSAIC.cellH + MOSAIC.gap,
+};
+export const laneMetricOf = (c: { metadata?: { layout?: string } } | undefined): LaneMetric =>
+  (c?.metadata?.layout === 'mosaic' ? MOSAIC_LANES : GRID_LANES);
+
 /**
  * A folded lane wants one grid, or its visible content when something visible sits in it; an
  * unfolded lane wants its content plus a gap, never under the minimum. `members` are the lane's
  * visible (non-pinned) nodes.
  */
-export function sectionTargetHeight(l: SectionLane, members: LaneNodeGeom[]): number {
-  const content = visibleContentBottom(l, members) + GRID - l.y;
-  const raw = Math.max(l.folded ? SECTION_FOLDED_H : SECTION_MIN_H, content);
-  return Math.ceil(raw / GRID) * GRID;
+export function sectionTargetHeight(l: SectionLane, members: LaneNodeGeom[], m: LaneMetric = GRID_LANES): number {
+  const content = visibleContentBottom(l, members) + m.pad - l.y;
+  const raw = Math.max(l.folded ? m.folded : m.min, content);
+  return Math.ceil(raw / m.step) * m.step;
 }
 
 /**
@@ -173,7 +183,7 @@ export function sectionTargetHeight(l: SectionLane, members: LaneNodeGeom[]): nu
  * park moves the lane record alone — its members keep their positions, and its target height is
  * measured from y = 0.
  */
-export function fitLanes(lanes: SectionLane[], all: LaneNodeGeom[], own?: Map<string, number>): LaneGrowth {
+export function fitLanes(lanes: SectionLane[], all: LaneNodeGeom[], own?: Map<string, number>, m: LaneMetric = GRID_LANES): LaneGrowth {
   const nodes = all.filter(n => !isGroup(n));
   const empty: LaneGrowth = { laneShifts: {}, nodeShifts: {} };
   const sorted = sortLanes(lanes);
@@ -197,7 +207,7 @@ export function fitLanes(lanes: SectionLane[], all: LaneNodeGeom[], own?: Map<st
   for (let i = 0; i < sorted.length - 1; i++) {
     const l = i === 0 ? { ...sorted[0], y: 0 } : sorted[i];
     const range = sorted[i + 1].y - l.y;
-    acc += sectionTargetHeight(l, visible[i]) - range;
+    acc += sectionTargetHeight(l, visible[i], m) - range;
     if (acc !== 0) belowShifts[sorted[i + 1].id] = acc;
   }
   if (park === 0 && Object.keys(belowShifts).length === 0) return empty;
@@ -215,13 +225,13 @@ export function fitLanes(lanes: SectionLane[], all: LaneNodeGeom[], own?: Map<st
  * so no member is adopted by the lane below. Returns the shifts to apply and the lanes with the key
  * removed. Same lanes reference and empty shifts when the lane is not folded.
  */
-export function unfoldLane(lanes: SectionLane[], nodes: LaneNodeGeom[], id: string): LaneGrowth & { lanes: SectionLane[] } {
+export function unfoldLane(lanes: SectionLane[], nodes: LaneNodeGeom[], id: string, m: LaneMetric = GRID_LANES): LaneGrowth & { lanes: SectionLane[] } {
   const sorted = sortLanes(lanes);
   const i = sorted.findIndex(l => l.id === id);
   if (i < 0 || !sorted[i].folded) return { laneShifts: {}, nodeShifts: {}, lanes };
   const own = new Map((sorted[i].folded as string[]).map(m => [m, i] as [string, number]));
   const released = sorted.map((l, k) => { if (k !== i) return l; const { folded: _open, ...rest } = l; return rest; });
-  const f = fitLanes(released, nodes, own);
+  const f = fitLanes(released, nodes, own, m);
   return { ...f, lanes: released.map(l => (f.laneShifts[l.id] ? { ...l, y: l.y + f.laneShifts[l.id] } : l)) };
 }
 
@@ -238,7 +248,7 @@ export function applyLaneFit(canvas: CanvasData, now: number, own?: Map<string, 
     if (canvas.nodes.every(isGroup)) return canvas;
     return { ...canvas, metadata: { ...canvas.metadata, sections: [{ id: `sec-${now.toString(36)}`, y: 0, createdAt: now }] } };
   }
-  const f = fitLanes(lanes, canvas.nodes, own);
+  const f = fitLanes(lanes, canvas.nodes, own, laneMetricOf(canvas));
   if (Object.keys(f.laneShifts).length === 0) return canvas;
   return {
     ...canvas,
