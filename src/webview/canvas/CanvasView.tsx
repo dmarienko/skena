@@ -89,7 +89,7 @@ import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
-import { convertToMosaic, isMosaic, mosaicInsertAfter, mosaicSlot } from '../../shared/mosaicLayout';
+import { codeRowsFor, convertToMosaic, isMosaic, mosaicInsertAfter, mosaicSlot, nearestCols, nearestRows, PITCH_Y, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
 import { useLaneFit, flowGeom } from '../rail/useLaneFit';
@@ -2143,7 +2143,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         } else {
           pos = clampToOrigin(cn.x, cn.y + dy);
         }
-        dy += cn.height + GRID;
+        // - whole rows on a mosaic canvas: a px step under one row can round two files onto one row
+        dy += isMosaic(canvasRef.current) ? rowsFor(cn.height) * PITCH_Y : cn.height + GRID;
         const node: CanvasNode = { ...cn, x: pos.x, y: pos.y };
         // - an arrow from the focused node to each new node, as a paste beside it draws
         const edge: CanvasEdge | undefined = anchor
@@ -4562,6 +4563,15 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const id = d.id;
       // - an edge the user did not drag keeps its place: snapping a y of 1050 would move the node to 1100
       const cur = canvasRef.current.nodes.find(n => n.id === id);
+      if (isMosaic(canvasRef.current)) {
+        // - whole cells, the nearest to the drag; marked so auto-fit leaves this size alone
+        const width = spanW(nearestCols(d.width)), height = spanH(nearestRows(d.height));
+        setNodes(nds => nds.map(n => n.id === id ? { ...n, style: { ...n.style, width, height }, width, height } : n));
+        canvasRef.current = { ...canvasRef.current, nodes: canvasRef.current.nodes.map(n => n.id === id ? { ...n, width, height, handSized: true } : n) };
+        scheduleSave();
+        runEngine({ nodeId: id }, { moverIds: [id], resized: [id] });
+        return;
+      }
       const x = cur && d.x === Math.round(cur.x) ? cur.x : snapGrid(d.x);
       const y = cur && d.y === Math.round(cur.y) ? cur.y : snapGrid(d.y);
       // - an output cell's column is the pair's, so an oversized one would overlap the pair to its right
@@ -4723,7 +4733,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const { id, height: needPx } = (e as CustomEvent<{ id: string; height: number }>).detail;
       const cur = canvasRef.current.nodes.find(n => n.id === id);
       if (!cur || cur.type !== 'code') return;
-      const height = codeCellHeight(needPx);
+      const mosaic = isMosaic(canvasRef.current);
+      if (mosaic && cur.handSized) return;
+      const height = mosaic ? spanH(codeRowsFor(needPx)) : codeCellHeight(needPx);
       if (height === cur.height) return;
       canvasRef.current = {
         ...canvasRef.current,
@@ -5117,7 +5129,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     let x: number, y: number;
     if (focused) {
       const cw = Number(focused.style?.width ?? 400);
-      const rawY = focused.position.y + offsetIndex * (nh + GRID);
+      // - whole rows on a mosaic canvas: a px step under one row can round two nodes onto one row
+      const rawY = focused.position.y + offsetIndex * (isMosaic(canvasRef.current) ? rowsFor(nh) * PITCH_Y : nh + GRID);
       // - in a section the engine owns the spot: the column slot right of the anchor, packed from
       //   there — a slot another node holds puts the pasted node under that occupant, and on an
       //   exact y tie the mover wins and the occupant moves down. No section: the free-slot search.
