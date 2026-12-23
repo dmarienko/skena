@@ -1,7 +1,7 @@
 // - run: npx esbuild src/shared/mosaicLayout.ts --bundle --format=esm --platform=node --outfile=tests/.build/mosaicLayout.mjs --log-level=error && node --test tests/mosaic-layout.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { PITCH_X, PITCH_Y, spanW, spanH, colsFor, rowsFor, nearestCols, nearestRows, colOf, rowOf, codeRowsFor, estimateCodeRows, isMosaic, mosaicSection, mosaicInsertAfter, mosaicSlot, mosaicOutput, mosaicStep } from './.build/mosaicLayout.mjs';
+import { PITCH_X, PITCH_Y, spanW, spanH, colsFor, rowsFor, nearestCols, nearestRows, colOf, rowOf, codeRowsFor, estimateCodeRows, isMosaic, mosaicSection, mosaicInsertAfter, mosaicSlot, mosaicOutput, mosaicStep, convertToMosaic } from './.build/mosaicLayout.mjs';
 
 test('cell corners are 790 px across and 240 px down; n cells span n cells and n-1 gaps', () => {
   assert.equal(PITCH_X, 790);
@@ -168,4 +168,36 @@ test('Shift+J swaps a node with the one below it; Shift+K with the one above', (
   const after2 = apply(up, mosaicSection(up, { moverIds: ['E3'] }));
   assert.deepEqual(['E1', 'E2', 'E3'].map(id => cell(after2, id)[1]), [0, 2, 1]);
   assert.equal(mosaicStep(nodes, 'E3', 'J'), null);
+});
+
+const canvasOf = () => ({
+  nodes: [
+    { id: 'E1', type: 'code', x: 0, y: 0, width: 700, height: 200, code: 'a\nb\nc\nd\ne', outputNodeId: 'O1' },
+    { id: 'O1', type: 'cell', x: 800, y: 0, width: 600, height: 300, format: 'html', content: '' },
+    { id: 'N1', type: 'text', x: 0, y: 300, width: 700, height: 300, text: 'n' },
+    { id: 'N2', type: 'text', x: 2000, y: 300, width: 700, height: 100, text: 'm' },
+    { id: 'E2', type: 'code', x: 0, y: 2000, width: 700, height: 100, code: 'x' },
+  ],
+  edges: [{ id: 'e-O1', fromNode: 'E1', fromSide: 'right', toNode: 'O1', toSide: 'left' }],
+  metadata: { sections: [{ id: 's1', y: 0, createdAt: 1 }, { id: 's2', y: 2000, createdAt: 2 }] },
+});
+const geom = (c, id) => { const n = c.nodes.find(q => q.id === id); return [n.x, n.y, n.width, n.height]; };
+
+test('converting: rule A in each section, sizes in whole cells, sections stacked on row lines, the flag set', () => {
+  const c = convertToMosaic(canvasOf());
+  assert.equal(c.metadata.layout, 'mosaic');
+  assert.deepEqual(geom(c, 'E1'), [0, 0, 766, 216]);
+  assert.deepEqual(geom(c, 'O1'), [790, 0, 766, 456]);
+  assert.deepEqual(geom(c, 'N1'), [0, 480, 766, 456]);
+  // - level with N1, the placed node nearest at or above it today; right of column 0 and its output
+  assert.deepEqual(geom(c, 'N2'), [1580, 480, 766, 216]);
+  // - s1 holds 4 rows of content (E1's two-row output, then N1's two rows)
+  assert.equal(c.metadata.sections.find(s => s.id === 's2').y, 960);
+  assert.deepEqual(geom(c, 'E2'), [0, 960, 766, 216]);
+});
+
+test('a converted canvas is laid out already: re-stacking it moves nothing', () => {
+  const c = convertToMosaic(canvasOf());
+  const s1 = c.nodes.filter(n => n.y < 960).map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, w: n.width, h: n.height, outputNodeId: n.outputNodeId }));
+  assert.deepEqual(mosaicSection(s1), {});
 });

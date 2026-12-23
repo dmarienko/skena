@@ -1,5 +1,8 @@
 import type { EngineNode, Patches } from './layoutEngine';
 import { MOSAIC, CODE_LINE_H_ESTIMATE, CODE_CHROME_ESTIMATE } from './constants';
+import { snapGrid } from './grid';
+import { deriveLanes, sortLanes, isGroup } from './sectionLanes';
+import type { CanvasData, CanvasNode } from './types';
 
 /**
  * The mosaic layout of a canvas whose metadata has `layout: "mosaic"` (spec 2026-12-23-mosaic-grid-design.md):
@@ -204,4 +207,80 @@ export function mosaicStep(nodes: EngineNode[], id: string, key: 'H' | 'J' | 'K'
   const other = column[key === 'J' ? i + 1 : i - 1];
   if (!other) return null;
   return { x: n.x, y: (rowOf(other.y) + (key === 'J' ? 1 : 0)) * PITCH_Y };
+}
+
+const ONE_CELL = new Set(['link', 'noderef', 'portal']);
+
+// - the size a node takes when a canvas is converted, in cells
+function convertedSize(n: CanvasNode, isOutput: boolean): { cols: number; rows: number } {
+  if (n.type === 'code') return { cols: 1, rows: estimateCodeRows((n as { code?: string }).code ?? '') };
+  if (isOutput) return { cols: colsFor(n.width, OUTPUT_MAX_COLS), rows: rowsFor(n.height, FIT_MAX_ROWS) };
+  if (ONE_CELL.has(n.type)) return { cols: 1, rows: 1 };
+  return { cols: colsFor(n.width), rows: rowsFor(n.height, FIT_MAX_ROWS) };
+}
+
+/**
+ * Turn a canvas into a mosaic canvas (spec section 3): every section laid out by rule A with one x per
+ * column, sections stacked on row lines, `metadata.layout` set. Returns a new canvas; edges are unchanged.
+ */
+export function convertToMosaic(canvas: CanvasData): CanvasData {
+  const now = Date.now();
+  const lanes = sortLanes(canvas.metadata?.sections?.length ? canvas.metadata.sections : [{ id: `sec-${now.toString(36)}`, y: 0, createdAt: now }]);
+  const shaped = canvas.nodes.filter(n => !isGroup(n));
+  const owners = ownersOf(shaped.map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, w: n.width, h: n.height, outputNodeId: (n as { outputNodeId?: string }).outputNodeId })));
+  const outputIdOf = new Map([...owners].map(([o, c]) => [c, o] as const));
+  const byId = new Map(shaped.map(n => [n.id, n] as const));
+  const placed = new Map<string, { x: number; y: number; width: number; height: number }>();
+  const derived = deriveLanes(shaped, lanes);
+  let topRow = 0;
+  const laneY = new Map<string, number>();
+
+  for (const lane of derived) {
+    laneY.set(lane.id, topRow * PITCH_Y);
+    const members = lane.memberIds.map(id => byId.get(id)!).filter(n => n && !owners.has(n.id));
+    const groups = new Map<number, CanvasNode[]>();
+    for (const n of members) { const k = snapGrid(n.x); const g = groups.get(k); if (g) g.push(n); else groups.set(k, [n]); }
+    const columns = [...groups.entries()].sort((a, b) => a[0] - b[0]).map(([, list]) => list.sort((a, b) => a.y - b.y || a.id.localeCompare(b.id)));
+    // - row inside this section of every node placed so far in it, with its y today
+    const rowOf2 = new Map<string, number>();
+    const today: { id: string; y: number }[] = [];
+    let start = 0, contentRows = 0;
+    for (const list of columns) {
+      const sizes = list.map(n => convertedSize(n, false));
+      const memberCols = Math.max(...sizes.map(s => s.cols));
+      let outCols = 0, row = 0;
+      list.forEach((n, i) => {
+        if (i === 0) {
+          const hold = canvas.edges.find(e => e.keepRow === true && e.toNode === n.id && (e.fromSide ?? 'right') === 'right' && (e.toSide ?? 'left') === 'left' && rowOf2.has(owners.get(e.fromNode) ?? e.fromNode));
+          if (hold) row = rowOf2.get(owners.get(hold.fromNode) ?? hold.fromNode)!;
+          else {
+            const level = today.filter(t => t.y <= n.y).sort((a, b) => b.y - a.y)[0];
+            row = level ? rowOf2.get(level.id)! : 0;
+          }
+        }
+        const s = sizes[i];
+        placed.set(n.id, { x: start * PITCH_X, y: (topRow + row) * PITCH_Y, width: spanW(s.cols), height: spanH(s.rows) });
+        rowOf2.set(n.id, row);
+        today.push({ id: n.id, y: n.y });
+        let taken = s.rows;
+        const o = byId.get(outputIdOf.get(n.id) ?? '');
+        if (o) {
+          const os = convertedSize(o, true);
+          placed.set(o.id, { x: (start + memberCols) * PITCH_X, y: (topRow + row) * PITCH_Y, width: spanW(os.cols), height: spanH(os.rows) });
+          rowOf2.set(o.id, row);
+          today.push({ id: o.id, y: o.y });
+          outCols = Math.max(outCols, os.cols);
+          taken = Math.max(taken, os.rows);
+        }
+        row += taken;
+        contentRows = Math.max(contentRows, row);
+      });
+      start += memberCols + outCols;
+    }
+    topRow += lane.folded ? 1 : Math.max(2, contentRows);
+  }
+
+  const nodes = canvas.nodes.map(n => { const p = placed.get(n.id); return p ? { ...n, ...p } : n; });
+  const sections = lanes.map(l => ({ ...l, y: laneY.get(l.id) ?? l.y }));
+  return { ...canvas, nodes, metadata: { ...canvas.metadata, sections, layout: 'mosaic' } };
 }
