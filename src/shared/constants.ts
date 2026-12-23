@@ -19,6 +19,9 @@ export const CANVAS_COLORS: Record<string, string> = {
  * (`snapGrid()` lives in ./grid.ts and reads this value.)
  */
 export const GRID = 100;
+// - the mosaic grid of a canvas whose metadata has `layout: "mosaic"` (spec 2026-12-23-mosaic-grid-design.md):
+//   one cell holds 85 characters × 12 lines of the 14 px editor font; cell corners are 790 px across, 240 px down
+export const MOSAIC = { cellW: 766, cellH: 216, gap: 24 } as const;
 
 // - zoom at which node text matches the VS Code editor font size: code cells render their text with
 //   --vscode-editor-font-size, so at 1 a canvas cell reads exactly like the editor it came from

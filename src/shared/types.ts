@@ -44,6 +44,8 @@ export interface CanvasNodeBase {
   jumpTag?: string;
   /** - set to 'ai' when the node was created by an AI agent (MCP tool) */
   createdBy?: 'ai';
+  /** - mosaic canvas: the size was set by hand, so auto-fit leaves it alone */
+  handSized?: boolean;
   /** - optional user/agent tags for search and organisation */
   tags?: string[];
   /**
@@ -220,6 +222,8 @@ export interface CanvasData {
     aiModel?: string;
     // - claude --effort level for this canvas's chat (harness only); unset = the model's default
     aiEffort?: string;
+    /** - 'mosaic': nodes sit on the mosaic cells and are placed by mosaicLayout.ts */
+    layout?: 'mosaic';
     /** - virtual section lanes, sorted by y; geometry is derived, see sectionLanes.ts */
     sections?: SectionLane[];
     /** - kernels without a node; a section's kernelId may name one of these */
