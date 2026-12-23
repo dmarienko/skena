@@ -2375,6 +2375,9 @@ async function dispatch(msg: JsonRpcMsg): Promise<void> {
     return;
   }
 
+  // - a notification gets no reply (JSON-RPC): notifications/cancelled after a Stop in the chat, for one.
+  //   A cell run it names goes on in the kernel and its output is still written.
+  if (method?.startsWith('notifications/')) return;
   // - method not found
   err(id, -32601, `Method not found: ${method}`);
 }

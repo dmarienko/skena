@@ -82,7 +82,12 @@ interface HarnessSession {
   lastTotalCost: number;                // - cumulative total_cost_usd after previous turn
   turnUsage:     LLMUsage | null;       // - cost of the just-finished turn (for onDone)
   autoContinues: number;                // - auto-"continue" resumes used this user message
+  interrupting:  boolean;               // - Stop sent an interrupt; that turn's result has not come back yet
+  held:          UserContent | null;    // - the message sent while interrupting, written once that result is in
 }
+
+// - how long a stopped turn may take to report its result before the held message is sent anyway
+const INTERRUPT_WAIT_MS = 5000;
 
 // - on hitting --max-turns, silently send "continue" up to this many times before asking
 // - the user; bounds a runaway agent while sparing them the manual "continue" typing
@@ -115,12 +120,29 @@ export class HarnessAdapter implements ILLMClient {
     this._sessions.clear();
   }
 
-  // - soft abort: stop forwarding the active turn; the process finishes it in the
-  // - background (kept alive so the session survives). Frees the UI on next result.
-  abort(): void {
-    for (const s of this._sessions.values()) {
-      if (s.cb) { s.aborted = true; s.cb.onDone(); s.cb = null; }
+  // - Stop: the chat is freed at once, and claude is told to interrupt the turn (stream-json control
+  //   request). A pending tool call is cancelled there; a cell an MCP run started keeps running in the
+  //   kernel. Only the given canvas's turn stops; with no canvas, every active one.
+  abort(canvasPath?: string): void {
+    const sessions = canvasPath !== undefined ? [this._sessions.get(canvasPath)] : [...this._sessions.values()];
+    for (const s of sessions) {
+      if (!s?.cb) continue;
+      s.aborted = true; s.cb.onDone(); s.cb = null;
+      s.interrupting = true;
+      try {
+        s.proc.stdin!.write(JSON.stringify({ type: 'control_request', request_id: `stop-${Date.now().toString(36)}`, request: { subtype: 'interrupt' } }) + '\n');
+      } catch { /* - the process is gone; onClose reports it */ }
+      setTimeout(() => this.interruptDone(s), INTERRUPT_WAIT_MS);
     }
+  }
+
+  // - the stopped turn is over: send the message that waited for it
+  private interruptDone(s: HarnessSession): void {
+    if (!s.interrupting) return;
+    s.interrupting = false;
+    const held = s.held, cb = s.cb;
+    s.held = null;
+    if (held !== null && cb) this.beginTurn(s, held, cb);
   }
 
   disposeSession(canvasPath: string): void {
@@ -253,7 +275,7 @@ export class HarnessAdapter implements ILLMClient {
       anyText: false, lastResultText: '', isError: false, aborted: false, stderr: '',
       sessionId: '', usedResume: !!resumeId, everSucceeded: false, pendingMessage: '',
       bin, cwd: workspaceDir, freshArgs,
-      lastTotalCost: 0, turnUsage: null, autoContinues: 0,
+      lastTotalCost: 0, turnUsage: null, autoContinues: 0, interrupting: false, held: null,
     };
     this.wire(canvasPath, s);
     this._sessions.set(canvasPath, s);
@@ -316,6 +338,9 @@ export class HarnessAdapter implements ILLMClient {
 
   private beginTurn(s: HarnessSession, message: UserContent, callbacks: LLMCallbacks): void {
     s.cb = callbacks;
+    // - the stopped turn's last events are still coming: written now, this message would wait behind
+    //   that turn in claude, and its result would end this one
+    if (s.interrupting) { s.held = message; return; }
     s.anyText = false; s.lastResultText = ''; s.isError = false; s.aborted = false; s.stderr = '';
     s.pendingMessage = message;
     const payload = JSON.stringify({ type: 'user', message: { role: 'user', content: message } });
@@ -408,6 +433,7 @@ export class HarnessAdapter implements ILLMClient {
         );
         // - the error reason lives only in this envelope — log it or lose it
         if (s.isError) this.log(`  error detail: ${(s.lastResultText || s.stderr || '(none)').slice(0, 400)}`);
+        if (s.interrupting) { this.interruptDone(s); break; }
         this.finishTurn(canvasPath, s, subtype);
         break;
       }
@@ -428,7 +454,7 @@ export class HarnessAdapter implements ILLMClient {
     const fresh: HarnessSession = {
       ...s, proc, buf: '', usedResume: false, cb: null,
       anyText: false, lastResultText: '', isError: false, aborted: false, stderr: '',
-      lastTotalCost: 0, turnUsage: null, autoContinues: 0,   // - fresh process restarts counters
+      lastTotalCost: 0, turnUsage: null, autoContinues: 0, interrupting: false, held: null,   // - fresh process restarts counters
     };
     this.wire(canvasPath, fresh);
     this._sessions.set(canvasPath, fresh);
