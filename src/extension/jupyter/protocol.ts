@@ -260,6 +260,8 @@ export function collectOutputs(replies: unknown[], ourMsgId: string): CollectedO
   let status: 'ok' | 'error' | 'running' = 'running';
   let error: string | undefined;
   let done = false;
+  // - between this request's busy and idle the kernel runs only this cell
+  let running = false;
 
   for (const raw of replies) {
     const p = parseReply(raw);
@@ -271,7 +273,13 @@ export function collectOutputs(replies: unknown[], ourMsgId: string): CollectedO
       else if (w.sub === 'msg' && widgets[w.id]) Object.assign(widgets[w.id].state, w.state ?? {});
       continue;
     }
-    if (p.parentMsgId !== ourMsgId) continue;
+    // - a thread an earlier cell started (a logger's writer: Qubx sets up loguru with enqueue=True)
+    //   stamps its output with that cell's request; written while this cell runs, it is this cell's work
+    if (p.parentMsgId !== ourMsgId) {
+      if (running && !done && p.kind === 'stream' && p.text) streamText += p.text;
+      continue;
+    }
+    if (p.kind === 'status' && p.executionState === 'busy') running = true;
     if (p.kind === 'stream' && p.text) streamText += p.text;
     else if ((p.kind === 'result' || p.kind === 'display') && p.data) {
       const r = pickRich(p.data);

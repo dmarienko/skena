@@ -514,7 +514,7 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
         }
         case 'chatMessage':          await this.handleChatMessage(msg, panel); break;
         case 'floatingChatSend':  await this.handleFloatingChatSend(msg, panel, document, canvasDir, resolver, commit); break;
-        case 'floatingChatAbort': this._llmClient?.abort(); break;
+        case 'floatingChatAbort': this._llmClient?.abort(document.uri.fsPath); break;
         case 'floatingChatPickFiles': {
           const folder = vscode.workspace.getWorkspaceFolder(document.uri)?.uri ?? vscode.Uri.file(path.dirname(document.uri.fsPath));
           const uris = await vscode.window.showOpenDialog({

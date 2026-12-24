@@ -93,8 +93,8 @@ export interface ILLMClient {
     context?:     LLMContext,
   ): Promise<void>;
 
-  /** - cancel the current in-flight request */
-  abort(): void;
+  /** - cancel the in-flight request of this canvas (every canvas when none is given) */
+  abort(canvasPath?: string): void;
 
   /** - force re-read of API key on next call (call after settings change) */
   invalidate(): void;

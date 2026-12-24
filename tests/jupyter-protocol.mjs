@@ -62,6 +62,25 @@ test('collectOutputs ignores replies for other msg ids', () => {
   assert.equal(out.streamText, '');
 });
 
+// - a status or stream message of the iopub channel, stamped with the request `parent`
+const st = (parent, state) => ({ channel: 'iopub', parent_header: { msg_id: parent }, header: { msg_type: 'status' }, content: { execution_state: state } });
+const out = (parent, text) => ({ channel: 'iopub', parent_header: { msg_id: parent }, header: { msg_type: 'stream' }, content: { name: 'stdout', text } });
+
+test('output a thread from an earlier cell writes while this cell runs is this cell\'s output (a logger set up in E1)', () => {
+  const seq = [st('m1', 'busy'), out('m0', 'LOG '), out('m1', 'x'), st('m1', 'idle')];
+  assert.equal(collectOutputs(seq, 'm1').streamText, 'LOG x');
+});
+
+test('output of a cell still running while this one waits in the queue is not this cell\'s', () => {
+  const seq = [out('m0', 'BEFORE'), st('m0', 'idle'), st('m1', 'busy'), out('m1', 'x'), st('m1', 'idle')];
+  assert.equal(collectOutputs(seq, 'm1').streamText, 'x');
+});
+
+test('output another request is stamped with after this cell finished is not this cell\'s', () => {
+  const seq = [st('m1', 'busy'), out('m1', 'x'), st('m1', 'idle'), out('m0', 'LATE')];
+  assert.equal(collectOutputs(seq, 'm1').streamText, 'x');
+});
+
 test('buildSilentEvaluateRequest runs no code, silently, without history, and sends the expressions', () => {
   const r = buildSilentEvaluateRequest({ k: 'len(In)' }, IDS);
   assert.equal(r.header.msg_type, 'execute_request');
