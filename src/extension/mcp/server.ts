@@ -27,7 +27,7 @@ import { AUDIO_TYPES, VIDEO_TYPES } from '../../shared/media';
 import { nextKernelColorIndex } from '../../shared/kernelPalette';
 import { assignLabel, ensureLabels } from '../../shared/nodeLabels';
 import { snapGrid } from '../../shared/grid';
-import { NODE_SIZE, OUTPUT_MAX_W, OUTPUT_MAX_H, CODE_MIN_H, CODE_MAX_H, CODE_H_STEP } from '../../shared/constants';
+import { NODE_SIZE, OUTPUT_MAX_W, OUTPUT_MAX_H, CODE_MIN_H, CODE_MAX_H, CODE_H_STEP, MOSAIC } from '../../shared/constants';
 import { clampToOrigin } from '../../shared/bounds';
 import { applyLaneFit, deriveLanes, isGroup, outputCellGeom, pinOutputToLane, pruneFoldedIds, sectionByRef, insertLaneAt, foldLane, unfoldLane, sectionTargetHeight, laneMetricOf, parkFirstLaneAtOrigin, memberCodeCellsInRunOrder, type SectionLane } from '../../shared/sectionLanes';
 import { resolveCellKernel, cellKernelView, kernelById, upstreamCellsForRun, resolveKernelCellsInCanvas, type KernelLike } from '../../shared/kernelBinding';
@@ -49,7 +49,7 @@ import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
 import { markRunEnd, dropOutput } from '../../shared/runEnd';
-import { colsFor, isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
+import { colsFor, estimateCodeRows, isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
 
 // - "port:token" from the host (SKENA_RUN_IPC) → the 127.0.0.1 relay for live agent-run output
 function parseRunIpc(raw: string | undefined): { port: number; token: string } | null {
@@ -759,9 +759,10 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
   //   a cell's 480×320 are off the grid there too)
   const w    = args.width !== undefined ? snapGrid(args.width as number) : dims.w;
   // - a code cell written here is as tall as its text needs, the way the webview sizes one the user
-  //   edits; an explicit height still wins. `codeCellHeight` steps by 50, off the 100 grid.
+  //   edits; an explicit height still wins. `codeCellHeight` steps by 50, off the 100 grid; on a mosaic
+  //   canvas the height is whole rows.
   const sized = type === 'code' && args.height === undefined && typeof args.content === 'string';
-  const h     = sized ? codeCellHeight(estimateCodeNeedPx(args.content as string)) : (args.height !== undefined ? snapGrid(args.height as number) : dims.h);
+  const h     = sized ? (isMosaic(d) ? spanH(estimateCodeRows(args.content as string)) : codeCellHeight(estimateCodeNeedPx(args.content as string))) : (args.height !== undefined ? snapGrid(args.height as number) : dims.h);
 
   let placed: { x: number; y: number } | null = null;
   if (anchor) {
@@ -920,9 +921,10 @@ async function canvasUpdateNode(args: Record<string, unknown>): Promise<string> 
   // - text that really CHANGED, no explicit height: the cell is re-sized to what it now needs,
   //   growing or shrinking as the webview does on an edit. Re-sending the same text changes nothing,
   //   so a cell given a height by hand keeps it. A new height re-packs the column, as a resize does.
+  //   On a mosaic canvas the height is whole rows, and a hand-sized cell keeps its height whatever the text.
   let resized = false;
-  if (n.type === 'code' && args.height === undefined && args.content !== undefined && (args.content as string) !== n.code) {
-    updated.height = codeCellHeight(estimateCodeNeedPx(args.content as string));
+  if (n.type === 'code' && args.height === undefined && args.content !== undefined && (args.content as string) !== n.code && !(isMosaic(d) && updated.handSized)) {
+    updated.height = isMosaic(d) ? spanH(estimateCodeRows(args.content as string)) : codeCellHeight(estimateCodeNeedPx(args.content as string));
     resized = updated.height !== n.height;
   }
 
@@ -2018,7 +2020,7 @@ const TOOLS = [
   },
   {
     name: 'canvas_update_node',
-    description: `Update an existing node: content, tags, color, label, and/or move/resize it. Partial — only supplied fields change. content sets the text of a text note, the content of a cell or the code of a code cell; other types ignore it and a knowledge node refuses it. Code content that CHANGES the cell's text, with no explicit height, re-sizes it to the lines it now holds (grows or shrinks, ${CODE_HEIGHT_RANGE}) and counts as a resize; re-sending the same text re-sizes nothing, so a height set by hand is kept. Move/resize uses absolute canvas coordinates and runs the layout engine: the node's column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. An output cell is clamped to ${OUTPUT_MAX_W} wide by ${OUTPUT_MAX_H} high so it cannot overlap the pair to its right. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates and sizes are snapped to the grid; coordinates are clamped to the canvas origin.`,
+    description: `Update an existing node: content, tags, color, label, and/or move/resize it. Partial — only supplied fields change. content sets the text of a text note, the content of a cell or the code of a code cell; other types ignore it and a knowledge node refuses it. Code content that CHANGES the cell's text, with no explicit height, re-sizes it to the lines it now holds (grows or shrinks, ${CODE_HEIGHT_RANGE}) and counts as a resize; re-sending the same text re-sizes nothing, so a height set by hand is kept. Move/resize uses absolute canvas coordinates and runs the layout engine: the node's column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. An output cell is clamped to ${OUTPUT_MAX_W} wide by ${OUTPUT_MAX_H} high so it cannot overlap the pair to its right; on a mosaic canvas sizes are whole cells (a cell is ${MOSAIC.cellW} x ${MOSAIC.cellH}) and are not clamped. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates and sizes are snapped to the grid; coordinates are clamped to the canvas origin.`,
     inputSchema: {
       type: 'object',
       properties: {
