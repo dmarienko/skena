@@ -113,3 +113,24 @@ test('7. on a mosaic canvas the export routes edges in the 24 px gaps, around th
   // - it bends on the gap centre lines, 12 px from a border
   assert.ok(e.points.some(([x]) => x === 778));
 });
+
+test('8. on a mosaic canvas an edge with no colour is amber at 1.25 px x 0.8; its own colour stays; a plain canvas keeps the border colours', () => {
+  const canvas = {
+    nodes: [box('a', 'text', 0, 0), box('b', 'text', 900, 0, { color: '4' }), box('c', 'text', 1800, 0)],
+    edges: [
+      { id: 'plain', fromNode: 'a', fromSide: 'right', toNode: 'b', toSide: 'left' },
+      { id: 'set', fromNode: 'a', fromSide: 'bottom', toNode: 'c', toSide: 'bottom', color: '1' },
+    ],
+    metadata: lanes([0]),
+  };
+  const run = mosaic => Object.fromEntries(exportEdges(exportLayout(canvas, 0), routeMetricOf(canvas), mosaic).map(e => [e.id, e]));
+  const m = run(true);
+  assert.equal(m.plain.color, '#f0a830');
+  assert.equal(m.plain.width, EDGE_WIDTH * 1.25);
+  assert.equal(m.plain.opacity, 0.8);
+  assert.equal(m.set.color, '#fb464c');
+  const p = run(false);
+  assert.equal(p.plain.color, '#1f96bd');
+  assert.equal(p.plain.width, EDGE_WIDTH);
+  assert.equal(p.plain.opacity, 0.6);
+});

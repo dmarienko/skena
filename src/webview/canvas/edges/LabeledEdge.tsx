@@ -12,7 +12,9 @@
  * Look:
  *   Edges are chrome, not content: 1 px at 60% opacity.  The colour set on the canvas edge wins;
  *   without one the edge takes the border colour of the node it leaves (palette.nodeBorderColor),
- *   so a link reads as coming out of that node.  The kind shows only as the line style: the
+ *   so a link reads as coming out of that node.  On a mosaic canvas, where nodes sit close and
+ *   their borders would hide an edge in the same colour, an edge with no colour of its own is
+ *   amber (palette.MOSAIC_EDGE): 1.25 px at 80% opacity.  The kind shows only as the line style: the
  *   code → output link is dotted, every other edge is a plain line.  The edges of one border are
  *   told apart by their exit point.
  *   An edge of the focused node draws at full opacity and wider; while animated — the run path
@@ -28,13 +30,14 @@
  *   Escape cancels without saving.
  */
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import { EdgeProps, BaseEdge, EdgeLabelRenderer, Position, useStore } from '@xyflow/react';
 import { routeOrthogonal, ORTHOGONAL_CORNER_R, type NodeRect } from '../../../shared/orthogonalRoute';
 import { edgeLabelPoint, waypointPath } from '../../../shared/edgePath';
 import { ZOOM_WIDTH_CLASS, useZoomVars, zoomInvariantWidth } from '../nodes/nodeShared';
-import { edgeKindColor, lighten, nodeBorderColor } from '../palette';
+import { edgeKindColor, lighten, MOSAIC_EDGE, nodeBorderColor } from '../palette';
 import { useEdgeRoute } from '../EdgeRoutesContext';
+import { MosaicContext } from '../MosaicContext';
 import { useThemeTick } from '../../theme';
 import type { EdgeKind } from '../../../shared/edgeRouting';
 
@@ -156,7 +159,9 @@ export function LabeledEdgeComponent({
   //   thin out with the chrome rather than on their own). The scaler is linear in its base, so
   //   multiplying any length by it gives that length through the same zoom-invariant factor the width
   //   went through. The browser works it out from --skena-zoom on the path, so a zoom re-renders nothing.
-  const sw = zoomInvariantWidth(EDGE_WIDTH_PX);
+  const mosaic = useContext(MosaicContext);
+  const baseOpacity = mosaic ? MOSAIC_EDGE.opacity : EDGE_OPACITY;
+  const sw = zoomInvariantWidth(mosaic ? MOSAIC_EDGE.width : EDGE_WIDTH_PX);
   const zoomVars = useZoomVars();
   // - edgeKindColor reads the VS Code theme kind once, at this render; the tick re-renders on a swap
   useThemeTick();
@@ -165,8 +170,7 @@ export function LabeledEdgeComponent({
   //   colour of the node it leaves, so a link reads as coming out of that node. The kind token is only
   //   the last resort, for a source React Flow does not have (an edge to another canvas's node).
   const baseColor = ((style as React.CSSProperties | undefined)?.stroke as string | undefined)
-    ?? nodeBorderColor(sourceType, sourceAccent)
-    ?? edgeKindColor(kind);
+    ?? (mosaic ? MOSAIC_EDGE.color : nodeBorderColor(sourceType, sourceAccent) ?? edgeKindColor(kind));
   // - running: this edge is on the path from a running cell to its kernel (spec §3)
   const edgeColor = animated ? lighten(baseColor, RUNNING_LIGHTEN) : baseColor;
   // - an edge of the focused node, then a running one, then the selected edge: each widens the last
@@ -176,7 +180,7 @@ export function LabeledEdgeComponent({
     ...style,
     ...zoomVars,
     stroke: edgeColor,
-    strokeOpacity: focused ? 1 : EDGE_OPACITY,
+    strokeOpacity: focused ? 1 : baseOpacity,
     ...(dash ? { strokeDasharray: `calc(${sw} * ${dash[0]}) calc(${sw} * ${dash[1]})` } : {}),
   };
   const activeStyle: React.CSSProperties = selected
@@ -216,7 +220,7 @@ export function LabeledEdgeComponent({
             <polyline
               className="arrowclosed" points="-5,-4 0,0 -5,4 -5,-4" strokeWidth="1"
               strokeLinecap="round" strokeLinejoin="round" stroke={edgeColor} fill={edgeColor}
-              opacity={focused ? 1 : EDGE_OPACITY}
+              opacity={focused ? 1 : baseOpacity}
             />
           </marker>
         </defs>

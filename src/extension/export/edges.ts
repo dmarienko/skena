@@ -11,7 +11,7 @@ import { edgeLabelPoint, waypointPath } from '../../shared/edgePath';
 import { CANVAS_COLORS } from '../../shared/constants';
 import type { ExportLayout } from '../../shared/exportLayout';
 import type { CanvasNode } from '../../shared/types';
-import { nodeBorderColor } from '../../webview/canvas/palette';
+import { MOSAIC_EDGE, nodeBorderColor } from '../../webview/canvas/palette';
 
 /** - LabeledEdge's 1 px line through the node border scaler at zoom 1 (BORDER_WIDTH_SCALE 1.8) */
 export const EDGE_WIDTH = 1.8;
@@ -27,6 +27,9 @@ export interface ExportEdge {
   label?: string;
   labelAt: Point;
   color: string;
+  /** - stroke width and opacity: the same on every edge of a canvas */
+  width: number;
+  opacity: number;
   /** - the code → output link is dotted */
   dashed: boolean;
   arrow: boolean;
@@ -46,8 +49,9 @@ const toRouteNode = (n: CanvasNode): RouteNode => ({
   outputNodeId: (n as { outputNodeId?: string }).outputNodeId,
 });
 
+// - `mosaic`: an edge with no colour of its own is amber, as on the canvas (MOSAIC_EDGE)
 // - `metric`: the gap the canvas leaves between nodes (routeMetricOf), as the canvas view routes it
-export function exportEdges(layout: Pick<ExportLayout, 'nodes' | 'edges' | 'lanes'>, metric: RouteMetric = GRID_ROUTES): ExportEdge[] {
+export function exportEdges(layout: Pick<ExportLayout, 'nodes' | 'edges' | 'lanes'>, metric: RouteMetric = GRID_ROUTES, mosaic = false): ExportEdge[] {
   const byId = new Map(layout.nodes.map(n => [n.id, n] as const));
   const routes = new Map<string, RoutedEdge>();
   for (const lane of layout.lanes) {
@@ -82,7 +86,9 @@ export function exportEdges(layout: Pick<ExportLayout, 'nodes' | 'edges' | 'lane
       d: waypointPath(points, ORTHOGONAL_CORNER_R),
       label: e.label || undefined,
       labelAt: edgeLabelPoint(points),
-      color: canvasColor(e.color) ?? nodeBorderColor(s.type, canvasColor(s.color)) ?? FALLBACK_COLOR,
+      color: canvasColor(e.color) ?? (mosaic ? MOSAIC_EDGE.color : nodeBorderColor(s.type, canvasColor(s.color)) ?? FALLBACK_COLOR),
+      width: mosaic ? EDGE_WIDTH * MOSAIC_EDGE.width : EDGE_WIDTH,
+      opacity: mosaic ? MOSAIC_EDGE.opacity : EDGE_OPACITY,
       dashed: kind === 'output',
       arrow: e.toEnd === 'arrow' || !e.toEnd,
     };

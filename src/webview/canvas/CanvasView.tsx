@@ -106,6 +106,7 @@ import { MarksPanel, type SectionEntry } from './MarksPanel';
 import { LanesContext } from './LanesContext';
 import { KernelsContext } from './KernelsContext';
 import { EdgeRoutesContext } from './EdgeRoutesContext';
+import { MosaicContext } from './MosaicContext';
 import { merge3, rebaseHistory, uniqueLabels, labelsOf } from '../../shared/canvasMerge';
 import { borderPoint, facingSide, LANE_STEP, routeMetricOf, routeSection, sideOfHandle, type RouteEdge, type RouteNode, type RoutedEdge, type Side } from '../../shared/edgeRouting';
 import { routeOrthogonal } from '../../shared/orthogonalRoute';
@@ -5565,6 +5566,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     <LanesContext.Provider value={lanes}>
     <KernelsContext.Provider value={kernels}>
     <EdgeRoutesContext.Provider value={drawnRoutes}>
+    <MosaicContext.Provider value={mosaicOn}>
     <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'row' }}>
     <SectionRail lanes={shownLanes} kernels={railKernels} selectedNodeId={selectedNodeId} selectedBandId={selectedBand} runningIds={runningSections}
       runningCells={runningCells} onJump={handleJumpToRunning}
@@ -5699,6 +5701,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       )}
     </div>
     </div>
+    </MosaicContext.Provider>
     </EdgeRoutesContext.Provider>
     </KernelsContext.Provider>
     </LanesContext.Provider>

@@ -42,6 +42,9 @@ export function nodeBorderColor(type: string | undefined, accentColor?: string):
 }
 
 // - a code node's border on a `g` preview card: the default above is too dark on the card background
+// - the edge look of a mosaic canvas: nodes sit 24 px apart there, so an edge in the node's own border colour
+//   is lost beside the borders; width is the base before the zoom-invariant scaling
+export const MOSAIC_EDGE = { color: '#f0a830', width: 1.25, opacity: 0.8 };
 export const CARD_CODE_BORDER = '#3fb27f';
 
 // ─── connection handles (the square ports on node edges) ────────────────────────
