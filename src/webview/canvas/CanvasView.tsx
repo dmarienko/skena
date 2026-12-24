@@ -107,7 +107,7 @@ import { LanesContext } from './LanesContext';
 import { KernelsContext } from './KernelsContext';
 import { EdgeRoutesContext } from './EdgeRoutesContext';
 import { merge3, rebaseHistory, uniqueLabels, labelsOf } from '../../shared/canvasMerge';
-import { borderPoint, facingSide, LANE_STEP, routeSection, sideOfHandle, type RouteEdge, type RouteNode, type RoutedEdge, type Side } from '../../shared/edgeRouting';
+import { borderPoint, facingSide, LANE_STEP, routeMetricOf, routeSection, sideOfHandle, type RouteEdge, type RouteNode, type RoutedEdge, type Side } from '../../shared/edgeRouting';
 import { routeOrthogonal } from '../../shared/orthogonalRoute';
 import { dropStrayCaret } from './strayCaret';
 
@@ -1198,6 +1198,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   //   nodes array) keeps the routes, and the same map, so no edge re-renders for it
   useLayoutEffect(() => { timingMark('commit'); }, [nodes]);
   const routeCacheRef = useRef<{ key: string; routes: Map<string, RoutedEdge> } | null>(null);
+  // - one of two constants: a turn of the mosaic flag changes it, and with it the memo's dependencies and cache key
+  const routeMetric = routeMetricOf(canvasRef.current);
   const edgeRoutes = useMemo(() => {
     // - a drag moves nodes every frame; the pass is ~7 ms for 22 edges, far too much to pay per frame.
     //   The drop is a position change of its own, so the routes catch up one frame after the gesture.
@@ -1207,6 +1209,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       edges.map(e => `${e.id},${e.source},${e.target},${e.sourceHandle ?? ''},${e.targetHandle ?? ''}`).join(';'),
       derivedLanes.map(l => l.memberIds.join(',')).join(';'),
       [...hiddenByFold].join(','),
+      `${routeMetric.half},${routeMetric.laneStep},${routeMetric.laneCount}`,
     ].join('|');
     if (routeCacheRef.current?.key === key) return routeCacheRef.current.routes;
     const next = new Map<string, RoutedEdge>();
@@ -1222,11 +1225,11 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
           sourceSide: sideOfHandle(e.sourceHandle), targetSide: sideOfHandle(e.targetHandle),
         }));
       if (sectionEdges.length === 0) continue;
-      for (const r of routeSection(routeNodes.map(toRouteNode), sectionEdges)) next.set(r.id, r);
+      for (const r of routeSection(routeNodes.map(toRouteNode), sectionEdges, {}, routeMetric)) next.set(r.id, r);
     }
     routeCacheRef.current = { key, routes: next };
     return next;
-  }, [nodes, edges, derivedLanes, hiddenByFold]);
+  }, [nodes, edges, derivedLanes, hiddenByFold, routeMetric]);
   useEffect(() => { routesRef.current = edgeRoutes; });
   // - the routes as drawn: every point moved by its section's shift (a route never leaves its section).
   //   The same map while the routes and the shifts are the same, as for the routes above

@@ -1,13 +1,14 @@
-import { GRID } from './constants';
+import { GRID, MOSAIC } from './constants';
 
 /**
  * Edge routing for one section (spec 2026-09-11-edges-design.md §1–§2). The layout engine leaves a
- * full grid between columns and between rows, so every edge can run on the centre line of a gap.
+ * gap between columns and between rows, so every edge can run on the centre line of a gap. The gap
+ * size is a parameter (`RouteMetric`): one grid (100 px) on a plain canvas, 24 px on a mosaic one.
  * This module builds that grid of crossings once per section, adds to it, for each edge, the two
  * lines that edge's own end points stand on, routes the edge on the two together with a shortest
- * path that pays for its corners, spreads the edges of one border 10 px apart, and puts
- * parallel runs on one line into 10 px lanes so that no two edges are drawn over each other.
- * Pure — no React, no DOM.
+ * path that pays for its corners, spreads the edges of one border one lane step apart, and puts
+ * parallel runs on one line into lanes one lane step apart so that no two edges are drawn over
+ * each other. Pure — no React, no DOM.
  */
 
 /** - the geometry a border is measured from; RouteNode and the nav nodes both satisfy it */
@@ -50,7 +51,7 @@ export interface RouteReport {
   crowded?: number;
 }
 
-/** - px between parallel edges in one gap, and between exit points on one border */
+/** - px between parallel edges in one 100 px gap, and between exit points on one border */
 export const LANE_STEP = 10;
 /** - a corner costs one grid of length */
 export const BEND_COST = GRID;
@@ -62,17 +63,29 @@ export const BEND_COST = GRID;
 //   the old per-edge router draws it.
 export const MAX_CROSSINGS = 4000;
 
-const HALF = GRID / 2;
+/**
+ * The gap the routes run in. The gap lines sit `half` px outside every node border, so `half` is half
+ * the space the layout leaves between two nodes. Parallel runs on one line take up to `laneCount`
+ * lanes `laneStep` px apart, and the edges of one border leave it `laneStep` px apart.
+ */
+export interface RouteMetric { half: number; laneStep: number; laneCount: number }
 // - 9 lanes fit in a 100 px gap
-const LANE_COUNT = 9;
-// - the furthest from its line a lane can put a run, so also how far a corner on it can travel
-const LANE_SPREAD = LANE_STEP * ((LANE_COUNT - 1) / 2);
+export const GRID_ROUTES: RouteMetric = { half: GRID / 2, laneStep: LANE_STEP, laneCount: 9 };
+// - 5 lanes fit in the 24 px gap of a mosaic canvas, the outermost a lane step from each border
+export const MOSAIC_ROUTES: RouteMetric = { half: MOSAIC.gap / 2, laneStep: 4, laneCount: 5 };
 
-// - lanes fill from the gap centre outwards (0, -10, +10, -20 … ±40), so a lone run keeps the centre
-//   line and a pair straddles it; past the ninth the lanes repeat
-const laneOffset = (k: number): number => {
-  const lane = k % LANE_COUNT;
-  return (lane % 2 === 1 ? -1 : 1) * Math.ceil(lane / 2) * LANE_STEP;
+/** The metric of a canvas: a mosaic canvas, and one turned off that keeps the mosaic spacing, has 24 px gaps. */
+export const routeMetricOf = (c: { metadata?: { layout?: string; sectionSpacing?: string } } | undefined): RouteMetric =>
+  (c?.metadata?.layout === 'mosaic' || c?.metadata?.sectionSpacing === 'mosaic' ? MOSAIC_ROUTES : GRID_ROUTES);
+
+// - the furthest from its line a lane can put a run, so also how far a corner on it can travel
+const spreadOf = (m: RouteMetric): number => m.laneStep * ((m.laneCount - 1) / 2);
+
+// - lanes fill from the gap centre outwards (0, -1, +1, -2 … lane steps), so a lone run keeps the
+//   centre line and a pair straddles it; past the last lane they repeat
+const laneOffset = (k: number, m: RouteMetric): number => {
+  const lane = k % m.laneCount;
+  return (lane % 2 === 1 ? -1 : 1) * Math.ceil(lane / 2) * m.laneStep;
 };
 
 export function edgeKind(e: RouteEdge, byId: Map<string, RouteNode>): EdgeKind {
@@ -92,7 +105,7 @@ export function facingSide(from: BoxGeom, to: BoxGeom): Side {
 }
 
 /**
- * The gap grid of a section: one line half a grid outside every node border, the crossings of those
+ * The gap grid of a section: one line `half` px outside every node border, the crossings of those
  * lines, and the straight runs between neighbouring crossings. A crossing is addressed by
  * `xi * ys.length + yi`.
  */
@@ -111,7 +124,7 @@ export interface GapGraph {
   nbrs: number[][];
 }
 
-// - only a run through a box's interior is blocked: the lines sit half a grid off the borders, so a
+// - only a run through a box's interior is blocked: the lines sit half a gap off the borders, so a
 //   run that merely touches a border is the normal case, not an obstruction
 function clearSeg(nodes: RouteNode[], x1: number, y1: number, x2: number, y2: number): boolean {
   const xa = Math.min(x1, x2), xb = Math.max(x1, x2);
@@ -121,12 +134,12 @@ function clearSeg(nodes: RouteNode[], x1: number, y1: number, x2: number, y2: nu
 
 /**
  * The length of a straight run that lies less than one lane step outside a node border parallel to
- * it, the border itself included. A node's own lines sit half a grid off its borders, but a line from
- * one node can fall on, or next to, the border of another: the line under a node ending at y 350 is
- * y 400, the top border of a node at y 400 in the next column. One lane step is the room the
- * outermost lane of a one-grid gap keeps from each border.
+ * it, the border itself included. A node's own lines sit half a gap off its borders, but a line from
+ * one node can fall on, or next to, the border of another: on the 100 px grid the line under a node
+ * ending at y 350 is y 400, the top border of a node at y 400 in the next column. One lane step is
+ * the room the outermost lane of a full gap keeps from each border.
  */
-function nearBorder(nodes: RouteNode[]): (a: Point, b: Point) => number {
+function nearBorder(nodes: RouteNode[], m: RouteMetric): (a: Point, b: Point) => number {
   // - the node extents that lie along each line, per axis, found once per line
   const along = [new Map<number, Span[]>(), new Map<number, Span[]>()];
   const spansOn = (vertical: boolean, c: number): Span[] => {
@@ -136,7 +149,7 @@ function nearBorder(nodes: RouteNode[]): (a: Point, b: Point) => number {
     const list: Span[] = [];
     for (const n of nodes) {
       const lo = vertical ? n.x : n.y, hi = lo + (vertical ? n.w : n.h);
-      if ((c > lo - LANE_STEP && c <= lo) || (c >= hi && c < hi + LANE_STEP))
+      if ((c > lo - m.laneStep && c <= lo) || (c >= hi && c < hi + m.laneStep))
         list.push(vertical ? { a: n.y, b: n.y + n.h } : { a: n.x, b: n.x + n.w });
     }
     memo.set(c, list);
@@ -154,20 +167,21 @@ function nearBorder(nodes: RouteNode[]): (a: Point, b: Point) => number {
   };
 }
 
-export function buildGapGraph(nodes: RouteNode[]): GapGraph {
+export function buildGapGraph(nodes: RouteNode[], m: RouteMetric = GRID_ROUTES): GapGraph {
   const xv = new Set<number>(), yv = new Set<number>();
-  // - the leftmost and rightmost of these lines are already the section's outer margin (min x - HALF,
-  //   max right + HALF), so no separate bounding-box line is needed
+  const half = m.half;
+  // - the leftmost and rightmost of these lines are already the section's outer margin (min x - half,
+  //   max right + half), so no separate bounding-box line is needed
   for (const n of nodes) {
-    xv.add(n.x - HALF); xv.add(n.x + n.w + HALF);
-    yv.add(n.y - HALF); yv.add(n.y + n.h + HALF);
+    xv.add(n.x - half); xv.add(n.x + n.w + half);
+    yv.add(n.y - half); yv.add(n.y + n.h + half);
   }
   const xs = [...xv].sort((a, b) => a - b);
   const ys = [...yv].sort((a, b) => a - b);
   const free = (xi: number, yi: number) => clearSeg(nodes, xs[xi], ys[yi], xs[xi], ys[yi]);
   const clearH = (yi: number, xa: number, xb: number) => clearSeg(nodes, xs[xa], ys[yi], xs[xb], ys[yi]);
   const clearV = (xi: number, ya: number, yb: number) => clearSeg(nodes, xs[xi], ys[ya], xs[xi], ys[yb]);
-  const near = nearBorder(nodes);
+  const near = nearBorder(nodes, m);
   const nbrs: number[][] = [];
   if (xs.length * ys.length > MAX_CROSSINGS) return { xs, ys, capped: true, free, clearH, clearV, nearBorder: near, nbrs };
 
@@ -203,9 +217,9 @@ interface Attachment { edgeId: string; role: 'source' | 'target'; node: RouteNod
  * Resolves both ends of every edge: the side it leaves or enters by, and its point on that border.
  * The edges of one border are ordered by `turns` when given (see `turnOrder`, keyed
  * `<edge id>:source` / `<edge id>:target`), then by the position of the node at the other end, and
- * spread LANE_STEP apart around the border's middle, so no two of them share a point.
+ * spread one lane step apart around the border's middle, so no two of them share a point.
  */
-function resolveEnds(edges: RouteEdge[], byId: Map<string, RouteNode>, turns?: Map<string, number>): Map<string, { source?: BorderEnd; target?: BorderEnd }> {
+function resolveEnds(edges: RouteEdge[], byId: Map<string, RouteNode>, m: RouteMetric, turns?: Map<string, number>): Map<string, { source?: BorderEnd; target?: BorderEnd }> {
   const borders = new Map<string, Attachment[]>();
   const add = (a: Attachment) => {
     const key = `${a.node.id}:${a.side}`;
@@ -229,7 +243,7 @@ function resolveEnds(edges: RouteEdge[], byId: Map<string, RouteNode>, turns?: M
       (across ? p.other.x - q.other.x : p.other.y - q.other.y) ||
       (p.edgeId < q.edgeId ? -1 : p.edgeId > q.edgeId ? 1 : 0));
     list.forEach((a, i) => {
-      const off = (i - (list.length - 1) / 2) * LANE_STEP;
+      const off = (i - (list.length - 1) / 2) * m.laneStep;
       const end: BorderEnd = { node: a.node, side: a.side, at: borderPoint(a.node, a.side, off), slot: i, off, count: list.length };
       const cur = ends.get(a.edgeId) ?? {};
       cur[a.role] = end;
@@ -547,8 +561,9 @@ interface Span { a: number; b: number }
  * A run that lies in line with such a step has no corner there to slide, so it leaves its line and
  * comes back to it in right-angle jogs (see `jogAt`); every segment stays horizontal or vertical.
  */
-function laneShift(nodes: RouteNode[], paths: Map<string, Point[]>, order: string[], g: GapGraph, report: RouteReport): void {
+function laneShift(nodes: RouteNode[], paths: Map<string, Point[]>, order: string[], g: GapGraph, report: RouteReport, m: RouteMetric): void {
   const onX = new Set(g.xs), onY = new Set(g.ys);
+  const spread = spreadOf(m);
   const taken = new Map<string, Span[]>();
   const key = (vertical: boolean, coord: number) => `${vertical ? 'v' : 'h'}${coord}`;
   // - how much of `s` is already drawn on: 0 means the lane is free there
@@ -583,7 +598,7 @@ function laneShift(nodes: RouteNode[], paths: Map<string, Point[]>, order: strin
     const stretch = (i: number, pad: boolean): Span => {
       const from = jogFrom[i] ?? (i === 0 || vertical[i - 1] === vertical[i] ? along(pts[i], i) : coord[i - 1]);
       const reach = jogTo[i] ?? (i === runs - 1 || vertical[i + 1] === vertical[i] ? along(pts[i + 1], i) : coord[i + 1]);
-      const to = pad ? reach + (reach >= from ? LANE_SPREAD : -LANE_SPREAD) : reach;
+      const to = pad ? reach + (reach >= from ? spread : -spread) : reach;
       return { a: Math.min(from, to), b: Math.max(from, to) };
     };
     const clearOf = (i: number) => {
@@ -604,7 +619,7 @@ function laneShift(nodes: RouteNode[], paths: Map<string, Point[]>, order: strin
       else {
         // - a run after this one still waiting for its lane can slide the far corner this way
         far = coord[i + 1];
-        if (i + 1 < runs - 1 && movable[i + 1]) far += far >= start ? -LANE_SPREAD : LANE_SPREAD;
+        if (i + 1 < runs - 1 && movable[i + 1]) far += far >= start ? -spread : spread;
       }
       const dir = Math.sign(far - start);
       if (dir === 0) return null;
@@ -627,8 +642,8 @@ function laneShift(nodes: RouteNode[], paths: Map<string, Point[]>, order: strin
       const line = coord[i], next = i + 1;
       let chosen = line, least = Infinity, leastTouches = false;
       let chosenFrom: number | undefined, chosenTo: number | undefined;
-      for (let k = 0; k < LANE_COUNT; k++) {
-        coord[i] = line + laneOffset(k);
+      for (let k = 0; k < m.laneCount; k++) {
+        coord[i] = line + laneOffset(k, m);
         jogFrom[i] = jogTo[i] = undefined;
         // - a jog that touches another route is taken only when no lane has a clean one
         let jogs = 0, touches = false;
@@ -643,7 +658,7 @@ function laneShift(nodes: RouteNode[], paths: Map<string, Point[]>, order: strin
           jogs += s.cost;
         }
         if (!ok) continue;
-        // - a lane can push a run inside a node where the gap is under one grid; keep looking
+        // - a lane can push a run inside a node where the gap is narrower than the metric's; keep looking
         if (!clearOf(i)) { report.blockedLanes = (report.blockedLanes ?? 0) + 1; continue; }
         // - what this lane would draw over: the run itself, the run before it, whose corner it moves,
         //   and the run after it when that one has no lane of its own to dodge with
@@ -685,15 +700,16 @@ function laneShift(nodes: RouteNode[], paths: Map<string, Point[]>, order: strin
 }
 
 /**
- * Routes every edge of one section in one pass. Edges are handled in id order, so the lanes and the
- * returned array do not depend on the order they arrive in. An edge with no route on the gap grid
- * comes back with `fallback: true` and no points; the caller routes that one the old way.
+ * Routes every edge of one section in one pass, in the gaps `m` describes. Edges are handled in id
+ * order, so the lanes and the returned array do not depend on the order they arrive in. An edge with
+ * no route on the gap grid comes back with `fallback: true` and no points; the caller routes that
+ * one the old way.
  */
-export function routeSection(nodes: RouteNode[], edges: RouteEdge[], report: RouteReport = {}): RoutedEdge[] {
+export function routeSection(nodes: RouteNode[], edges: RouteEdge[], report: RouteReport = {}, m: RouteMetric = GRID_ROUTES): RoutedEdge[] {
   const byId = new Map(nodes.map(n => [n.id, n] as const));
   const ordered = [...edges].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const g = buildGapGraph(nodes);
-  let ends = resolveEnds(ordered, byId);
+  const g = buildGapGraph(nodes, m);
+  let ends = resolveEnds(ordered, byId, m);
   const paths = new Map<string, Point[]>();
 
   if (g.capped) report.capped = true;
@@ -714,13 +730,13 @@ export function routeSection(nodes: RouteNode[], edges: RouteEdge[], report: Rou
       turns.set(`${id}:target`, turnOrder(pts, false, end.target.side));
     }
     const first = ends;
-    ends = resolveEnds(ordered, byId, turns);
+    ends = resolveEnds(ordered, byId, m, turns);
     const same = (a?: BorderEnd, b?: BorderEnd) => a?.at[0] === b?.at[0] && a?.at[1] === b?.at[1];
     for (const e of ordered) {
       const was = first.get(e.id), now = ends.get(e.id);
       if (!same(was?.source, now?.source) || !same(was?.target, now?.target)) route(e.id);
     }
-    laneShift(nodes, paths, ordered.map(e => e.id), g, report);
+    laneShift(nodes, paths, ordered.map(e => e.id), g, report, m);
   }
 
   return ordered.map(e => {

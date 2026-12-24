@@ -2,7 +2,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { edgeKind, facingSide, buildGapGraph, routeSection, sideOfHandle, LANE_STEP, BEND_COST, MAX_CROSSINGS } from './.build/edgeRouting.mjs';
+import { edgeKind, facingSide, buildGapGraph, routeSection, sideOfHandle, LANE_STEP, BEND_COST, MAX_CROSSINGS, GRID_ROUTES, MOSAIC_ROUTES } from './.build/edgeRouting.mjs';
 
 // - mirrors src/shared/constants.ts; the bundle does not re-export it
 const GRID = 100;
@@ -532,4 +532,37 @@ test('H4 E5→M1: room from a border never costs a corner, so the route keeps it
   const r = routeOf(routeSection(section.nodes, section.edges), 'e5');
   assert.equal(r.fallback, false);
   assert.ok(cornersOf(r.points) <= 2, `more than two corners: ${JSON.stringify(r.points)}`);
+});
+
+// - a mosaic section (src/shared/mosaicLayout.ts: cells 766 x 216, 24 px apart): two code cells in
+//   column 0, their outputs in column 1, a note in column 2
+const mosaicSection = () => [
+  code('E1', 0, 0, 766, 216, 'O1'), code('E2', 0, 240, 766, 216, 'O2'),
+  cell('O1', 790, 0, 766, 216), cell('O2', 790, 240, 766, 216), note('T1', 1580, 0, 766, 216),
+];
+const mosaicEdges = () => [
+  link('a', 'E1', 'O1', 'right', 'left'), link('b', 'E2', 'O2', 'right', 'left'),
+  link('c', 'E1', 'E2', 'bottom', 'top'), link('d', 'E1', 'T1'),
+];
+
+// 24
+test('a mosaic section routes in its 24 px gaps: no fallback, no segment inside a node, exits 4 px apart', () => {
+  const nodes = mosaicSection();
+  const routes = routeSection(nodes, mosaicEdges(), {}, MOSAIC_ROUTES);
+  assert.deepEqual(routes.filter(r => r.fallback).map(r => r.id), []);
+  assert.deepEqual(insideAny(nodes, routes), []);
+  assert.deepEqual(slanted(routes), []);
+  assert.deepEqual(routeOf(routes, 'c').points, [[383, 216], [383, 240]]);
+  // - a and d share E1's right border, so their exit points sit 4 px apart about its middle (y 108)
+  const exits = ['a', 'd'].map(id => routeOf(routes, id).points[0]).sort((p, q) => p[1] - q[1]);
+  assert.deepEqual(exits, [[766, 106], [766, 110]]);
+  // - d goes round O1 on the gap centre lines, 12 px off the borders
+  const d = routeOf(routes, 'd').points;
+  assert.ok(d.slice(1, -1).every(([x, y]) => [778, 1568].includes(x) || [-12, 228].includes(y)), JSON.stringify(d));
+});
+
+// 25
+test('the same mosaic section on the 100 px grid metric finds no route: its gap lines lie inside the neighbours', () => {
+  const routes = routeSection(mosaicSection(), mosaicEdges(), {}, GRID_ROUTES);
+  assert.deepEqual(routes.filter(r => !r.fallback).map(r => r.id), []);
 });
