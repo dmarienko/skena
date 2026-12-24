@@ -90,7 +90,7 @@ import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
-import { codeRowsFor, colsFor, convertToMosaic, FIT_MAX_ROWS, isMosaic, mosaicInsertAfter, mosaicSlot, nearestCols, nearestRows, OUTPUT_MAX_COLS, PITCH_Y, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
+import { codeRowsFor, colsFor, convertToMosaic, FIT_MAX_ROWS, isMosaic, mosaicInsertAfter, mosaicSlot, mosaicStep, nearestCols, nearestRows, OUTPUT_MAX_COLS, PITCH_Y, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
 import { useLaneFit, flowGeom } from '../rail/useLaneFit';
@@ -3984,6 +3984,26 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         if (spaceSelectedRef.current.size > 0) {
           e.preventDefault();
           pushHistory();
+          if (isMosaic(canvasRef.current)) {
+            // - J/K swap a pinned node with its neighbour in the column, H/L move it to the next column
+            const key = e.key as 'H' | 'J' | 'K' | 'L';
+            const from = new Map<string, { x: number; y: number }>();
+            const to = new Map<string, { x: number; y: number }>();
+            // - a pinned output moves with its code cell: the cell is what moves
+            const cells = new Set([...spaceSelectedRef.current].map(id =>
+              canvasRef.current.nodes.find(n => n.type === 'code' && n.outputNodeId === id)?.id ?? id));
+            for (const id of cells) {
+              const around = engineNodesOf({ nodeId: id });
+              const cn = canvasRef.current.nodes.find(n => n.id === id);
+              const p = around && cn && mosaicStep(around, id, key);
+              if (cn && p) { from.set(id, { x: cn.x, y: cn.y }); to.set(id, p); }
+            }
+            if (to.size === 0) return;
+            canvasRef.current = { ...canvasRef.current, nodes: canvasRef.current.nodes.map(cn => (to.has(cn.id) ? { ...cn, ...to.get(cn.id)! } : cn)) };
+            setNodes(nds => nds.map(n => (to.has(n.id) ? { ...n, position: to.get(n.id)! } : n)));
+            runEngineAfterMove(new Set(to.keys()), from);
+            return;
+          }
           const dirMap: Record<string, { x: number; y: number }> = {
             H: { x: -GRID, y: 0 }, L: { x: GRID, y: 0 },
             J: { x: 0, y: GRID },  K: { x: 0, y: -GRID },
