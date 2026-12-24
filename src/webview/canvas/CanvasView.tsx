@@ -635,6 +635,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   const chordRef       = useRef(false);
   // - Alt+X 0: the section whose kernel picker the rail opens (a new seq opens it again)
   const [kernelPick, setKernelPick] = useState<{ laneId: string; seq: number } | null>(null);
+  // - a cell run that found no kernel, while its section's picker is open ('pick'), then until the host has the
+  //   binding: the save after `afterSeq` ('save'), or the new kernel's record ('added')
+  const pendingRunRef = useRef<{ cellId: string; code: string; upstream: boolean; laneId: string; wait: 'pick' | 'save' | 'added'; afterSeq: number } | null>(null);
   const chordTimerRef  = useRef<ReturnType<typeof setTimeout> | null>(null);
   // - g chord: the moment g was pressed, 0 when disarmed. Badges on screen wait for the next key or
   //   click; a g that shows nothing lasts G_CHORD_MS (see gChordStep)
@@ -1680,7 +1683,47 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     pushHistory();
     // - the explicit undefined key is dropped by JSON.stringify, so an unbound lane saves no field
     commitLanes(lanes.map(l => (l.id === id ? { ...l, kernelId: kernelId ?? undefined } : l)));
+    // - the run that asked for this picker waits for the save that carries the binding
+    const p = pendingRunRef.current;
+    if (p && p.laneId === id && kernelId && p.wait === 'pick') pendingRunRef.current = { ...p, wait: 'save', afterSeq: saveSeqRef.current };
   }, [lanes, commitLanes, pushHistory]);
+
+  // - a cell run with no kernel: open its section's kernel picker; a kernel picked there runs the cell
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { id, code, upstream } = (e as CustomEvent<{ id: string; code: string; upstream: boolean }>).detail;
+      const label = canvasRef.current.nodes.find(n => n.id === id)?.nodeLabel ?? 'this cell';
+      const lane = derivedLanesRef.current.find(l => l.memberIds.includes(id));
+      if (!lane) {
+        pendingRunRef.current = null;
+        vscodePostMessage({ type: 'showWarning', text: `Skena: ${label} has no kernel and is not in a section, so there is no section kernel to pick.` });
+        return;
+      }
+      pendingRunRef.current = { cellId: id, code, upstream, laneId: lane.id, wait: 'pick', afterSeq: 0 };
+      setKernelPick(p => ({ laneId: lane.id, seq: (p?.seq ?? 0) + 1 }));
+    };
+    window.addEventListener('skena:needKernel', handler);
+    return () => window.removeEventListener('skena:needKernel', handler);
+  }, []);
+
+  // - the picker closed with nothing picked: the run is dropped
+  const handleKernelPickClosed = useCallback((laneId: string) => {
+    const p = pendingRunRef.current;
+    if (p && p.laneId === laneId && p.wait === 'pick') pendingRunRef.current = null;
+  }, []);
+
+  // - the host wrote the save that binds the section's kernel: run the cell that asked
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { seq } = (e as CustomEvent<MsgCanvasSaved>).detail;
+      const p = pendingRunRef.current;
+      if (!p || p.wait !== 'save' || seq <= p.afterSeq) return;
+      pendingRunRef.current = null;
+      vscodePostMessage({ type: 'runCell', cellNodeId: p.cellId, code: p.code, upstream: p.upstream, sentAt: Date.now() });
+    };
+    window.addEventListener('skena:canvasSaved', handler);
+    return () => window.removeEventListener('skena:canvasSaved', handler);
+  }, []);
 
   const handleRenameLane = useCallback((id: string, title: string) => {
     const t = title.trim();
@@ -1691,6 +1734,9 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - the host picks the server/spec, creates the record, binds the lane and writes the file; the
   //   webview learns the result from kernelAdded
   const handleNewKernel = useCallback((laneId: string) => {
+    // - a new kernel from the picker a run opened: the host binds it, then the run goes (kernelAdded below)
+    const p = pendingRunRef.current;
+    if (p && p.laneId === laneId && p.wait === 'pick') pendingRunRef.current = { ...p, wait: 'added' };
     vscodePostMessage({ type: 'addKernel', forSection: laneId });
   }, []);
 
@@ -1711,6 +1757,12 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const { sectionId, kernel } = (e as CustomEvent<MsgKernelAdded>).detail;
       commitKernels([...kernelsRef.current, kernel]);
       commitLanes(lanesRef.current.map(l => (l.id === sectionId ? { ...l, kernelId: kernel.id } : l)));
+      // - the host's file already binds it, so the waiting run can go now
+      const p = pendingRunRef.current;
+      if (p && p.laneId === sectionId && p.wait === 'added') {
+        pendingRunRef.current = null;
+        vscodePostMessage({ type: 'runCell', cellNodeId: p.cellId, code: p.code, upstream: p.upstream, sentAt: Date.now() });
+      }
     };
     window.addEventListener('skena:kernelAdded', handler);
     return () => window.removeEventListener('skena:kernelAdded', handler);
@@ -5573,7 +5625,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       onFold={handleFoldLane} onRun={handleRunLane} onStop={handleStopLane} onReflow={handleReflowLane} onDelete={handleDeleteLane}
       onBindKernel={handleBindKernel} onRename={handleRenameLane} onNewSection={handleNewSectionClick}
       onNewKernel={handleNewKernel} onRemoveKernel={handleRemoveKernel} onKernelAction={handleKernelActionForLane}
-      onCopyReference={handleCopySectionReference} pickKernel={kernelPick} />
+      onCopyReference={handleCopySectionReference} pickKernel={kernelPick} onKernelPickClosed={handleKernelPickClosed} />
     <div ref={wrapperRef} style={{ flex: '1 1 auto', minWidth: 0, position: 'relative' }} onContextMenu={handleContextMenu}>
       <React.Profiler id="canvas" onRender={onCanvasRender}>
       <ReactFlow

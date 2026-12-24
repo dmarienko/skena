@@ -25,7 +25,7 @@ export function laneColor(lane: { kernelId?: string; index: number }, kernels: R
   return { color: kernelColor(k ? k.colorIndex : lane.index), kernel: k };
 }
 
-export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, runningIds, runningCells, onFold, onRun, onStop, onJump, onReflow, onDelete, onBindKernel, onRename, onNewSection, onNewKernel, onRemoveKernel, onKernelAction, onCopyReference, pickKernel }: {
+export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, runningIds, runningCells, onFold, onRun, onStop, onJump, onReflow, onDelete, onBindKernel, onRename, onNewSection, onNewKernel, onRemoveKernel, onKernelAction, onCopyReference, pickKernel, onKernelPickClosed }: {
   lanes: DerivedLane[];
   kernels: RailKernel[];
   selectedNodeId: string | null;
@@ -51,6 +51,8 @@ export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, ru
   onCopyReference: (laneId: string) => void;
   /** - Alt+X 0: open this section's kernel picker, keys on; a new seq opens it again */
   pickKernel: { laneId: string; seq: number } | null;
+  /** - a section's kernel picker closed, picked from or not */
+  onKernelPickClosed?: (laneId: string) => void;
 }): JSX.Element {
   const ty = useStore(s => s.transform[1]);
   const zoom = useStore(s => s.transform[2]);
@@ -69,6 +71,14 @@ export function SectionRail({ lanes, kernels, selectedNodeId, selectedBandId, ru
     | null
   >(null);
   const closePop = useCallback(() => setPop(null), []);
+  // - tell the canvas when a kernel picker goes away, however it went
+  const openPickRef = useRef<string | null>(null);
+  useEffect(() => {
+    const now = pop?.kind === 'kernel' ? pop.laneId : null;
+    const was = openPickRef.current;
+    openPickRef.current = now;
+    if (was !== null && was !== now) onKernelPickClosed?.(was);
+  }, [pop, onKernelPickClosed]);
   // - a second click on the same anchor closes the popover instead of reopening it
   const openKernel = useCallback((id: string, anchor: DOMRect) => setPop(p => (p?.kind === 'kernel' && p.laneId === id ? null : { kind: 'kernel', laneId: id, anchor })), []);
   const openTitle = useCallback((id: string, anchor: DOMRect) => setPop(p => (p?.kind === 'title' && p.laneId === id ? null : { kind: 'title', laneId: id, anchor })), []);

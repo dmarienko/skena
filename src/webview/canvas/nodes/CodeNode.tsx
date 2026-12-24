@@ -259,7 +259,8 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
 
   // - upstream: the cells feeding this one run first when their status is not ok (Alt+Shift+J in the editor)
   const run = useCallback((upstream = false) => {
-    if (!bound) return;
+    // - no kernel: the canvas opens the section's kernel picker and runs the cell once one is bound
+    if (!bound) { window.dispatchEvent(new CustomEvent('skena:needKernel', { detail: { id, code, upstream } })); return; }
     vscodePostMessage({ type: 'runCell', cellNodeId: id, code, upstream, sentAt: Date.now() });
   }, [bound, id, code]);
 
