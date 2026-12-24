@@ -90,7 +90,7 @@ import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
-import { codeRowsFor, colsFor, convertToMosaic, FIT_MAX_ROWS, isMosaic, mosaicInsertAfter, mosaicSlot, mosaicStep, nearestCols, nearestRows, NODEREF_STRIP_H, OUTPUT_MAX_COLS, PITCH_Y, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
+import { codeRowsFor, colsFor, convertToMosaic, FIT_MAX_ROWS, isMosaic, mosaicInsertAfter, mosaicSlot, mosaicStep, nearestCols, nearestRows, NODEREF_STRIP_H, OUTPUT_MAX_COLS, PITCH_Y, rowOf, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
 import { useLaneFit, flowGeom } from '../rail/useLaneFit';
@@ -4067,7 +4067,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
             for (const id of cells) {
               const around = engineNodesOf({ nodeId: id });
               const cn = canvasRef.current.nodes.find(n => n.id === id);
-              const p = around && cn && mosaicStep(around, id, key);
+              const lane = derivedLanesRef.current.find(l => l.memberIds.includes(id));
+              const p = around && cn && mosaicStep(around, id, key, lane ? rowOf(lane.y) : 0);
               if (cn && p) { from.set(id, { x: cn.x, y: cn.y }); to.set(id, p); }
             }
             if (to.size === 0) return;

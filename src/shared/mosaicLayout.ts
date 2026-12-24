@@ -201,10 +201,11 @@ export function mosaicOutput(nodes: EngineNode[], codeId: string, existing?: { w
 
 /**
  * Shift+hjkl on a pinned node: the point to move it to before re-stacking. J/K: past the member below /
- * onto the member above, so the two swap; H/L: the previous / next column, on its row. Null when there is
- * nothing to swap with or no column that way. An output stands for its code cell.
+ * onto the member above, so the two swap; K on a column's top member: one row up, the column following,
+ * down to `topRow` (the section's first row); H/L: the previous / next column, on its row. Null when there
+ * is nothing to swap with or no row or column that way. An output stands for its code cell.
  */
-export function mosaicStep(nodes: EngineNode[], fromId: string, key: 'H' | 'J' | 'K' | 'L'): { x: number; y: number } | null {
+export function mosaicStep(nodes: EngineNode[], fromId: string, key: 'H' | 'J' | 'K' | 'L', topRow = 0): { x: number; y: number } | null {
   const owners = ownersOf(nodes);
   const id = owners.get(fromId) ?? fromId;
   const n = nodes.find(q => q.id === id);
@@ -214,7 +215,7 @@ export function mosaicStep(nodes: EngineNode[], fromId: string, key: 'H' | 'J' |
   const i = column.findIndex(q => q.id === id);
   if (i < 0) return null;
   const other = column[key === 'J' ? i + 1 : i - 1];
-  if (!other) return null;
+  if (!other) return key === 'K' && rowOf(n.y) > topRow ? { x: n.x, y: (rowOf(n.y) - 1) * PITCH_Y } : null;
   return { x: n.x, y: (rowOf(other.y) + (key === 'J' ? 1 : 0)) * PITCH_Y };
 }
 

@@ -287,3 +287,14 @@ test('converting draws a node reference as a strip', () => {
   assert.deepEqual([d.width, d.height], [766, 64]);
   assert.equal(t.y - d.y, 240);
 });
+
+test('Shift+K on the top node of a column steps the column up one row, as far as the section\'s first row', () => {
+  // - a section whose first row is 19; the column starts on row 20, a 2-row cell with one under it
+  const nodes = [box('M1', 'file', 0, 19, 1, 5), box('E12', 'code', 5, 20, 1, 2), box('E13', 'code', 5, 22)];
+  const p = mosaicStep(nodes, 'E12', 'K', 19);
+  assert.deepEqual(p, { x: 5 * P, y: 19 * R });
+  const moved = nodes.map(n => (n.id === 'E12' ? { ...n, ...p } : n));
+  const after = apply(moved, mosaicSection(moved, { moverIds: ['E12'], draggedFrom: new Map([['E12', { x: 5 * P, y: 20 * R }]]) }));
+  assert.deepEqual(['M1', 'E12', 'E13'].map(id => cell(after, id)[1]), [19, 19, 21]);
+  assert.equal(mosaicStep(after, 'E12', 'K', 19), null);
+});
