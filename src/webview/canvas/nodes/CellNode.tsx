@@ -126,7 +126,9 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   //   visible — but only if the user is already near the bottom (don't yank them back if they
   //   scrolled up to read earlier output).
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  useContentSizeReport(id, scrollRef, node.content, figureH ?? (node.format === 'plotly' || framed));
+  // - a chart showing its error line instead (PlotlyRenderer) is sized by that line, like any content
+  const [chartFailed, setChartFailed] = useState(false);
+  useContentSizeReport(id, scrollRef, node.content, chartFailed && node.format === 'plotly' ? false : figureH ?? (node.format === 'plotly' || framed));
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -168,7 +170,7 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
         {node.format === 'image'    && <img src={node.content} alt="cell" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />}
         {inlineHtml                 && <div ref={textRef} className={selecting ? `skena-cell-html ${TEXT_CLASS}` : 'skena-cell-html'} {...textProps} dangerouslySetInnerHTML={{ __html: htmlContent }} />}
         {framed                     && <HtmlFrame html={node.content} title={node.nodeLabel ?? id} nodeId={id} state={node.state} />}
-        {node.format === 'plotly'   && <PlotlyRenderer figure={figure} />}
+        {node.format === 'plotly'   && <PlotlyRenderer figure={figure} onFailed={setChartFailed} />}
       </ScrollableContent>
     </div>
     <NodeBorder base={1.5} color={borderColor} borderStyle={borderStyle} />

@@ -15,8 +15,11 @@ export function parsePlotlyFigure(json: string): PlotlyFigure | null {
   } catch { return null; }
 }
 
-/** - from its JSON, or from a figure the caller parsed already (CellNode reads its layout too) */
-export function PlotlyRenderer({ json, figure }: { json: string; figure?: undefined } | { json?: undefined; figure: PlotlyFigure | null }): JSX.Element {
+/**
+ * - from its JSON, or from a figure the caller parsed already (CellNode reads its layout too). `onFailed`
+ *   hears whether it shows an error (plotly did not load, the figure is invalid) in place of the chart
+ */
+export function PlotlyRenderer({ json, figure, onFailed }: ({ json: string; figure?: undefined } | { json?: undefined; figure: PlotlyFigure | null }) & { onFailed?: (failed: boolean) => void }): JSX.Element {
   const elRef = useRef<HTMLDivElement>(null);
   const [error, setError]     = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -46,6 +49,9 @@ export function PlotlyRenderer({ json, figure }: { json: string; figure?: undefi
     };
   }, [fig]);
 
+  const failed = error !== null;
+  useEffect(() => { onFailed?.(failed); }, [failed, onFailed]);
+
   // - keep the chart sized to the (resizable) node
   useEffect(() => {
     const el = elRef.current;
@@ -61,7 +67,7 @@ export function PlotlyRenderer({ json, figure }: { json: string; figure?: undefi
   // - error/loading are overlays, never an early return: the plot div must stay mounted so elRef
   //   remains valid and the effect can re-plot once a later valid json arrives
   return (
-    <div className="skena-plotly nowheel nodrag" style={{ width: '100%', height: '100%', position: 'relative' }}>
+    <div className={`skena-plotly${failed ? ' skena-plotly--failed' : ''} nowheel nodrag`} style={{ width: '100%', height: '100%', position: 'relative' }}>
       {error && (
         <div className="skena-error" style={{ position: 'absolute', inset: 0, padding: 8, fontSize: 11, background: 'var(--vscode-editor-background)' }}>
           Plotly: {error}

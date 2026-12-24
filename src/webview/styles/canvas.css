@@ -541,6 +541,11 @@ body.vscode-dark, body.vscode-high-contrast {
      every focus change. Only these cells: a layer for every node overruns Chromium's layer budget */
 .skena-cell--figure { will-change: transform; }
 
+/* - on a mosaic canvas a chart that shows its error line (PlotlyRenderer) is only as tall as that line, so
+     the output's measured content (contentSize.ts) is the line; elsewhere the error still covers the box */
+:root[data-skena-mosaic] .skena-plotly--failed { height: auto !important; }
+:root[data-skena-mosaic] .skena-plotly--failed > .skena-error { position: static !important; }
+
 /* - far out (zoom level minimal, below 0.3) a knowledge or text node is its own compositing layer too: a
      pan moves its cached picture instead of repainting its markdown and math, which at this zoom is
      unreadable anyway. Not nearer in: a layer keeps the scale it was rastered at, and text read close
