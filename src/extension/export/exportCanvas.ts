@@ -12,6 +12,7 @@ import { exportLayout, pageBox } from '../../shared/exportLayout';
 import { extractFrontmatter, filenameFromUri } from '../../shared/fileHeader';
 import { codeTokenizer } from '../../webview/canvas/codeCellShiki';
 import { parseNotebook } from '../notebook-parser';
+import { routeMetricOf } from '../../shared/edgeRouting';
 import { exportEdges } from './edges';
 import { codeCellHtml } from './codeHtml';
 import { escapeHtml, staticHtml } from './html';
@@ -85,7 +86,7 @@ export async function exportCanvasHtml(canvasPath: string, deps: ExportDeps): Pr
   const parsed = (raw ? JSON.parse(raw) : {}) as Partial<CanvasData>;
   const canvas: CanvasData = { ...(parsed as CanvasData), nodes: parsed.nodes ?? [], edges: parsed.edges ?? [] };
   const layout = exportLayout(canvas, Date.now());
-  const edges = exportEdges(layout);
+  const edges = exportEdges(layout, routeMetricOf(canvas));
   const box = pageBox(layout, edges.flatMap(e => [...e.points, e.labelAt]));
   const { hl, codeTheme } = await exportHighlighter(deps.codeTheme);
   const factors = deps.mdTheme === 'factors';

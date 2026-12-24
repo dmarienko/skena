@@ -1,8 +1,9 @@
-// - run: npx esbuild src/shared/exportLayout.ts --bundle --format=esm --outfile=tests/.build/exportLayout.mjs && npx esbuild src/extension/export/edges.ts --bundle --format=esm --outfile=tests/.build/exportEdges.mjs && node --test tests/export-edges.mjs
+// - run: npx esbuild src/shared/exportLayout.ts --bundle --format=esm --outfile=tests/.build/exportLayout.mjs && npx esbuild src/extension/export/edges.ts --bundle --format=esm --outfile=tests/.build/exportEdges.mjs && npx esbuild src/shared/edgeRouting.ts --bundle --format=esm --outfile=tests/.build/edgeRouting.mjs && node --test tests/export-edges.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { exportLayout } from './.build/exportLayout.mjs';
 import { EDGE_WIDTH, exportEdges } from './.build/exportEdges.mjs';
+import { routeMetricOf } from './.build/edgeRouting.mjs';
 
 const box = (id, type, x, y, extra = {}) => ({ id, type, x, y, width: 700, height: 300, ...extra });
 const one = (canvas, id) => exportEdges(exportLayout(canvas, 0)).find(e => e.id === id);
@@ -90,4 +91,25 @@ test('6. a colour from the file that is not a colour is not used: the node colou
   const all = Object.fromEntries(exportEdges(exportLayout(canvas, 0)).map(e => [e.id, e]));
   assert.equal(all.bad.color, '#1f96bd');
   assert.equal(all.good.color, '#e0de71');
+});
+
+test('7. on a mosaic canvas the export routes edges in the 24 px gaps, around the nodes between their ends', () => {
+  const cell = (id, type, x, y, extra = {}) => ({ id, type, x, y, width: 766, height: 216, ...extra });
+  const canvas = {
+    nodes: [
+      cell('E1', 'code', 0, 0, { code: 'a', outputNodeId: 'O1' }), cell('O1', 'cell', 790, 0, { format: 'markdown', content: 'x' }),
+      cell('E2', 'code', 0, 240, { code: 'b', outputNodeId: 'O2' }), cell('O2', 'cell', 790, 240, { format: 'markdown', content: 'y' }),
+      cell('N1', 'text', 1580, 0, { text: 'n' }),
+    ],
+    edges: [{ id: 'e', fromNode: 'E1', fromSide: 'right', toNode: 'N1', toSide: 'left' }],
+    metadata: { layout: 'mosaic', sectionSpacing: 'mosaic', sections: [{ id: 's0', y: 0, createdAt: 0 }] },
+  };
+  const e = exportEdges(exportLayout(canvas, 0), routeMetricOf(canvas)).find(x => x.id === 'e');
+  const inside = (n, [x1, y1], [x2, y2]) =>
+    Math.max(x1, x2) > n.x && Math.min(x1, x2) < n.x + n.width && Math.max(y1, y2) > n.y && Math.min(y1, y2) < n.y + n.height;
+  const others = canvas.nodes.filter(n => n.id !== 'E1' && n.id !== 'N1');
+  const crossed = others.filter(n => e.points.some((p, i) => i + 1 < e.points.length && inside(n, p, e.points[i + 1])));
+  assert.deepEqual(crossed.map(n => n.id), []);
+  // - it bends on the gap centre lines, 12 px from a border
+  assert.ok(e.points.some(([x]) => x === 778));
 });

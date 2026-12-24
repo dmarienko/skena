@@ -5,7 +5,7 @@
  * zoom 1. Pure.
  */
 
-import { borderPoint, facingSide, routeSection, sideOfHandle, type EdgeKind, type Point, type RoutedEdge, type RouteNode, type Side } from '../../shared/edgeRouting';
+import { borderPoint, facingSide, GRID_ROUTES, routeSection, sideOfHandle, type EdgeKind, type Point, type RoutedEdge, type RouteMetric, type RouteNode, type Side } from '../../shared/edgeRouting';
 import { ORTHOGONAL_CORNER_R, routeOrthogonal } from '../../shared/orthogonalRoute';
 import { edgeLabelPoint, waypointPath } from '../../shared/edgePath';
 import { CANVAS_COLORS } from '../../shared/constants';
@@ -46,7 +46,8 @@ const toRouteNode = (n: CanvasNode): RouteNode => ({
   outputNodeId: (n as { outputNodeId?: string }).outputNodeId,
 });
 
-export function exportEdges(layout: Pick<ExportLayout, 'nodes' | 'edges' | 'lanes'>): ExportEdge[] {
+// - `metric`: the gap the canvas leaves between nodes (routeMetricOf), as the canvas view routes it
+export function exportEdges(layout: Pick<ExportLayout, 'nodes' | 'edges' | 'lanes'>, metric: RouteMetric = GRID_ROUTES): ExportEdge[] {
   const byId = new Map(layout.nodes.map(n => [n.id, n] as const));
   const routes = new Map<string, RoutedEdge>();
   for (const lane of layout.lanes) {
@@ -56,7 +57,7 @@ export function exportEdges(layout: Pick<ExportLayout, 'nodes' | 'edges' | 'lane
       .filter(e => member.has(e.fromNode) && member.has(e.toNode))
       .map(e => ({ id: e.id, source: e.fromNode, target: e.toNode, sourceSide: sideOfHandle(e.fromSide), targetSide: sideOfHandle(e.toSide) }));
     if (edges.length === 0) continue;
-    for (const r of routeSection(nodes.map(toRouteNode), edges)) routes.set(r.id, r);
+    for (const r of routeSection(nodes.map(toRouteNode), edges, {}, metric)) routes.set(r.id, r);
   }
   const rects = layout.nodes.map(n => ({ x: n.x, y: n.y, w: n.width, h: n.height }));
   return layout.edges.map(e => {
