@@ -398,6 +398,12 @@
           "markdownDescription": "The colour of the focused node's frame and glow, on the canvas and in the looking glass: any CSS colour (`#00a048`, `gold`, `rgb(255, 72, 72)`).",
           "scope": "window"
         },
+        "skena.mosaic.default": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "A new canvas starts with the mosaic layout: an empty canvas opened in the editor, a canvas made from moved nodes, and one an agent creates through the skena MCP server. A canvas the mosaic was turned on or off on keeps its choice. An agent's server outside the canvas chat reads this from the workspace `.vscode/settings.local.json` or `.vscode/settings.json` (default on).",
+          "scope": "window"
+        },
         "skena.nodePictures": {
           "type": "boolean",
           "default": true,

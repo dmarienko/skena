@@ -1,7 +1,7 @@
 // - run: npx esbuild src/shared/mosaicLayout.ts --bundle --format=esm --platform=node --outfile=tests/.build/mosaicLayout.mjs --log-level=error && node --test tests/mosaic-layout.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { PITCH_X, PITCH_Y, spanW, spanH, colsFor, rowsFor, nearestCols, nearestRows, colOf, rowOf, codeRowsFor, estimateCodeRows, isMosaic, mosaicSection, mosaicInsertAfter, mosaicSlot, mosaicOutput, mosaicStep, convertToMosaic, NODEREF_STRIP_H } from './.build/mosaicLayout.mjs';
+import { PITCH_X, PITCH_Y, spanW, spanH, colsFor, rowsFor, nearestCols, nearestRows, colOf, rowOf, codeRowsFor, estimateCodeRows, isMosaic, mosaicSection, mosaicInsertAfter, mosaicSlot, mosaicOutput, mosaicStep, convertToMosaic, NODEREF_STRIP_H, startMosaic } from './.build/mosaicLayout.mjs';
 
 test('cell corners are 790 px across and 240 px down; n cells span n cells and n-1 gaps', () => {
   assert.equal(PITCH_X, 790);
@@ -297,4 +297,14 @@ test('Shift+K on the top node of a column steps the column up one row, as far as
   const after = apply(moved, mosaicSection(moved, { moverIds: ['E12'], draggedFrom: new Map([['E12', { x: 5 * P, y: 20 * R }]]) }));
   assert.deepEqual(['M1', 'E12', 'E13'].map(id => cell(after, id)[1]), [19, 19, 21]);
   assert.equal(mosaicStep(after, 'E12', 'K', 19), null);
+});
+
+test('a new canvas starts with the mosaic: an empty one with no flags gets both; one with nodes, or turned on or off before, does not change', () => {
+  const on = startMosaic({ nodes: [], edges: [] });
+  assert.equal(on.metadata.layout, 'mosaic');
+  assert.equal(on.metadata.sectionSpacing, 'mosaic');
+  const withNode = { nodes: [box('N1', 'text', 0, 0)], edges: [] };
+  assert.equal(startMosaic(withNode), withNode);
+  const turnedOff = { nodes: [], edges: [], metadata: { sectionSpacing: 'mosaic' } };
+  assert.equal(startMosaic(turnedOff), turnedOff);
 });

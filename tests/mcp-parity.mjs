@@ -60,7 +60,8 @@ const deriveMembers = d => {
 };
 
 before(async () => {
-  srv = await startServer(REPO, { ...process.env, SKENA_JUPYTER_KERNELS: SERVERS, SKENA_RUN_IPC: '' });
+  // - plain canvases unless a test asks: skena.mosaic.default is on when nothing sets it
+  srv = await startServer(REPO, { ...process.env, SKENA_JUPYTER_KERNELS: SERVERS, SKENA_RUN_IPC: '', SKENA_MOSAIC_DEFAULT: '0' });
 });
 after(() => srv?.stop());
 
@@ -960,7 +961,7 @@ test('a group already in the file is kept as it is through a write, in no sectio
 // - the environment of an agent that starts the server from the workspace .mcp.json: no list from the
 //   AI companion, and no Jupyter variables unless a test sets them
 const bareEnv = extra => {
-  const env = { ...process.env, SKENA_RUN_IPC: '', ...extra };
+  const env = { ...process.env, SKENA_RUN_IPC: '', SKENA_MOSAIC_DEFAULT: '0', ...extra };
   for (const k of ['SKENA_JUPYTER_KERNELS', 'JUPYTER_SERVER_URL', 'JUPYTER_API_TOKEN']) if (!(k in extra)) delete env[k];
   return env;
 };
@@ -1067,4 +1068,31 @@ test('kernel servers: with none found, canvas_run_cell and canvas_add_kernel say
     const add = await s.call('canvas_add_kernel', { canvasPath: p, server: 'hub', start: false });
     assert.ok(add.startsWith(`error: unknown server hub — no Jupyter servers configured; looked in: ${looked}`), add);
   } finally { s.stop(); }
+});
+
+test('skena.mosaic.default: a canvas the server creates starts on the mosaic unless the setting or SKENA_MOSAIC_DEFAULT turns it off', async () => {
+  const flags = p => { const m = JSON.parse(readFileSync(p, 'utf-8')).metadata ?? {}; return [m.layout ?? null, m.sectionSpacing ?? null]; };
+  const env = bareEnv({});
+  delete env.SKENA_MOSAIC_DEFAULT;
+  const on = await startServer(NOWHERE, env);
+  try {
+    const a = join(NOWHERE, 'mosaic-on.cvs.json');
+    await on.call('canvas_create', { canvasPath: a });
+    assert.deepEqual(flags(a), ['mosaic', 'mosaic']);
+    // - created by its first node: on the mosaic too, so the node gets a mosaic size
+    const b = join(NOWHERE, 'mosaic-first-node.cvs.json');
+    await on.call('canvas_add_node', { canvasPath: b, type: 'text', content: 'x' });
+    assert.deepEqual(flags(b), ['mosaic', 'mosaic']);
+    // - the workspace setting off
+    const ws = workspace('mosaic-off', { 'settings.json': '{ "skena.mosaic.default": false }' });
+    const c = join(ws, 'deep', 'er', 'plain.cvs.json');
+    await on.call('canvas_create', { canvasPath: c });
+    assert.deepEqual(flags(c), [null, null]);
+  } finally { on.stop(); }
+  const off = await startServer(NOWHERE, bareEnv({ SKENA_MOSAIC_DEFAULT: '0' }));
+  try {
+    const d = join(NOWHERE, 'mosaic-env-off.cvs.json');
+    await off.call('canvas_create', { canvasPath: d });
+    assert.deepEqual(flags(d), [null, null]);
+  } finally { off.stop(); }
 });

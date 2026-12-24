@@ -24,6 +24,7 @@ import * as path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
 import type { ILLMClient, LLMMessage, LLMTool, LLMCallbacks, LLMContext, LLMUsage } from '../llm-client';
 import { loadKernelServers } from '../jupyter/manager';
+import { mosaicDefaultOn } from '../settings';
 import { runIpc } from '../run-ipc';
 import { hashPath } from '../ipcEndpoint';
 import { effortArgs } from '../../shared/aiEffort';
@@ -318,7 +319,7 @@ export class HarnessAdapter implements ILLMClient {
     // - pass the resolved Jupyter servers to the MCP process so canvas_run_cell can reach them,
     // - plus the run-ipc endpoint so an agent run streams live output back to the webview
     const kernels = loadKernelServers(canvasPath).servers;
-    const skenaEnv: Record<string, string> = { SKENA_JUPYTER_KERNELS: JSON.stringify(kernels) };
+    const skenaEnv: Record<string, string> = { SKENA_JUPYTER_KERNELS: JSON.stringify(kernels), SKENA_MOSAIC_DEFAULT: mosaicDefaultOn() ? '1' : '0' };
     const ipc = runIpc.endpointEnv();
     if (ipc) skenaEnv.SKENA_RUN_IPC = ipc;
     const servers: Record<string, unknown> = {

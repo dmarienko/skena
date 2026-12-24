@@ -28,7 +28,7 @@ import { VaultIndexer } from './vault-indexer';
 import { FileWatcher } from './file-watcher';
 import { parseNotebook } from './notebook-parser';
 import { renderMarkdownToHtml } from './markdown-html';
-import { getVaults, getKnowledgeServers, getKnowledgeRefreshAfterHours, getVimConfig, getCodeConfig, getMarkdownConfig, getLookingGlassConfig } from './settings';
+import { getVaults, getKnowledgeServers, getKnowledgeRefreshAfterHours, getVimConfig, getCodeConfig, getMarkdownConfig, getLookingGlassConfig, mosaicDefaultOn } from './settings';
 import { channelData, nodeChannel } from './nodeChannel';
 import { rebaseNodePaths, type NodeClipboard } from './nodeClipboard';
 import { KnowledgeService } from './knowledge/service';
@@ -97,7 +97,7 @@ import { MAX_FILE_FULL_BYTES, MAX_FILE_PREVIEW_BYTES, MAX_NOTEBOOK_BYTES, NODE_S
 import { normalizeCanvasToOrigin } from '../shared/bounds';
 import { migrateSections, memberCodeCellsInRunOrder, applyLaneFit, outputCellGeom, pinOutputToLane } from '../shared/sectionLanes';
 import { placeOutput, sectionEngineNodes, markKeepRowOnLoad, layoutAround } from '../shared/layoutEngine';
-import { isMosaic, mosaicOutput } from '../shared/mosaicLayout';
+import { convertToMosaic, isMosaic, mosaicOutput, startMosaic } from '../shared/mosaicLayout';
 import { addChatNote } from '../shared/chatNote';
 import { SectionRuns } from '../shared/sectionRuns';
 import { copyNode, ownedOutputId } from '../shared/outputLink';
@@ -127,7 +127,9 @@ const NEW_URL       = '__skena_new_url__';
  * a reload: a mark it holds and has not saved yet stays.
  */
 function openedCanvas(raw: CanvasData, was?: CanvasData): CanvasData {
-  const canvas = normalizeCanvasToOrigin(migrateSections(raw, Date.now()));
+  // - an empty canvas never put on or off the mosaic starts on it (skena.mosaic.default); the flags reach the file with the first save
+  const fresh = mosaicDefaultOn() ? startMosaic(raw) : raw;
+  const canvas = normalizeCanvasToOrigin(migrateSections(fresh, Date.now()));
   const held = new Map((was?.edges ?? []).filter(e => e.keepRow !== undefined).map(e => [e.id, e.keepRow] as const));
   const stored = held.size ? canvas.edges.map(e => (e.keepRow === undefined && held.has(e.id) ? { ...e, keepRow: held.get(e.id) } : e)) : canvas.edges;
   const edges = markKeepRowOnLoad(canvas.nodes, canvas.metadata?.sections ?? [], stored, isMosaic(canvas));
@@ -1669,7 +1671,10 @@ export class SkenaEditorProvider implements vscode.CustomEditorProvider<SkenaDoc
     // - never over an existing canvas (one may appear after the name was checked): refused, nothing moves
     const newCanvasPath = path.join(canvasDir, filename);
     try {
-      await withCanvasLock(newCanvasPath, 'extension', () => createCanvasJson(newCanvasPath, JSON.stringify({ nodes: normalized, edges: msg.edges }, null, 2)));
+      const made: CanvasData = { nodes: normalized, edges: msg.edges };
+      // - skena.mosaic.default: the new canvas is converted, as the mosaic toggle would
+      const written = mosaicDefaultOn() ? convertToMosaic(made) : made;
+      await withCanvasLock(newCanvasPath, 'extension', () => createCanvasJson(newCanvasPath, JSON.stringify(written, null, 2)));
     } catch (e) {
       void vscode.window.showErrorMessage(`Skena: ${e instanceof Error ? e.message : String(e)}; nothing was moved.`);
       return;

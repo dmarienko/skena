@@ -18,6 +18,15 @@ export const OUTPUT_MAX_COLS = 3;
 
 export const isMosaic = (c: { metadata?: { layout?: string } } | undefined): boolean => c?.metadata?.layout === 'mosaic';
 
+/**
+ * A new canvas under skena.mosaic.default: one with no nodes on which the mosaic was never turned on or off
+ * gets both flags; any other canvas comes back as it is (the same object)
+ */
+export function startMosaic(c: CanvasData): CanvasData {
+  if (c.nodes.length > 0 || c.metadata?.layout !== undefined || c.metadata?.sectionSpacing !== undefined) return c;
+  return { ...c, metadata: { ...c.metadata, layout: 'mosaic', sectionSpacing: 'mosaic' } };
+}
+
 export const spanW = (cols: number): number => cols * MOSAIC.cellW + (cols - 1) * MOSAIC.gap;
 export const spanH = (rows: number): number => rows * MOSAIC.cellH + (rows - 1) * MOSAIC.gap;
 

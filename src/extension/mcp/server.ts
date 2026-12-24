@@ -49,7 +49,7 @@ import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
 import { markRunEnd, dropOutput } from '../../shared/runEnd';
-import { colsFor, estimateCodeRows, isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot, NODEREF_STRIP_H, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
+import { colsFor, estimateCodeRows, isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot, NODEREF_STRIP_H, rowsFor, spanH, spanW, startMosaic } from '../../shared/mosaicLayout';
 
 // - "port:token" from the host (SKENA_RUN_IPC) → the 127.0.0.1 relay for live agent-run output
 function parseRunIpc(raw: string | undefined): { port: number; token: string } | null {
@@ -248,12 +248,35 @@ async function writeCanvasLocked(fsPath: string, data: CanvasData): Promise<void
   }
 }
 
+/**
+ * skena.mosaic.default for a canvas this server creates: SKENA_MOSAIC_DEFAULT ('1' / '0', set when the canvas
+ * chat starts this server), else the key in .vscode/settings.local.json then settings.json of the nearest
+ * folder above the canvas with a .vscode directory, then of the one above the working directory; else on
+ */
+function mosaicDefaultFor(canvasPath: string): boolean {
+  const env = process.env.SKENA_MOSAIC_DEFAULT;
+  if (env === '1' || env === '0') return env === '1';
+  const dirs = [workspaceDirAbove(path.dirname(canvasPath)), workspaceDirAbove(process.cwd())]
+    .filter((d, i, all): d is string => d !== null && all.indexOf(d) === i);
+  for (const d of dirs) for (const f of ['settings.local.json', 'settings.json']) {
+    const v = readSettingsSync(path.join(d, '.vscode', f)).json?.['skena.mosaic.default'];
+    if (typeof v === 'boolean') return v;
+  }
+  return true;
+}
+
+// - a canvas this server creates: empty, on the mosaic when skena.mosaic.default is on
+const newCanvas = (canvasPath: string): CanvasData => {
+  const empty: CanvasData = { nodes: [], edges: [] };
+  return mosaicDefaultFor(canvasPath) ? startMosaic(empty) : empty;
+};
+
 // - read a canvas, or return an empty one if the file doesn't exist yet (create-on-first-write)
 async function readCanvasOrEmpty(fsPath: string): Promise<CanvasData> {
   try {
     return await readCanvas(fsPath);
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { nodes: [], edges: [] };
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return newCanvas(fsPath);
     throw e;
   }
 }
@@ -1236,7 +1259,7 @@ async function canvasCreate(args: Record<string, unknown>): Promise<string> {
     await fs.mkdir(path.dirname(p), { recursive: true });
     // - never over an existing canvas, not even one created after a check: the create itself refuses
     try {
-      await withCanvasLock(p, 'mcp', () => createCanvasJson(p, JSON.stringify({ nodes: [], edges: [] }, null, 2)));
+      await withCanvasLock(p, 'mcp', () => createCanvasJson(p, JSON.stringify(newCanvas(p), null, 2)));
     } catch (e) {
       if (e instanceof CanvasExists) return `Canvas already exists: ${p}`;
       throw e;

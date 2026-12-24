@@ -195,3 +195,8 @@ export function getMarkdownFonts(): MarkdownFonts {
   const skena = vscode.workspace.getConfiguration('skena');
   return { text: skena.get<string>('markdownFontFamily'), code: skena.get<string>('markdownCodeFontFamily'), size: skena.get<number>('markdownFontSize') };
 }
+
+/** - skena.mosaic.default: a new canvas starts with the mosaic layout */
+export function mosaicDefaultOn(): boolean {
+  return vscode.workspace.getConfiguration('skena.mosaic').get<boolean>('default') ?? true;
+}
