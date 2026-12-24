@@ -1414,6 +1414,22 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         : from;
       runEngine({ nodeId: grabbed }, { moverIds, draggedFrom: fromHere });
     }
+    if (!isMosaic(canvasRef.current)) return;
+    // - a section a node was dragged out of may have lost its first column, which must sit at x 0.
+    //   `lanes` still holds the section rows from before the loop, so a moved node's old y says which
+    //   section it left; lay that section out again, with no movers, unless a group above already did
+    const targetIds = new Set<string>();
+    for (const moverIds of groups.values()) {
+      const l = lanes.find(x => x.memberIds.includes(moverIds[0]));
+      if (l) targetIds.add(l.id);
+    }
+    const left = new Set<string>();
+    for (const [id, p] of from) {
+      if (!moved.has(id)) continue;
+      const l = lanes.find(x => p.y >= x.top && p.y < x.bottom);
+      if (l && !targetIds.has(l.id)) left.add(l.id);
+    }
+    for (const sectionId of left) runEngine({ sectionId });
   }, [runEngine]);
 
   /**

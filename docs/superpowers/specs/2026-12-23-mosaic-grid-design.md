@@ -68,6 +68,7 @@ Only on a canvas whose metadata has `layout: "mosaic"`.
   - drag: the drop snaps to a cell. A drop on a column's member x inserts the node there at the drop row; a
     drop in a column's output area starts a new column right after that column; a drop right of the last
     column starts a new column there;
+    the section the node was dragged out of is laid out again, so its first column stays at x 0;
   - Shift+j / Shift+k on a pinned node: it swaps places with the member below / above it in its column.
     Shift+h / Shift+l: it moves to the column on the left / right, at its row;
   - MCP tools: `canvas_add_node`, `canvas_update_node` and `canvas_layout` take x / y as a drop at that point
@@ -124,5 +125,3 @@ Only on a canvas whose metadata has `layout: "mosaic"`.
 - A folded section taking one row (240 px) is more than today's 100 px band; a folded LAST section is still drawn 100 px (`deriveLanes` uses its own pad).
 - Edges from a node's bottom to another column's top (today's "hanging" nodes that move down with a node) do not move anything on a mosaic canvas.
 - Every section's first column is at x 0 (decided by the user 2026-12-23): an emptied first column closes up.
-- A node dragged out of a section does not re-lay out the section it left (as today's engine): a column it headed
-  keeps its next node's row, and an emptied first column stays until that section is laid out again.
