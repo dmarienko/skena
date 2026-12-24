@@ -178,7 +178,7 @@ export async function exportCanvasHtml(canvasPath: string, deps: ExportDeps): Pr
       }
       case 'link': return { html: linkNodeHtml(n) };
       case 'portal': return { html: portalNodeHtml(n) };
-      case 'noderef': return { html: noderefNodeHtml(n) };
+      case 'noderef': return { html: noderefNodeHtml(n, isMosaic(canvas)) };
       case 'kernel': return { html: kernelNodeHtml(n) };
       case 'chat': return { html: chatNodeHtml(n) };
       default: return { html: '' };

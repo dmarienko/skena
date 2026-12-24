@@ -4,12 +4,15 @@
  * the referenced node, or unfolds the section and focuses its first node. The host resolves canvas#label.
  */
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useContext } from 'react';
 import { NodeProps, Handle, Position, NodeResizer } from '@xyflow/react';
 import { NoderefNode } from '../../../shared/types';
 import { formatNodeRef } from '../../../shared/nodeRef';
-import { HANDLE_STYLE } from './nodeShared';
+import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, useZoomVars } from './nodeShared';
+import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
+import { MosaicContext } from '../MosaicContext';
+import { NODEREF_STRIP_H } from '../../../shared/mosaicLayout';
 
 function vscodePostMessage(msg: unknown) {
   (window as unknown as Record<string, { postMessage: (m: unknown) => void }>)['vscodeApi']?.postMessage(msg);
@@ -25,14 +28,42 @@ export function NoderefNodeComponent({ data, id, selected }: NodeProps): JSX.Ele
   const node = data as unknown as NoderefNode & { accentColor?: string };
   const borderColor = nodeBorderColor('noderef', node.accentColor);
   const base = canvasBasename(node.canvas);
+  const mosaic = useContext(MosaicContext);
+  const zoomVars = useZoomVars();
 
   const open = useCallback(() => {
     vscodePostMessage({ type: 'openFile', uri: formatNodeRef(node.canvas, node.label) });
   }, [node.canvas, node.label]);
 
-  return (
+  // - on the mosaic a cell is 766 x 216, so the diamond would stretch to it: a strip NODEREF_STRIP_H tall instead,
+  //   with a small diamond mark, the target and the title on one line
+  const strip = (
     <>
       <div
+        className={`skena-node ${ZOOM_WIDTH_CLASS}`}
+        onClick={open}
+        onDoubleClick={open}
+        title={`Open ${node.canvas} → ${node.label}`}
+        style={{
+          ...zoomVars,
+          border: `${baseBorderWidth(1.5)} solid ${borderColor}`, borderRadius: 6, height: '100%', overflow: 'hidden',
+          background: 'var(--vscode-editorWidget-background)', padding: `0 ${bandInsetPadding(22)}`,
+          display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer',
+        }}
+      >
+        <div style={{ width: 16, height: 16, flex: 'none', boxSizing: 'border-box', transform: 'rotate(45deg)', border: `2px solid ${borderColor}` }} />
+        <span style={{ fontSize: 20, fontWeight: 700, color: 'var(--vscode-foreground)', whiteSpace: 'nowrap' }}>{base} › {node.label}</span>
+        {node.title && (
+          <span style={{ fontSize: 15, opacity: 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{node.title}</span>
+        )}
+      </div>
+      <NodeBorder base={1.5} color={borderColor} />
+    </>
+  );
+
+  return (
+    <>
+      {mosaic ? strip : <div
         onClick={open}
         onDoubleClick={open}
         title={`Open ${node.canvas} → ${node.label}`}
@@ -76,9 +107,9 @@ export function NoderefNodeComponent({ data, id, selected }: NodeProps): JSX.Ele
             )}
           </div>
         </div>
-      </div>
+      </div>}
       <NodeResizer
-        minWidth={120} minHeight={80}
+        minWidth={120} minHeight={mosaic ? NODEREF_STRIP_H : 80} maxHeight={mosaic ? NODEREF_STRIP_H : undefined}
         isVisible={selected}
         onResizeEnd={(_, p) => window.dispatchEvent(new CustomEvent('skena:nodeResize', {
           detail: { id, x: Math.round(p.x), y: Math.round(p.y), width: Math.round(p.width), height: Math.round(p.height) },

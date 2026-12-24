@@ -1,7 +1,7 @@
 // - run: npx esbuild src/shared/mosaicLayout.ts --bundle --format=esm --platform=node --outfile=tests/.build/mosaicLayout.mjs --log-level=error && node --test tests/mosaic-layout.mjs
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { PITCH_X, PITCH_Y, spanW, spanH, colsFor, rowsFor, nearestCols, nearestRows, colOf, rowOf, codeRowsFor, estimateCodeRows, isMosaic, mosaicSection, mosaicInsertAfter, mosaicSlot, mosaicOutput, mosaicStep, convertToMosaic } from './.build/mosaicLayout.mjs';
+import { PITCH_X, PITCH_Y, spanW, spanH, colsFor, rowsFor, nearestCols, nearestRows, colOf, rowOf, codeRowsFor, estimateCodeRows, isMosaic, mosaicSection, mosaicInsertAfter, mosaicSlot, mosaicOutput, mosaicStep, convertToMosaic, NODEREF_STRIP_H } from './.build/mosaicLayout.mjs';
 
 test('cell corners are 790 px across and 240 px down; n cells span n cells and n-1 gaps', () => {
   assert.equal(PITCH_X, 790);
@@ -262,4 +262,28 @@ test('converting again keeps a hand size, in whole cells and past the auto-fit c
   });
   assert.deepEqual(geom(c, 'E1').slice(2), [766, spanH(4)]);
   assert.deepEqual(geom(c, 'N1').slice(2), [766, spanH(7)]);
+});
+
+test('a node reference is a strip: one cell wide, 64 px tall at the top of its cell, and it holds one row', () => {
+  const nodes = [
+    box('D1', 'noderef', 0, 0, 1, 2, { handSized: true }),
+    box('N1', 'text', 0, 3),
+  ];
+  const after = apply(nodes, mosaicSection(nodes));
+  const d = after.find(n => n.id === 'D1');
+  assert.equal(NODEREF_STRIP_H, 64);
+  assert.deepEqual([d.x, d.y, d.w, d.h], [0, 0, 766, 64]);
+  assert.deepEqual(cell(after, 'N1'), [0, 1, 1, 1]);
+  assert.deepEqual(mosaicSection(after), {});
+});
+
+test('converting draws a node reference as a strip', () => {
+  const canvas = { nodes: [
+    { id: 'D1', type: 'noderef', canvas: 'a.canvas', label: 'N13', x: 0, y: 0, width: 200, height: 120 },
+    { id: 'N1', type: 'text', text: 'x', x: 0, y: 200, width: 400, height: 200 },
+  ], edges: [] };
+  const out = convertToMosaic(canvas);
+  const d = out.nodes.find(n => n.id === 'D1'), t = out.nodes.find(n => n.id === 'N1');
+  assert.deepEqual([d.width, d.height], [766, 64]);
+  assert.equal(t.y - d.y, 240);
 });

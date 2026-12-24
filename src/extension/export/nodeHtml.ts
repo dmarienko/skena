@@ -166,9 +166,18 @@ export function portalNodeHtml(node: PortalNode): string {
   return placeNode(node, inner);
 }
 
-/** - a reference to a node in another canvas: the diamond with canvas › label */
-export function noderefNodeHtml(node: NoderefNode): string {
+/** - a reference to a node in another canvas: the diamond with canvas › label; on a mosaic canvas the strip
+ *  NoderefNode.tsx draws there, a diamond mark with the target and the title on one line */
+export function noderefNodeHtml(node: NoderefNode, mosaic = false): string {
   const border = borderOf(node);
+  if (mosaic) {
+    const strip = `<div style="height:100%;box-sizing:border-box;border:${NODE_BORDER}px solid ${border};border-radius:6px;overflow:hidden;background:var(--vscode-editorWidget-background, #202020);padding:0 22px;display:flex;align-items:center;gap:14px">`
+      + `<div style="width:16px;height:16px;flex:none;box-sizing:border-box;transform:rotate(45deg);border:2px solid ${border}"></div>`
+      + `<span style="font-size:20px;font-weight:700;white-space:nowrap">${escapeHtml(canvasBasename(node.canvas))} › ${escapeHtml(node.label ?? '')}</span>`
+      + (node.title ? `<span style="font-size:15px;opacity:0.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${escapeHtml(node.title)}</span>` : '')
+      + '</div>';
+    return placeNode(node, strip);
+  }
   const inner = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">'
     + `<polygon points="50,1 99,50 50,99 1,50" fill="var(--vscode-editorWidget-background, #202020)" stroke="${border}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`
     + '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 18px"><div>'

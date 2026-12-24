@@ -77,7 +77,7 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
   const members = input.filter(n => isMember(n, owners));
   if (members.length === 0) return {};
   const cols = (n: EngineNode) => colsFor(n.w);
-  const rows = (n: EngineNode) => rowsFor(n.h);
+  const rows = (n: EngineNode) => (n.type === 'noderef' ? 1 : rowsFor(n.h));
   const outputOf = (n: EngineNode) => { const id = outputIdOf.get(n.id); return id ? byId.get(id) : undefined; };
 
   const groups = new Map<number, EngineNode[]>();
@@ -123,7 +123,7 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
       if (i === 0) row = held ?? Math.min(rowOf(n.y), leftRow.get(key) ?? Infinity);
       else if (held !== undefined) row = Math.max(row, held);
       const r = rows(n);
-      put(n, start * PITCH_X, row * PITCH_Y, spanW(cols(n)), spanH(r));
+      put(n, start * PITCH_X, row * PITCH_Y, spanW(cols(n)), heightOf(n.type, r));
       rowAt.set(n.id, row);
       let taken = r;
       const o = outputOf(n);
@@ -220,10 +220,14 @@ export function mosaicStep(nodes: EngineNode[], fromId: string, key: 'H' | 'J' |
 
 const ONE_CELL = new Set(['link', 'noderef', 'portal']);
 
+// - a node reference holds one row of its column but is drawn this tall at the top of its cell
+export const NODEREF_STRIP_H = 64;
+const heightOf = (type: string, rows: number): number => (type === 'noderef' ? NODEREF_STRIP_H : spanH(rows));
+
 // - the size a node takes when a canvas is converted, in cells
 function convertedSize(n: CanvasNode, isOutput: boolean): { cols: number; rows: number } {
   // - a size set by hand on an earlier mosaic: its own, in whole cells, without the auto-fit caps
-  if (n.handSized === true) return { cols: colsFor(n.width), rows: rowsFor(n.height) };
+  if (n.handSized === true) return { cols: colsFor(n.width), rows: n.type === 'noderef' ? 1 : rowsFor(n.height) };
   if (n.type === 'code') return { cols: 1, rows: estimateCodeRows((n as { code?: string }).code ?? '') };
   if (isOutput) return { cols: colsFor(n.width, OUTPUT_MAX_COLS), rows: rowsFor(n.height, FIT_MAX_ROWS) };
   if (ONE_CELL.has(n.type)) return { cols: 1, rows: 1 };
@@ -285,7 +289,7 @@ export function convertToMosaic(canvas: CanvasData): CanvasData {
           }
         } else if (held !== undefined) row = Math.max(row, held);
         const s = sizes[i];
-        placed.set(n.id, { x: start * PITCH_X, y: (topRow + row) * PITCH_Y, width: spanW(s.cols), height: spanH(s.rows) });
+        placed.set(n.id, { x: start * PITCH_X, y: (topRow + row) * PITCH_Y, width: spanW(s.cols), height: heightOf(n.type, s.rows) });
         rowInSection.set(n.id, row);
         today.push({ id: n.id, y: n.y });
         let taken = s.rows;

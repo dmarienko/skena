@@ -140,3 +140,11 @@ test('an interactive html cell exports as its page in a sandboxed frame, started
   const plain = cellNodeHtml({ id: 'p', type: 'cell', format: 'html', content: '<b>x</b>', ...at }, null);
   assert.ok(!plain.includes('<iframe') && plain.includes('<b>x</b>'));
 });
+
+test('on a mosaic canvas a node reference exports as a strip: no stretched diamond, the target in 20 px and the title on the same line', () => {
+  const node = { id: 'r', type: 'noderef', canvas: 'x/other.canvas', label: 'N3', title: 'Methods', ...at, height: 64 };
+  const strip = noderefNodeHtml(node, true);
+  assert.ok(!strip.includes('<polygon'));
+  assert.ok(strip.includes('font-size:20px') && strip.includes('other › N3') && strip.includes('Methods'));
+  assert.ok(noderefNodeHtml(node).includes('<polygon'));
+});
