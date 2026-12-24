@@ -198,7 +198,7 @@ export function LabeledEdgeComponent({
     fontSize:     10,
     padding:      '2px 7px',
     borderRadius: 5,
-    background:   'var(--vscode-editor-background)',
+    background:   'var(--skena-canvas-pane)',
     border:       `1.5px solid ${edgeColor}`,
     color:        'var(--vscode-foreground)',
     pointerEvents: 'all',

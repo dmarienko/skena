@@ -48,7 +48,7 @@ import { ORIGIN_GUTTER, clampToOrigin, clampCameraToOrigin } from '../../shared/
 import { ensureLabels, assignLabel } from './nodeLabels';
 import { ZoomLevelProvider } from '../context/ZoomLevelContext';
 
-import { nextKernelColorIndex } from './palette';
+import { GRID_FINE, GRID_FINE_STEP, GRID_MAJOR, GRID_MAJOR_STEP, nextKernelColorIndex } from './palette';
 import { FileNodeComponent }  from './nodes/FileNode';
 import { TextNodeComponent }  from './nodes/TextNode';
 import { LinkNodeComponent }  from './nodes/LinkNode';
@@ -5615,7 +5615,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         multiSelectionKeyCode="Shift"
         elevateEdgesOnSelect
       >
-        <Background variant={BackgroundVariant.Dots} gap={GRID} size={1} color="var(--vscode-editorIndentGuide-background)" />
+        <Background id="grid-fine" variant={BackgroundVariant.Lines} gap={GRID_FINE_STEP} lineWidth={1} color={GRID_FINE} />
+        <Background id="grid-major" variant={BackgroundVariant.Lines} gap={GRID_MAJOR_STEP} lineWidth={1} color={GRID_MAJOR} />
         <SectionSeparators lanes={shownLanes} kernels={railKernels} selectedBandId={selectedBand} onUnfold={handleFoldLane} />
         <EdgeFollowHints shown={gShown} />
         <JumpTags shown={jumpShown} />

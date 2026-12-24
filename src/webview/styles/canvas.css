@@ -4,6 +4,7 @@
    - classes VS Code sets for its dark / high-contrast themes (the same check isDarkTheme()
    - in canvas/palette.ts makes in JS for the --sk-* variables). */
 :root {
+  --skena-canvas-pane: rgb(2, 5, 9);
   --skena-rail-bg: #f5f5f7;
   --skena-rail-border: #d1d1d6;
   /* - --skena-focus-ring: the focus frame's colour.
@@ -36,7 +37,10 @@ body.vscode-dark, body.vscode-high-contrast {
   --skena-mark-pin-fill: rgba(0, 30, 40, 0.9);
 }
 
-.react-flow__background { background: var(--vscode-editor-background); }
+.react-flow { background-color: var(--skena-canvas-pane); }
+/* - transparent so the two line grids stack; the pane colour sits on .react-flow, which stays
+   - painted while the grids are hidden during a pan/zoom */
+.react-flow__background { background: transparent; }
 .react-flow__minimap    { border-radius: 4px; overflow: hidden; }
 .react-flow__controls   { background: var(--vscode-sideBar-background); border: 1px solid var(--vscode-editorWidget-border); border-radius: 4px; }
 .react-flow__controls-button { background: transparent; color: var(--vscode-foreground); border-bottom: 1px solid var(--vscode-editorWidget-border); }

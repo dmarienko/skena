@@ -45,6 +45,14 @@ export function nodeBorderColor(type: string | undefined, accentColor?: string):
 // - the edge look of a mosaic canvas: nodes sit 24 px apart there, so an edge in the node's own border colour
 //   is lost beside the borders; width is the base before the zoom-invariant scaling
 export const MOSAIC_EDGE = { color: '#f0a830', width: 1.25, opacity: 0.8 };
+// - the canvas and the looking glass share these: a near-black pane, darker than the nodes' #252526,
+//   with cyan lines; the canvas pane colour itself is --skena-canvas-pane in styles/canvas.css
+export const PANE_FILL = 'rgb(2, 5, 9)';
+export const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
+export const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
+// - canvas grid steps in canvas px: 240 is one mosaic row (216 + 24 gap)
+export const GRID_FINE_STEP = 48;
+export const GRID_MAJOR_STEP = 240;
 export const CARD_CODE_BORDER = '#3fb27f';
 
 // ─── connection handles (the square ports on node edges) ────────────────────────

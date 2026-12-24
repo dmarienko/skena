@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { labelRest } from './jumpLabels';
 import { sharpSnapshot, snapshotOf } from './nodeSnapshots';
-import { nodeBorderColor } from './palette';
+import { GRID_FINE, GRID_MAJOR, PANE_FILL, nodeBorderColor } from './palette';
 import { glassSettings } from './glassSettings';
 import type { GlassRect } from './glassLayout';
 
@@ -25,9 +25,6 @@ export interface GlassShown {
   typed: string;
 }
 
-const PANE_FILL = 'rgb(2, 5, 9)';
-const GRID_FINE = 'rgba(0, 200, 255, 0.045)';
-const GRID_MAJOR = 'rgba(0, 200, 255, 0.09)';
 const NEXT_LINE = 'rgba(64, 255, 150, 0.95)';
 const EDGE_STROKE = 'rgba(0, 200, 255, 0.4)';
 /** - a node at least this big (pane px) gets the glowing frame with corner marks */
