@@ -22,6 +22,14 @@ export function usePlotlyParts(ref: RefObject<HTMLElement>, html: string): void 
     const root = ref.current;
     if (!root || !html.includes(PLOTLY_PART_CLASS)) return;
     const els = Array.from(root.querySelectorAll<HTMLElement>(`.${PLOTLY_PART_CLASS}`));
+    const figs = els.map(figureOf);
+    // - each placeholder takes its chart's height before plotly loads, so the output measures its full
+    //   height from the first frame (contentSize.ts)
+    els.forEach((el, k) => {
+      const fig = figs[k];
+      if (fig) Object.assign(el.style, { width: '100%', height: `${plotlyPartHeight(fig.layout)}px`, margin: '6px 0' });
+      else el.textContent = 'Plotly: invalid figure JSON';
+    });
     let cancelled = false;
     let plotly: Plotly | null = null;
     // - keep each chart sized to the (resizable) cell
@@ -30,17 +38,19 @@ export function usePlotlyParts(ref: RefObject<HTMLElement>, html: string): void 
       .then(P => {
         if (cancelled) return;
         plotly = P;
-        for (const el of els) {
-          const fig = figureOf(el);
-          if (!fig) { el.textContent = 'Plotly: invalid figure JSON'; continue; }
-          Object.assign(el.style, { width: '100%', height: `${plotlyPartHeight(fig.layout)}px`, margin: '6px 0' });
+        els.forEach((el, k) => {
+          const fig = figs[k];
+          if (!fig) return;
           void P.newPlot(el, fig.data, fig.layout ?? {}, { responsive: true, displaylogo: false });
           ro.observe(el);
-        }
+        });
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        for (const el of els) el.textContent = `Plotly: ${e instanceof Error ? e.message : String(e)}`;
+        for (const el of els) {
+          el.style.height = '';
+          el.textContent = `Plotly: ${e instanceof Error ? e.message : String(e)}`;
+        }
       });
     return () => {
       cancelled = true;

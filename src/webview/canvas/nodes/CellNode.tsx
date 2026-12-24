@@ -10,10 +10,10 @@ import { CellNode } from '../../../shared/types';
 import { capOutputHtml } from '../../../shared/outputCap';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
 import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
-import { PlotlyRenderer } from '../../renderers/PlotlyRenderer';
+import { PlotlyRenderer, parsePlotlyFigure } from '../../renderers/PlotlyRenderer';
 import { HtmlFrame } from '../../renderers/HtmlFrame';
 import { usePlotlyParts } from '../../renderers/usePlotlyParts';
-import { PLOTLY_PART_CLASS } from '../../../shared/plotlyParts';
+import { PLOTLY_PART_CLASS, plotlyLayoutHeight } from '../../../shared/plotlyParts';
 import { ScrollableContent } from '../../components/ScrollableContent';
 import { BAND_CLASS, HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandHeldScroller, bandInsetPadding, baseBorderWidth, useBandVars, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
@@ -118,12 +118,15 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   // - an html cell made to run its scripts (an MCP quiz): its own page in a sandboxed frame
   const framed = node.format === 'html' && node.interactive === true;
   const inlineHtml = node.format === 'html' && !framed;
+  const figure = useMemo(() => (node.format === 'plotly' ? parsePlotlyFigure(node.content) : null), [node.format, node.content]);
+  // - a chart fills its box unless its layout sets a height; then it is drawn at that height
+  const figureH = plotlyLayoutHeight(figure?.layout);
 
   // - auto-tail: when a live run grows the content, follow to the bottom so the latest output is
   //   visible — but only if the user is already near the bottom (don't yank them back if they
   //   scrolled up to read earlier output).
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  useContentSizeReport(id, scrollRef, node.content, node.format === 'plotly' || framed);
+  useContentSizeReport(id, scrollRef, node.content, figureH ?? (node.format === 'plotly' || framed));
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
@@ -165,7 +168,7 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
         {node.format === 'image'    && <img src={node.content} alt="cell" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />}
         {inlineHtml                 && <div ref={textRef} className={selecting ? `skena-cell-html ${TEXT_CLASS}` : 'skena-cell-html'} {...textProps} dangerouslySetInnerHTML={{ __html: htmlContent }} />}
         {framed                     && <HtmlFrame html={node.content} title={node.nodeLabel ?? id} nodeId={id} state={node.state} />}
-        {node.format === 'plotly'   && <PlotlyRenderer json={node.content} />}
+        {node.format === 'plotly'   && <PlotlyRenderer figure={figure} />}
       </ScrollableContent>
     </div>
     <NodeBorder base={1.5} color={borderColor} borderStyle={borderStyle} />

@@ -4,19 +4,24 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { loadPlotly } from './plotlyLoader';
 
-export function PlotlyRenderer({ json }: { json: string }): JSX.Element {
+export interface PlotlyFigure { data: unknown[]; layout?: { height?: unknown } & Record<string, unknown> }
+
+/** - a figure from its JSON; it needs a data array to count as one */
+export function parsePlotlyFigure(json: string): PlotlyFigure | null {
+  try {
+    const o = JSON.parse(json);
+    if (!o || typeof o !== 'object' || !Array.isArray(o.data)) return null;
+    return o as PlotlyFigure;
+  } catch { return null; }
+}
+
+/** - from its JSON, or from a figure the caller parsed already (CellNode reads its layout too) */
+export function PlotlyRenderer({ json, figure }: { json: string; figure?: undefined } | { json?: undefined; figure: PlotlyFigure | null }): JSX.Element {
   const elRef = useRef<HTMLDivElement>(null);
   const [error, setError]     = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // - parse once; require a data array to count as a figure
-  const fig = useMemo(() => {
-    try {
-      const o = JSON.parse(json);
-      if (!o || typeof o !== 'object' || !Array.isArray(o.data)) return null;
-      return o as { data: unknown[]; layout?: unknown };
-    } catch { return null; }
-  }, [json]);
+  const fig = useMemo(() => (json === undefined ? figure : parsePlotlyFigure(json)), [json, figure]);
 
   useEffect(() => {
     if (!fig) { setError('invalid figure JSON'); setLoading(false); return; }

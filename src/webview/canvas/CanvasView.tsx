@@ -4795,9 +4795,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       const id = d.id;
       const isOutput = canvasRef.current.nodes.some(o => o.type === 'code' && o.outputNodeId === id);
       if (!isOutput && !['text', 'file', 'knowledge'].includes(cur.type)) return;
-      // - a chart or a frame fills any box it gets, so it has no size of its own: one column, three rows
+      // - a chart or a frame fills any box it gets, so it has no size of its own: one column, three rows; a
+      //   chart whose layout sets its height takes the rows that height needs
       const width = d.fixed ? spanW(1) : isOutput ? spanW(colsFor(d.width, OUTPUT_MAX_COLS)) : cur.width;
-      const height = d.fixed ? spanH(3) : spanH(rowsFor(d.height, FIT_MAX_ROWS));
+      const height = d.height === undefined ? spanH(3) : spanH(rowsFor(d.height, FIT_MAX_ROWS));
       if (width === cur.width && height === cur.height) return;
       canvasRef.current = { ...canvasRef.current, nodes: canvasRef.current.nodes.map(n => n.id === id ? { ...n, width, height } : n) };
       setNodes(nds => nds.map(n => n.id === id ? { ...n, style: { ...n.style, width, height }, width, height } : n));

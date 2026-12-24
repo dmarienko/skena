@@ -10,6 +10,14 @@
   color: var(--vscode-foreground);
 }
 
+/* - in the nodes whose content contentSize.ts measures, the first and last blocks' margins stay inside the
+     markdown box instead of collapsing through it, so its height counts them. Nothing moves: the scroller
+     around it (overflow auto) already kept those margins inside itself */
+.react-flow__node-text .skena-markdown,
+.react-flow__node-knowledge .skena-markdown,
+.react-flow__node-file .skena-markdown,
+.react-flow__node-cell .skena-markdown { display: flow-root; }
+
 /*
  * NOTE: content-visibility:auto was removed here. Chromium keys its relevance off the
  * viewport, so panning the canvas (nodes move across the viewport via transform) toggled
