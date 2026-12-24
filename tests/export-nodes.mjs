@@ -141,10 +141,11 @@ test('an interactive html cell exports as its page in a sandboxed frame, started
   assert.ok(!plain.includes('<iframe') && plain.includes('<b>x</b>'));
 });
 
-test('on a mosaic canvas a node reference exports as a strip: no stretched diamond, the target in 20 px and the title on the same line', () => {
-  const node = { id: 'r', type: 'noderef', canvas: 'x/other.canvas', label: 'N3', title: 'Methods', ...at, height: 64 };
-  const strip = noderefNodeHtml(node, true);
+test('a node reference exports as a strip on any canvas: one line in a 64 px box, wrapped from the top in a taller one', () => {
+  const strip = noderefNodeHtml({ id: 'r', type: 'noderef', canvas: 'x/other.canvas', label: 'N3', title: 'Methods', ...at, height: 64 });
   assert.ok(!strip.includes('<polygon'));
   assert.ok(strip.includes('font-size:20px') && strip.includes('other › N3') && strip.includes('Methods'));
-  assert.ok(noderefNodeHtml(node).includes('<polygon'));
+  assert.ok(strip.includes('white-space:nowrap') && !strip.includes('align-items:flex-start'));
+  const tall = noderefNodeHtml({ id: 'r', type: 'noderef', canvas: 'x/other.canvas', label: 'N3', title: 'Methods', ...at, width: 200, height: 120 });
+  assert.ok(!tall.includes('<polygon') && tall.includes('align-items:flex-start') && !tall.includes('white-space:nowrap'));
 });

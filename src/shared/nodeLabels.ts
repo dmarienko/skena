@@ -14,7 +14,7 @@
  *   E  — code cells (editable, run on a kernel)
  *   A  — AI chat / agent nodes
  *   R  — portal references to other canvases
- *   D  — node references (diamond) to a node in another canvas
+ *   D  — node references (strips) to a node in another canvas
  *   W  — knowledge results fetched from a knowledge server
  *   F  — other file types
  *

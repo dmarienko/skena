@@ -90,7 +90,7 @@ import { fmtDateTime } from '../rail/RailSegment';
 import { parseNodeRef, refTitle } from '../../shared/nodeRef';
 import { allFolded, deriveLanes, fitLanes, groupIdsByLane, isGroup, laneHidingNode, sortLanes, insertLaneAt, parkFirstLaneAtOrigin, pinOutputToLane, pruneFoldedIds, sectionTargetHeight, laneMetricOf, unfoldLane, type DerivedLane, type SectionLane, type LaneGrowth } from '../../shared/sectionLanes';
 import { applyPatchesToCanvas, codeCellHeight, columnsOfDeleted as columnsOfDeletedIn, directionSlot, forkOf, hangingBelow, insertAfter, keepRowOf, layoutSection, reflowSection, ridersOf, sectionEngineNodes, sectionMembership, toEngineNodes, type EngineNode, type LayoutOpts, type Patches } from '../../shared/layoutEngine';
-import { codeRowsFor, colsFor, convertToMosaic, FIT_MAX_ROWS, isMosaic, mosaicInsertAfter, mosaicSlot, mosaicStep, nearestCols, nearestRows, OUTPUT_MAX_COLS, PITCH_Y, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
+import { codeRowsFor, colsFor, convertToMosaic, FIT_MAX_ROWS, isMosaic, mosaicInsertAfter, mosaicSlot, mosaicStep, nearestCols, nearestRows, NODEREF_STRIP_H, OUTPUT_MAX_COLS, PITCH_Y, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { copyNode, ownedOutputId } from '../../shared/outputLink';
 import { useLaneFit, flowGeom } from '../rail/useLaneFit';
@@ -5209,10 +5209,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - offsetIndex spreads same-tick batch inserts vertically (nodesRef can't see siblings yet)
   const insertPastedNode = useCallback((partial: { type: 'text'; text: string } | { type: 'link'; url: string } | { type: 'file'; file: string } | { type: 'noderef'; canvas: string; label: string; title?: string }, offsetIndex = 0) => {
     const focused = nodesRef.current.find(n => n.selected);
-    // - link nodes are compact (matches editor-provider link node size); noderef is a small diamond
+    // - link nodes are compact (matches editor-provider link node size); a node reference is a one-line strip
     const [nw, nh] = partial.type === 'link'
       ? (youtubeId(partial.url) ? [YOUTUBE_NODE.w, YOUTUBE_NODE.h] : [320, 80])
-      : partial.type === 'noderef' ? [200, 120] : [400, 300];
+      : partial.type === 'noderef' ? [400, NODEREF_STRIP_H] : [400, 300];
     let x: number, y: number;
     if (focused) {
       const cw = Number(focused.style?.width ?? 400);

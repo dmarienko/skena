@@ -24,7 +24,7 @@ export const DEFAULT_NODE_BORDER_BY_TYPE = {
   link:   '#247c06',                 // - link node — URL links
   chat:   '#a882ff',                 // - chat node — AI chat / agent terminal
   portal: '#53dfdd',                 // - portal node — link to another .canvas
-  noderef: '#c98af0',                // - node reference (diamond) to a node in another canvas
+  noderef: '#c98af0',                // - node reference (strip) to a node in another canvas
   code:   '#02542e',                 // - code node — editable code cell (Jupyter)
   kernel: '#4cc8a0',                 // - kernel node — live Jupyter kernel widget
   knowledge: '#3b9ad9',              // - knowledge node — cached text fetched from a knowledge server

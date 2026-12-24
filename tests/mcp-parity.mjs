@@ -846,9 +846,9 @@ test('canvas_follow resolves a vault:// portal through skena.vaults, as it does 
 
 // - the size the canvas UI gives a new node of each type: NODE_SIZE (text, file, link, portal),
 //   YOUTUBE_NODE for a link to a video, the pin's 480×320 (`addCellNode`) and the pasted reference's
-//   200×120 (`insertPastedNode`); this probe cannot import them, so they are written out
+//   400×64 strip (`insertPastedNode`); this probe cannot import them, so they are written out
 const UI_SIZE = {
-  text: [700, 300], file: [700, 700], link: [300, 100], youtube: [500, 320], portal: [200, 200], cell: [480, 320], noderef: [200, 120],
+  text: [700, 300], file: [700, 700], link: [300, 100], youtube: [500, 320], portal: [200, 200], cell: [480, 320], noderef: [400, 64],
 };
 
 test('canvas_add_node gives each type the size the canvas UI gives it, and snaps a supplied size', async () => {

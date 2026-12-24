@@ -110,7 +110,7 @@ export interface PortalNode extends CanvasNodeBase {
   label?: string;
 }
 
-/** Reference (diamond) to a labelled node or a section in another .canvas file */
+/** Reference (a strip with a diamond mark) to a labelled node or a section in another .canvas file */
 export interface NoderefNode extends CanvasNodeBase {
   type:   'noderef';
   /** - workspace-relative path to the target .canvas */

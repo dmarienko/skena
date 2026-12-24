@@ -16,6 +16,7 @@ import { escapeHtml } from './html';
 import { capOutputHtml } from '../../shared/outputCap';
 import { framePage } from '../../shared/frameState';
 import { plotlyPartFigures, plotlyPartHeight, replacePlotlyParts } from '../../shared/plotlyParts';
+import { NODEREF_STRIP_H } from '../../shared/mosaicLayout';
 import type { CellOutput, ParsedNotebook } from '../notebook-parser';
 
 /** - a node border of 1.5 px through the zoom-invariant scaler at zoom 1 (BORDER_WIDTH_SCALE 1.8) */
@@ -166,25 +167,19 @@ export function portalNodeHtml(node: PortalNode): string {
   return placeNode(node, inner);
 }
 
-/** - a reference to a node in another canvas: the diamond with canvas › label; on a mosaic canvas the strip
- *  NoderefNode.tsx draws there, a diamond mark with the target and the title on one line */
-export function noderefNodeHtml(node: NoderefNode, mosaic = false): string {
+/** - a reference to a node in another canvas, as NoderefNode.tsx draws it: a strip with a diamond mark, the target
+ *  and the title; on one line in a box NODEREF_STRIP_H tall or less, wrapped from the top in a taller one */
+export function noderefNodeHtml(node: NoderefNode): string {
   const border = borderOf(node);
-  if (mosaic) {
-    const strip = `<div style="height:100%;box-sizing:border-box;border:${NODE_BORDER}px solid ${border};border-radius:6px;overflow:hidden;background:var(--vscode-editorWidget-background, #202020);padding:0 22px;display:flex;align-items:center;gap:14px">`
-      + `<div style="width:16px;height:16px;flex:none;box-sizing:border-box;transform:rotate(45deg);border:2px solid ${border}"></div>`
-      + `<span style="font-size:20px;font-weight:700;white-space:nowrap">${escapeHtml(canvasBasename(node.canvas))} › ${escapeHtml(node.label ?? '')}</span>`
-      + (node.title ? `<span style="font-size:15px;opacity:0.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">${escapeHtml(node.title)}</span>` : '')
-      + '</div>';
-    return placeNode(node, strip);
-  }
-  const inner = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;overflow:visible">'
-    + `<polygon points="50,1 99,50 50,99 1,50" fill="var(--vscode-editorWidget-background, #202020)" stroke="${border}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`
-    + '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 18px"><div>'
-    + `<div style="font-size:12px;font-weight:700">${escapeHtml(canvasBasename(node.canvas))} › ${escapeHtml(node.label ?? '')}</div>`
-    + (node.title ? `<div style="font-size:10px;opacity:0.6;margin-top:2px">${escapeHtml(node.title)}</div>` : '')
+  const oneLine = node.height <= NODEREF_STRIP_H;
+  const ws = oneLine ? 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis' : 'overflow-wrap:break-word';
+  const strip = `<div style="height:100%;box-sizing:border-box;border:${NODE_BORDER}px solid ${border};border-radius:6px;overflow:hidden;background:var(--vscode-editorWidget-background, #202020);padding:${oneLine ? '0' : '8px'} 22px;display:flex;align-items:${oneLine ? 'center' : 'flex-start'};gap:14px">`
+    + `<div style="width:16px;height:16px;flex:none;box-sizing:border-box;transform:rotate(45deg);border:2px solid ${border}${oneLine ? '' : ';margin-top:6px'}"></div>`
+    + `<div style="min-width:0;display:flex;${oneLine ? 'align-items:center;gap:14px' : 'flex-direction:column;gap:2px'}">`
+    + `<span style="font-size:20px;line-height:1.25;font-weight:700;${ws}">${escapeHtml(canvasBasename(node.canvas))} › ${escapeHtml(node.label ?? '')}</span>`
+    + (node.title ? `<span style="font-size:15px;line-height:1.25;opacity:0.6;min-width:0;${ws}">${escapeHtml(node.title)}</span>` : '')
     + '</div></div>';
-  return placeNode(node, inner);
+  return placeNode(node, strip);
 }
 
 /** - a kernel node: its name and the ring with its label inside; the status light is off (no live kernel) */

@@ -49,7 +49,7 @@ import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
 import { markRunEnd, dropOutput } from '../../shared/runEnd';
-import { colsFor, estimateCodeRows, isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
+import { colsFor, estimateCodeRows, isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot, NODEREF_STRIP_H, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
 
 // - "port:token" from the host (SKENA_RUN_IPC) → the 127.0.0.1 relay for live agent-run output
 function parseRunIpc(raw: string | undefined): { port: number; token: string } | null {
@@ -451,7 +451,7 @@ function movedLabels(d: CanvasData, before: Map<string, string>, exclude: string
 // - no NODE_SIZE entry for these two: the webview's pin (`addCellNode`) and paste of a reference
 //   (`insertPastedNode`) write these numbers
 const CELL_SIZE    = { w: 480, h: 320 } as const;
-const NODEREF_SIZE = { w: 200, h: 120 } as const;
+const NODEREF_SIZE = { w: 400, h: NODEREF_STRIP_H } as const;
 
 // - the height a code cell with content gets (`codeCellHeight`), for the tool descriptions
 const CODE_HEIGHT_RANGE = `${CODE_MIN_H} to ${CODE_MAX_H} px in ${CODE_H_STEP} px steps`;

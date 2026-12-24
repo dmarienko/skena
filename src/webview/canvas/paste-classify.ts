@@ -112,7 +112,7 @@ export function classifyClipboard(input: ClipboardInput): PasteAction {
     if (plotly) return { kind: 'cell-plotly', json: plotly };
     if (isPythonFigureRepr(trimmed)) return { kind: 'figure-repr', text: input.text };
     if (isSingleLine(trimmed)) {
-      // - a canvas node reference (copied via `c,c` or hand-typed) → diamond node, not text
+      // - a canvas node reference (copied via `c,c` or hand-typed) → reference node, not text
       const ref = parseNodeRef(trimmed);
       if (ref) return { kind: 'noderef', canvas: ref.canvas, label: ref.label };
       if (isUrl(trimmed))  return { kind: 'link', url: trimmed };
