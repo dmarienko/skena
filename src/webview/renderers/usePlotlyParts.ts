@@ -23,6 +23,10 @@ export function usePlotlyParts(ref: RefObject<HTMLElement>, html: string): void 
     if (!root || !html.includes(PLOTLY_PART_CLASS)) return;
     const els = Array.from(root.querySelectorAll<HTMLElement>(`.${PLOTLY_PART_CLASS}`));
     const figs = els.map(figureOf);
+    // - the placeholders as they were before this run sized them: an error line takes that, and so does the
+    //   next run (React runs an effect twice in development, on the same placeholders)
+    const styles = els.map(el => el.getAttribute('style'));
+    const unsize = () => els.forEach((el, k) => { const s = styles[k]; if (s === null) el.removeAttribute('style'); else el.setAttribute('style', s); });
     // - each placeholder takes its chart's height before plotly loads, so the output measures its full
     //   height from the first frame (contentSize.ts)
     els.forEach((el, k) => {
@@ -47,15 +51,14 @@ export function usePlotlyParts(ref: RefObject<HTMLElement>, html: string): void 
       })
       .catch((e: unknown) => {
         if (cancelled) return;
-        for (const el of els) {
-          el.style.height = '';
-          el.textContent = `Plotly: ${e instanceof Error ? e.message : String(e)}`;
-        }
+        unsize();
+        for (const el of els) el.textContent = `Plotly: ${e instanceof Error ? e.message : String(e)}`;
       });
     return () => {
       cancelled = true;
       ro.disconnect();
       if (plotly) for (const el of els) plotly.purge(el);
+      unsize();
     };
   }, [ref, html]);
 }

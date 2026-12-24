@@ -118,9 +118,12 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   // - an html cell made to run its scripts (an MCP quiz): its own page in a sandboxed frame
   const framed = node.format === 'html' && node.interactive === true;
   const inlineHtml = node.format === 'html' && !framed;
-  const figure = useMemo(() => (node.format === 'plotly' ? parsePlotlyFigure(node.content) : null), [node.format, node.content]);
-  // - a chart fills its box unless its layout sets a height; then it is drawn at that height
-  const figureH = plotlyLayoutHeight(figure?.layout);
+  // - a chart fills its box unless its layout sets a height; then it is drawn at that height. Read here,
+  //   before PlotlyRenderer hands the figure to plotly
+  const [figure, figureH] = useMemo(() => {
+    const f = node.format === 'plotly' ? parsePlotlyFigure(node.content) : null;
+    return [f, plotlyLayoutHeight(f?.layout)] as const;
+  }, [node.format, node.content]);
 
   // - auto-tail: when a live run grows the content, follow to the bottom so the latest output is
   //   visible — but only if the user is already near the bottom (don't yank them back if they

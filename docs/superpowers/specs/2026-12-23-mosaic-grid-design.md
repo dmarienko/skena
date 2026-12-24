@@ -83,7 +83,8 @@ Only on a canvas whose metadata has `layout: "mosaic"`.
 - Turning it on converts the canvas once, as one undo step, section by section:
   1. columns as `deriveColumns` finds them, left to right in today's order;
   2. sizes: a code cell's rows from its line count; every other node the fewest rows and columns that hold
-     its current px size (caps as in section 1); auto-fit then corrects rows to the drawn content;
+     its current px size (caps as in section 1); auto-fit then corrects rows to the drawn content. A node
+     marked `handSized` (from an earlier time the mosaic was on) keeps its size in whole cells, without caps;
   3. each column's x: the previous column's x plus its width (section 2);
   4. rows by rule A; a fork column starts on its parent cell's row; any other column starts level with the
      already placed node whose y today is the nearest at or above its own first member (0 when none);

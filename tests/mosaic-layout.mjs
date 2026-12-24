@@ -251,3 +251,15 @@ test('converting holds a held node on its source\'s row also when it is not the 
   const s1 = c.nodes.map(n => ({ id: n.id, type: n.type, x: n.x, y: n.y, w: n.width, h: n.height, outputNodeId: n.outputNodeId }));
   assert.deepEqual(mosaicSection(s1, { riders: new Map([['N2', 'E2']]) }), {});
 });
+
+test('converting again keeps a hand size, in whole cells and past the auto-fit caps', () => {
+  const c = convertToMosaic({
+    nodes: [
+      { id: 'E1', type: 'code', x: 0, y: 0, width: 766, height: spanH(4), code: 'x = 1\n'.repeat(30), handSized: true },
+      { id: 'N1', type: 'text', x: 0, y: 2000, width: 766, height: spanH(7), text: 'note', handSized: true },
+    ],
+    edges: [], metadata: { sections: [{ id: 's1', y: 0, createdAt: 1 }] },
+  });
+  assert.deepEqual(geom(c, 'E1').slice(2), [766, spanH(4)]);
+  assert.deepEqual(geom(c, 'N1').slice(2), [766, spanH(7)]);
+});

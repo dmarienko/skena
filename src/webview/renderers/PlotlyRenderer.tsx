@@ -39,7 +39,9 @@ export function PlotlyRenderer({ json, figure, onFailed }: ({ json: string; figu
       .then(P => {
         if (cancelled || !el) return;
         plotly = P;
-        P.newPlot(el, fig.data, fig.layout ?? {}, { responsive: true, displaylogo: false });
+        // - a copy: plotly keeps the layout it is given and its resize deletes `height` from it, and the
+        //   caller's figure is memoized (CellNode reads that height on every render)
+        P.newPlot(el, fig.data, { ...(fig.layout ?? {}) }, { responsive: true, displaylogo: false });
         setLoading(false);
       })
       .catch((e: unknown) => { if (!cancelled) { setError(e instanceof Error ? e.message : String(e)); setLoading(false); } });

@@ -222,6 +222,8 @@ const ONE_CELL = new Set(['link', 'noderef', 'portal']);
 
 // - the size a node takes when a canvas is converted, in cells
 function convertedSize(n: CanvasNode, isOutput: boolean): { cols: number; rows: number } {
+  // - a size set by hand on an earlier mosaic: its own, in whole cells, without the auto-fit caps
+  if (n.handSized === true) return { cols: colsFor(n.width), rows: rowsFor(n.height) };
   if (n.type === 'code') return { cols: 1, rows: estimateCodeRows((n as { code?: string }).code ?? '') };
   if (isOutput) return { cols: colsFor(n.width, OUTPUT_MAX_COLS), rows: rowsFor(n.height, FIT_MAX_ROWS) };
   if (ONE_CELL.has(n.type)) return { cols: 1, rows: 1 };

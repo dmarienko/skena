@@ -29,7 +29,7 @@ import { assignLabel, ensureLabels } from '../../shared/nodeLabels';
 import { snapGrid } from '../../shared/grid';
 import { NODE_SIZE, OUTPUT_MAX_W, OUTPUT_MAX_H, CODE_MIN_H, CODE_MAX_H, CODE_H_STEP, MOSAIC } from '../../shared/constants';
 import { clampToOrigin } from '../../shared/bounds';
-import { applyLaneFit, deriveLanes, isGroup, outputCellGeom, pinOutputToLane, pruneFoldedIds, sectionByRef, insertLaneAt, foldLane, unfoldLane, sectionTargetHeight, laneMetricOf, parkFirstLaneAtOrigin, memberCodeCellsInRunOrder, type SectionLane } from '../../shared/sectionLanes';
+import { applyLaneFit, deriveLanes, isGroup, outputCellGeom, pinOutputToLane, pruneFoldedIds, sectionByRef, insertLaneAt, foldLane, unfoldLane, sectionTargetHeight, laneMetricOf, parkFirstLaneAtOrigin, memberCodeCellsInRunOrder, type DerivedLane, type SectionLane } from '../../shared/sectionLanes';
 import { resolveCellKernel, cellKernelView, kernelById, upstreamCellsForRun, resolveKernelCellsInCanvas, type KernelLike } from '../../shared/kernelBinding';
 import { layoutSection, reflowSection, insertAfter, forkOf, placeOutput, applyPatchesToCanvas, columnsOfDeleted, ridersOf, hangingBelow, sectionEngineNodes, sectionMembership, toEngineNodes, codeCellHeight, estimateCodeNeedPx, keepRowOf, markKeepRowOnLoad } from '../../shared/layoutEngine';
 import { pickKernelServers, unknownServerText, type KernelServerConfig, type KernelLookup, type SettingsRead } from '../jupyter/config';
@@ -418,6 +418,23 @@ function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string
   return own;
 }
 
+/**
+ * - mosaic canvas: the sections the moved nodes left, as hole entries for applyEngine (the mosaic layout
+ *   re-stacks the whole section and does not read `columnX`), so a section that lost its first column
+ *   starts at x 0 again. `lanesBefore` = the sections derived before the move, as the webview reads the
+ *   old y; a section a mover sits in now is laid out by the mover's job already.
+ */
+function sectionsLeft(d: CanvasData, lanesBefore: DerivedLane[], movers: string[], from: Map<string, { x: number; y: number }>): { sectionId: string; columnX: number }[] {
+  const now = deriveLanes(d.nodes, d.metadata?.sections ?? []);
+  const jobs = new Set(movers.map(id => now.find(l => l.memberIds.includes(id))?.id));
+  const left = new Map<string, number>();
+  for (const [, p] of from) {
+    const l = lanesBefore.find(x => p.y >= x.top && p.y < x.bottom);
+    if (l && !jobs.has(l.id) && !left.has(l.id)) left.set(l.id, p.x);
+  }
+  return [...left].map(([sectionId, columnX]) => ({ sectionId, columnX }));
+}
+
 // - x,y of every node, to diff a write against afterwards
 function geomOf(d: CanvasData): Map<string, string> {
   return new Map(d.nodes.map(n => [n.id, `${n.x},${n.y}`] as const));
@@ -766,7 +783,9 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
   //   edits; an explicit height still wins. `codeCellHeight` steps by 50, off the 100 grid; on a mosaic
   //   canvas the height is whole rows.
   const sized = type === 'code' && args.height === undefined && typeof args.content === 'string';
-  const fit   = sized ? (isMosaic(d) ? spanH(estimateCodeRows(args.content as string)) : codeCellHeight(estimateCodeNeedPx(args.content as string))) : (args.height !== undefined ? snapGrid(args.height as number) : dims.h);
+  // - on a mosaic canvas a note or a file starts one row tall; the webview's content fit gives it its rows
+  const startH = isMosaic(d) && (type === 'text' || type === 'file') ? spanH(1) : dims.h;
+  const fit   = sized ? (isMosaic(d) ? spanH(estimateCodeRows(args.content as string)) : codeCellHeight(estimateCodeNeedPx(args.content as string))) : (args.height !== undefined ? snapGrid(args.height as number) : startH);
   const h     = handSized ? spanH(rowsFor((args.height as number | undefined) ?? fit)) : fit;
 
   let placed: { x: number; y: number } | null = null;
@@ -945,12 +964,14 @@ async function canvasUpdateNode(args: Record<string, unknown>): Promise<string> 
   // - where the node sat before a move: on a mosaic canvas the move is a drop, as a drag is, so the column it
   //   left keeps its top row
   const from = isMosaic(d) && (args.x !== undefined || args.y !== undefined) ? new Map([[n.id, { x: n.x, y: n.y }]]) : undefined;
+  const lanesBefore = from ? deriveLanes(d.nodes, d.metadata?.sections ?? []) : [];
   d.nodes[idx] = updated;
   // - a move or a resize re-packs the node's column and bumps whatever it now really overlaps
   const geom = args.x !== undefined || args.y !== undefined || args.width !== undefined || args.height !== undefined || resized;
   // - a section too dense for the bump walk to clear is reported, not silently left overlapping
   const report: { capped?: boolean } = {};
-  const own  = geom ? applyEngine(d, [updated.id], [], report, undefined, [], [], from) : new Map<string, number>();
+  const holes = from ? sectionsLeft(d, lanesBefore, [updated.id], from) : [];
+  const own  = geom ? applyEngine(d, [updated.id], holes, report, undefined, [], [], from) : new Map<string, number>();
   Object.assign(d, applyLaneFit(d, Date.now(), own));   // - every write fits the sections
   const moved = geom ? movedLabels(d, before, [updated.id]) : [];
   await writeCanvas(p, d);
@@ -972,7 +993,8 @@ async function canvasAddKnowledge(args: Record<string, unknown>): Promise<string
   if (anchorRef !== undefined && !anchor) return `Node not found: ${anchorRef}`;
 
   const w = NODE_SIZE.knowledge.w;
-  const h = NODE_SIZE.knowledge.h;
+  // - on a mosaic canvas it starts one row tall; the webview's content fit gives it its rows
+  const h = isMosaic(d) ? spanH(1) : NODE_SIZE.knowledge.h;
   const server = (args.server as string | undefined) ?? '';
   const uri    = (args.uri    as string | undefined) ?? '';
 
@@ -1173,6 +1195,7 @@ async function canvasLayout(args: Record<string, unknown>): Promise<string> {
     const before = geomOf(d);
     // - where each moved node sat before the call: on a mosaic canvas a move is a drop, as a drag is
     const from = new Map<string, { x: number; y: number }>();
+    const lanesBefore = isMosaic(d) ? deriveLanes(d.nodes, d.metadata?.sections ?? []) : [];
     for (const it of items) {
       const n = findNode(d, it.ref as string);
       if (!n) { missing.push(String(it.ref)); continue; }
@@ -1196,7 +1219,8 @@ async function canvasLayout(args: Record<string, unknown>): Promise<string> {
       done.push(n.nodeLabel ?? n.id);
     }
     const report: { capped?: boolean } = {};
-    Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, movers, [], report, undefined, [], [], isMosaic(d) ? from : undefined)));   // - every write fits the sections
+    const holes = isMosaic(d) ? sectionsLeft(d, lanesBefore, movers, from) : [];
+    Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, movers, holes, report, undefined, [], [], isMosaic(d) ? from : undefined)));   // - every write fits the sections
     const moved = movedLabels(d, before, movers);
     await writeCanvas(p, d);
     return `Laid out ${done.length} node(s): ${done.join(', ')}` +
@@ -1997,7 +2021,7 @@ const TOOLS = [
   },
   {
     name: 'canvas_add_node',
-    description: `Add a new node to the canvas: text (default), code, cell, file, link, portal or noderef; any other type is refused with an error (a group too: the canvas does not show groups, a section does that job). The node is marked as AI-created (🤖 badge) and assigned a label. Default sizes are the ones the canvas UI gives a new node: text ${NODE_SIZE.text.w}×${NODE_SIZE.text.h}, code ${NODE_SIZE.code.w}×${NODE_SIZE.code.h} (a code cell with content is as tall as its lines need, ${CODE_HEIGHT_RANGE}), cell ${CELL_SIZE.w}×${CELL_SIZE.h}, file ${NODE_SIZE.file.w}×${NODE_SIZE.file.h}, link ${NODE_SIZE.link.w}×${NODE_SIZE.link.h} (a link to a YouTube video ${YOUTUBE_NODE.w}×${YOUTUBE_NODE.h}, room for its thumbnail), portal ${NODE_SIZE.portal.w}×${NODE_SIZE.portal.h}, noderef ${NODEREF_SIZE.w}×${NODEREF_SIZE.h}; a supplied width or height is snapped to the grid. A noderef points at a node or a section in another canvas: canvas (the target .canvas file) and label (the target node's label, e.g. N3, or a section's label, e.g. S3 — S followed by digits always names a section), or canvas alone as path.canvas#N3, plus an optional title. Opening a section reference unfolds that section and focuses its first node. Position defaults to the right of all existing nodes. after puts the new node under any node, in that node's own column (the type defaults to code under a code cell, else to a text note); forkOf names a code cell: on side right the new node goes on that cell's row in the nearest column past its output column that holds a code cell (under the cell's own output when it would overlap it), else it starts a new column pair right of the cell's pair; on side left it starts a new column pair left of the cell's column; both ignore x/y. Whatever the placement, the layout engine then packs the column the node landed in and pushes the column pairs to its right and the notes it covers out of the way — never across a section boundary. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates are snapped to the grid and clamped to the canvas origin.`,
+    description: `Add a new node to the canvas: text (default), code, cell, file, link, portal or noderef; any other type is refused with an error (a group too: the canvas does not show groups, a section does that job). The node is marked as AI-created (🤖 badge) and assigned a label. Default sizes are the ones the canvas UI gives a new node: text ${NODE_SIZE.text.w}×${NODE_SIZE.text.h}, code ${NODE_SIZE.code.w}×${NODE_SIZE.code.h} (a code cell with content is as tall as its lines need, ${CODE_HEIGHT_RANGE}), cell ${CELL_SIZE.w}×${CELL_SIZE.h}, file ${NODE_SIZE.file.w}×${NODE_SIZE.file.h}, link ${NODE_SIZE.link.w}×${NODE_SIZE.link.h} (a link to a YouTube video ${YOUTUBE_NODE.w}×${YOUTUBE_NODE.h}, room for its thumbnail), portal ${NODE_SIZE.portal.w}×${NODE_SIZE.portal.h}, noderef ${NODEREF_SIZE.w}×${NODEREF_SIZE.h}; a supplied width or height is snapped to the grid, and on a mosaic canvas rounded up to whole cells (a cell is ${MOSAIC.cellW} x ${MOSAIC.cellH}) and kept as given, not fitted to the content. A noderef points at a node or a section in another canvas: canvas (the target .canvas file) and label (the target node's label, e.g. N3, or a section's label, e.g. S3 — S followed by digits always names a section), or canvas alone as path.canvas#N3, plus an optional title. Opening a section reference unfolds that section and focuses its first node. Position defaults to the right of all existing nodes. after puts the new node under any node, in that node's own column (the type defaults to code under a code cell, else to a text note); forkOf names a code cell: on side right the new node goes on that cell's row in the nearest column past its output column that holds a code cell (under the cell's own output when it would overlap it), else it starts a new column pair right of the cell's pair; on side left it starts a new column pair left of the cell's column; both ignore x/y. Whatever the placement, the layout engine then packs the column the node landed in and pushes the column pairs to its right and the notes it covers out of the way — never across a section boundary. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates are snapped to the grid and clamped to the canvas origin.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -2026,7 +2050,7 @@ const TOOLS = [
   },
   {
     name: 'canvas_update_node',
-    description: `Update an existing node: content, tags, color, label, and/or move/resize it. Partial — only supplied fields change. content sets the text of a text note, the content of a cell or the code of a code cell; other types ignore it and a knowledge node refuses it. Code content that CHANGES the cell's text, with no explicit height, re-sizes it to the lines it now holds (grows or shrinks, ${CODE_HEIGHT_RANGE}) and counts as a resize; re-sending the same text re-sizes nothing, so a height set by hand is kept. Move/resize uses absolute canvas coordinates and runs the layout engine: the node's column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. An output cell is clamped to ${OUTPUT_MAX_W} wide by ${OUTPUT_MAX_H} high so it cannot overlap the pair to its right; on a mosaic canvas sizes are whole cells (a cell is ${MOSAIC.cellW} x ${MOSAIC.cellH}) and are not clamped. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates and sizes are snapped to the grid; coordinates are clamped to the canvas origin.`,
+    description: `Update an existing node: content, tags, color, label, and/or move/resize it. Partial — only supplied fields change. content sets the text of a text note, the content of a cell or the code of a code cell; other types ignore it and a knowledge node refuses it. Code content that CHANGES the cell's text, with no explicit height, re-sizes it to the lines it now holds (grows or shrinks, ${CODE_HEIGHT_RANGE}) and counts as a resize; re-sending the same text re-sizes nothing, so a height set by hand is kept. Move/resize uses absolute canvas coordinates and runs the layout engine: the node's column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. An output cell is clamped to ${OUTPUT_MAX_W} wide by ${OUTPUT_MAX_H} high so it cannot overlap the pair to its right; on a mosaic canvas sizes are whole cells (a cell is ${MOSAIC.cellW} x ${MOSAIC.cellH}) and are not clamped. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates and sizes are snapped to the grid (on a mosaic canvas sizes are rounded up to whole cells and kept as given, not fitted to the content, and the layout puts the node on a cell corner); coordinates are clamped to the canvas origin.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -2087,7 +2111,7 @@ const TOOLS = [
   },
   {
     name: 'canvas_layout',
-    description: 'Batch move/resize many nodes in one file write. Each item: { ref, x?, y?, width?, height? } (partial, absolute coordinates). Every moved node runs the layout engine over its section: its column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. Sections fit their content: a node placed past its section\'s bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates are snapped to the grid and clamped to the canvas origin.',
+    description: `Batch move/resize many nodes in one file write. Each item: { ref, x?, y?, width?, height? } (partial, absolute coordinates). Every moved node runs the layout engine over its section: its column is packed, the column pairs to its right are pushed clear, and the notes it covers move down. Sections fit their content: a node placed past its section's bottom edge grows it, slack shrinks it (never under the minimum), and every section and node below moves by the same grid multiple, down or up. Supplied coordinates are snapped to the grid and clamped to the canvas origin. On a mosaic canvas a supplied width or height is rounded up to whole cells (a cell is ${MOSAIC.cellW} x ${MOSAIC.cellH}) and kept as given, not fitted to the content.`,
     inputSchema: {
       type: 'object',
       properties: {
