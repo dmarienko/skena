@@ -755,14 +755,19 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
 
   const type = (args.type as string | undefined) ?? (anchor?.type === 'code' ? 'code' : 'text');
   const dims = defaultDims(type, args.url as string | undefined);
+  // - on a mosaic canvas a size the caller gives is a hand size: whole cells, rounded up from the argument
+  //   (not from its 100 px grid snap), kept from auto-fit
+  const handSized = isMosaic(d) && (args.width !== undefined || args.height !== undefined);
   // - a supplied size is snapped; a default one is the webview's as it stands (a YouTube link's 320,
   //   a cell's 480×320 are off the grid there too)
-  const w    = args.width !== undefined ? snapGrid(args.width as number) : dims.w;
+  const w    = handSized ? spanW(colsFor((args.width as number | undefined) ?? dims.w))
+    : args.width !== undefined ? snapGrid(args.width as number) : dims.w;
   // - a code cell written here is as tall as its text needs, the way the webview sizes one the user
   //   edits; an explicit height still wins. `codeCellHeight` steps by 50, off the 100 grid; on a mosaic
   //   canvas the height is whole rows.
   const sized = type === 'code' && args.height === undefined && typeof args.content === 'string';
-  const h     = sized ? (isMosaic(d) ? spanH(estimateCodeRows(args.content as string)) : codeCellHeight(estimateCodeNeedPx(args.content as string))) : (args.height !== undefined ? snapGrid(args.height as number) : dims.h);
+  const fit   = sized ? (isMosaic(d) ? spanH(estimateCodeRows(args.content as string)) : codeCellHeight(estimateCodeNeedPx(args.content as string))) : (args.height !== undefined ? snapGrid(args.height as number) : dims.h);
+  const h     = handSized ? spanH(rowsFor((args.height as number | undefined) ?? fit)) : fit;
 
   let placed: { x: number; y: number } | null = null;
   if (anchor) {
@@ -795,6 +800,7 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
     width:     w,
     height:    h,
     createdBy: 'ai' as const,
+    ...(handSized ? { handSized: true } : {}),
     ...(args.color ? { color: args.color as CanvasNodeBase['color'] } : {}),
     ...(args.tags  ? { tags:  args.tags  as string[] } : {}),
   };
