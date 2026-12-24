@@ -123,7 +123,7 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   //   visible — but only if the user is already near the bottom (don't yank them back if they
   //   scrolled up to read earlier output).
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  useContentSizeReport(id, scrollRef, node.content);
+  useContentSizeReport(id, scrollRef, node.content, node.format === 'plotly' || framed);
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;

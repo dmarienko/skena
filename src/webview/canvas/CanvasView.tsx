@@ -62,6 +62,7 @@ import { noteInCell } from './nodes/cellDefinition';
 import { KnowledgeNodeComponent } from './nodes/KnowledgeNode';
 import { LabeledEdgeComponent } from './edges/LabeledEdge';
 import { useZoomVar } from './nodes/nodeShared';
+import { MOSAIC_ATTR, type ContentSizeDetail } from './nodes/contentSize';
 import { HelperLines } from './HelperLines';
 import { SectionSeparators } from './SectionSeparators';
 import { bandStep, drawnLanes, laneDisplay, toDisplayY, toStoredY, type LaneDisplay } from './displayOffset';
@@ -850,6 +851,13 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - track current canvas data for save (avoid stale closures)
   // - initialNodes already has labels assigned; if any were missing, they need a save
   const canvasRef = useRef<CanvasData>({ ...canvas, nodes: initialNodes });
+  // - contentSize.ts measures node content only while MOSAIC_ATTR is set; every change of the layout flag
+  //   comes with a setNodes, so the render after it reads the new flag
+  const mosaicOn = isMosaic(canvasRef.current);
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute(MOSAIC_ATTR, mosaicOn);
+    return () => document.documentElement.removeAttribute(MOSAIC_ATTR);
+  }, [mosaicOn]);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // - the file as the host last told this view it is: its version and canvas. canvasRef is this plus the
   //   view's own changes; a reload merges those into the new file content (merge3) instead of dropping
@@ -4129,8 +4137,10 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
         const dir = e.key === 'w' || e.key === 'e' ? 1 : -1;
         const oldW = Number(cur.style?.width  ?? cur.width  ?? NODE_SIZE.text.w);
         const oldH = Number(cur.style?.height ?? cur.height ?? NODE_SIZE.text.h);
-        const width  = wide ? Math.max(GRID, snapGrid(oldW) + dir * GRID) : oldW;
-        const height = wide ? oldH : Math.max(GRID, snapGrid(oldH) + dir * GRID);
+        // - on the mosaic one step is a whole column or row
+        const mosaic = isMosaic(canvasRef.current);
+        const width  = !wide ? oldW : mosaic ? spanW(Math.max(1, nearestCols(oldW) + dir)) : Math.max(GRID, snapGrid(oldW) + dir * GRID);
+        const height = wide ? oldH : mosaic ? spanH(Math.max(1, nearestRows(oldH) + dir)) : Math.max(GRID, snapGrid(oldH) + dir * GRID);
         window.dispatchEvent(new CustomEvent('skena:nodeResize', {
           detail: { id: cur.id, x: cur.position.x, y: cur.position.y, width, height },
         }));
@@ -4557,21 +4567,25 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - params include x/y because top-left resize moves the node origin as well as changing size
   useEffect(() => {
     const handler = (e: Event) => {
-      pushHistory();
       const d = (e as CustomEvent<{ id: string; x: number; y: number; width: number; height: number }>).detail;
       // - snap the resized box to the grid so width/height land on whole cells (vertical = whole lines)
       const id = d.id;
       // - an edge the user did not drag keeps its place: snapping a y of 1050 would move the node to 1100
       const cur = canvasRef.current.nodes.find(n => n.id === id);
       if (isMosaic(canvasRef.current)) {
-        // - whole cells, the nearest to the drag; marked so auto-fit leaves this size alone
+        if (!cur) return;
+        // - whole cells, the nearest to the drag; marked so auto-fit leaves this size alone. The node is drawn
+        //   back at its saved corner, where a left or top edge drag moved it: the engine places it.
         const width = spanW(nearestCols(d.width)), height = spanH(nearestRows(d.height));
-        setNodes(nds => nds.map(n => n.id === id ? { ...n, style: { ...n.style, width, height }, width, height } : n));
+        setNodes(nds => nds.map(n => n.id === id ? { ...n, position: { x: cur.x, y: cur.y }, style: { ...n.style, width, height }, width, height } : n));
+        if (width === cur.width && height === cur.height) return;
+        pushHistory();
         canvasRef.current = { ...canvasRef.current, nodes: canvasRef.current.nodes.map(n => n.id === id ? { ...n, width, height, handSized: true } : n) };
         scheduleSave();
         runEngine({ nodeId: id }, { moverIds: [id], resized: [id] });
         return;
       }
+      pushHistory();
       const x = cur && d.x === Math.round(cur.x) ? cur.x : snapGrid(d.x);
       const y = cur && d.y === Math.round(cur.y) ? cur.y : snapGrid(d.y);
       // - an output cell's column is the pair's, so an oversized one would overlap the pair to its right
@@ -4755,13 +4769,15 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   useEffect(() => {
     const handler = (e: Event) => {
       if (!isMosaic(canvasRef.current)) return;
-      const { id, width: needW, height: needH } = (e as CustomEvent<{ id: string; width: number; height: number }>).detail;
-      const cur = canvasRef.current.nodes.find(n => n.id === id);
+      const d = (e as CustomEvent<ContentSizeDetail>).detail;
+      const cur = canvasRef.current.nodes.find(n => n.id === d.id);
       if (!cur || cur.handSized || cur.type === 'code') return;
+      const id = d.id;
       const isOutput = canvasRef.current.nodes.some(o => o.type === 'code' && o.outputNodeId === id);
       if (!isOutput && !['text', 'file', 'knowledge'].includes(cur.type)) return;
-      const width = isOutput ? spanW(colsFor(needW, OUTPUT_MAX_COLS)) : cur.width;
-      const height = spanH(rowsFor(needH, FIT_MAX_ROWS));
+      // - a chart or a frame fills any box it gets, so it has no size of its own: one column, three rows
+      const width = d.fixed ? spanW(1) : isOutput ? spanW(colsFor(d.width, OUTPUT_MAX_COLS)) : cur.width;
+      const height = d.fixed ? spanH(3) : spanH(rowsFor(d.height, FIT_MAX_ROWS));
       if (width === cur.width && height === cur.height) return;
       canvasRef.current = { ...canvasRef.current, nodes: canvasRef.current.nodes.map(n => n.id === id ? { ...n, width, height } : n) };
       setNodes(nds => nds.map(n => n.id === id ? { ...n, style: { ...n.style, width, height }, width, height } : n));
