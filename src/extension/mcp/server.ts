@@ -49,7 +49,7 @@ import { replaceImages } from '../nodeChannel';
 import { loadVaults, notConfiguredText } from './vaultLookup';
 import type { ExportReply } from '../../shared/types';
 import { markRunEnd, dropOutput } from '../../shared/runEnd';
-import { isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot } from '../../shared/mosaicLayout';
+import { colsFor, isMosaic, mosaicInsertAfter, mosaicOutput, mosaicSlot, rowsFor, spanH, spanW } from '../../shared/mosaicLayout';
 
 // - "port:token" from the host (SKENA_RUN_IPC) → the 127.0.0.1 relay for live agent-run output
 function parseRunIpc(raw: string | undefined): { port: number; token: string } | null {
@@ -371,9 +371,10 @@ const CAPPED_NOTE = 'some overlaps could not be resolved; run canvas_reflow_sect
  * run's output) plus those `joining` ids: they are laid out with the anchor's section and counted
  * for it whatever their y, so a node placed past its bottom edge grows that section instead of
  * being adopted by the one below. `inserted` = the movers put right under the anchor (`after`): see
- * LayoutOpts.insertedIds.
+ * LayoutOpts.insertedIds. `draggedFrom` = where the moved nodes sat before the write (LayoutOpts.draggedFrom);
+ * each section's job gets only the entries whose old y lies in that section.
  */
-function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string; columnX: number }[] = [], report?: { capped?: boolean }, anchor?: { id: string; joining: string[] }, inserted: string[] = [], kept: string[] = []): Map<string, number> {
+function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string; columnX: number }[] = [], report?: { capped?: boolean }, anchor?: { id: string; joining: string[] }, inserted: string[] = [], kept: string[] = [], draggedFrom?: Map<string, { x: number; y: number }>): Map<string, number> {
   const own = new Map<string, number>();
   const lanes = d.metadata?.sections ?? [];
   if (lanes.length === 0) return own;
@@ -381,7 +382,7 @@ function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string
   const home    = anchor ? derived.find(l => l.memberIds.includes(anchor.id)) : undefined;
   // - the ids that leave the lane their y puts them in for the anchor's
   const joined  = new Set(home && anchor ? anchor.joining.filter(id => !home.memberIds.includes(id)) : []);
-  const jobs: { members: Set<string>; moverIds?: string[]; columnX?: number }[] = [];
+  const jobs: { members: Set<string>; moverIds?: string[]; columnX?: number; draggedFrom?: Map<string, { x: number; y: number }> }[] = [];
   const take = (laneId: string) => {
     const lane = derived.find(l => l.id === laneId);
     if (!lane) return null;
@@ -398,14 +399,19 @@ function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string
     const list = byLane.get(lane.id);
     if (list) list.push(id); else byLane.set(lane.id, [id]);
   }
-  for (const [laneId, moverIds] of byLane) { const members = take(laneId); if (members) jobs.push({ members, moverIds }); }
+  // - a node that came from another section must not count: its old row is in that section
+  const fromLane = (laneId: string) => {
+    const lane = derived.find(l => l.id === laneId);
+    return draggedFrom && lane ? new Map([...draggedFrom].filter(([, p]) => p.y >= lane.top && p.y < lane.bottom)) : undefined;
+  };
+  for (const [laneId, moverIds] of byLane) { const members = take(laneId); if (members) jobs.push({ members, moverIds, draggedFrom: fromLane(laneId) }); }
   for (const h of holes) { const members = take(h.sectionId); if (members) jobs.push({ members, columnX: h.columnX }); }
 
   for (const job of jobs) {
     const members = toEngineNodes(d.nodes.filter(n => job.members.has(n.id)));
     // - the cells a sequence edge holds on another cell's row, and the nodes hanging below another node
     //   (§3.5), as the webview reads them
-    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, kept, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), report, mosaic: isMosaic(d) });
+    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, kept, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), draggedFrom: job.draggedFrom, report, mosaic: isMosaic(d) });
     if (Object.keys(patches).length === 0) continue;
     d.nodes = applyPatchesToCanvas(d.nodes, patches);
   }
@@ -904,6 +910,13 @@ async function canvasUpdateNode(args: Record<string, unknown>): Promise<string> 
   if (args.y      !== undefined) updated.y      = at.y;
   if (args.width  !== undefined) updated.width  = snapGrid(args.width  as number);
   if (args.height !== undefined) updated.height = snapGrid(args.height as number);
+  // - on a mosaic canvas a size the caller sets is a hand size: whole cells, rounded up from the argument
+  //   (not from its 100 px grid snap), kept from auto-fit
+  if (isMosaic(d) && (args.width !== undefined || args.height !== undefined)) {
+    updated.width  = spanW(colsFor((args.width  as number | undefined) ?? updated.width));
+    updated.height = spanH(rowsFor((args.height as number | undefined) ?? updated.height));
+    updated.handSized = true;
+  }
   // - text that really CHANGED, no explicit height: the cell is re-sized to what it now needs,
   //   growing or shrinking as the webview does on an edit. Re-sending the same text changes nothing,
   //   so a cell given a height by hand keeps it. A new height re-packs the column, as a resize does.
@@ -914,18 +927,22 @@ async function canvasUpdateNode(args: Record<string, unknown>): Promise<string> 
   }
 
   // - an output cell's column is the pair's, so an oversized one would overlap the pair to its right
-  const isOutput = d.nodes.some(o => o.type === 'code' && o.outputNodeId === n.id);
+  //   On a mosaic canvas the columns to its right move aside, and a hand size has no cap (as a webview resize).
+  const clampOutput = !isMosaic(d) && d.nodes.some(o => o.type === 'code' && o.outputNodeId === n.id);
   const clamped: string[] = [];
-  if (isOutput && updated.width  > OUTPUT_MAX_W) { updated.width  = OUTPUT_MAX_W; clamped.push(`width to ${OUTPUT_MAX_W}`); }
-  if (isOutput && updated.height > OUTPUT_MAX_H) { updated.height = OUTPUT_MAX_H; clamped.push(`height to ${OUTPUT_MAX_H}`); }
+  if (clampOutput && updated.width  > OUTPUT_MAX_W) { updated.width  = OUTPUT_MAX_W; clamped.push(`width to ${OUTPUT_MAX_W}`); }
+  if (clampOutput && updated.height > OUTPUT_MAX_H) { updated.height = OUTPUT_MAX_H; clamped.push(`height to ${OUTPUT_MAX_H}`); }
 
   const before = geomOf(d);
+  // - where the node sat before a move: on a mosaic canvas the move is a drop, as a drag is, so the column it
+  //   left keeps its top row
+  const from = isMosaic(d) && (args.x !== undefined || args.y !== undefined) ? new Map([[n.id, { x: n.x, y: n.y }]]) : undefined;
   d.nodes[idx] = updated;
   // - a move or a resize re-packs the node's column and bumps whatever it now really overlaps
   const geom = args.x !== undefined || args.y !== undefined || args.width !== undefined || args.height !== undefined || resized;
   // - a section too dense for the bump walk to clear is reported, not silently left overlapping
   const report: { capped?: boolean } = {};
-  const own  = geom ? applyEngine(d, [updated.id], [], report) : new Map<string, number>();
+  const own  = geom ? applyEngine(d, [updated.id], [], report, undefined, [], [], from) : new Map<string, number>();
   Object.assign(d, applyLaneFit(d, Date.now(), own));   // - every write fits the sections
   const moved = geom ? movedLabels(d, before, [updated.id]) : [];
   await writeCanvas(p, d);
@@ -1146,9 +1163,12 @@ async function canvasLayout(args: Record<string, unknown>): Promise<string> {
     const missing: string[] = [];
     const movers: string[] = [];
     const before = geomOf(d);
+    // - where each moved node sat before the call: on a mosaic canvas a move is a drop, as a drag is
+    const from = new Map<string, { x: number; y: number }>();
     for (const it of items) {
       const n = findNode(d, it.ref as string);
       if (!n) { missing.push(String(it.ref)); continue; }
+      if ((it.x !== undefined || it.y !== undefined) && !from.has(n.id)) from.set(n.id, { x: n.x, y: n.y });
       // - never off the canvas, as the webview's creation funnel
       const at = clampToOrigin(
         it.x !== undefined ? snapGrid(it.x as number) : n.x,
@@ -1158,11 +1178,17 @@ async function canvasLayout(args: Record<string, unknown>): Promise<string> {
       if (it.y      !== undefined) n.y      = at.y;
       if (it.width  !== undefined) n.width  = snapGrid(it.width  as number);
       if (it.height !== undefined) n.height = snapGrid(it.height as number);
+      // - on a mosaic canvas a size the caller sets is a hand size: whole cells, rounded up from the argument
+      if (isMosaic(d) && (it.width !== undefined || it.height !== undefined)) {
+        n.width  = spanW(colsFor((it.width  as number | undefined) ?? n.width));
+        n.height = spanH(rowsFor((it.height as number | undefined) ?? n.height));
+        n.handSized = true;
+      }
       if (it.x !== undefined || it.y !== undefined || it.width !== undefined || it.height !== undefined) movers.push(n.id);
       done.push(n.nodeLabel ?? n.id);
     }
     const report: { capped?: boolean } = {};
-    Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, movers, [], report)));   // - every write fits the sections
+    Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, movers, [], report, undefined, [], [], isMosaic(d) ? from : undefined)));   // - every write fits the sections
     const moved = movedLabels(d, before, movers);
     await writeCanvas(p, d);
     return `Laid out ${done.length} node(s): ${done.join(', ')}` +
@@ -1504,13 +1530,15 @@ async function canvasAddSection(args: Record<string, unknown>): Promise<string> 
     const d     = await readCanvasOrEmpty(p);
     const lanes = d.metadata?.sections ?? [];
     const now   = Date.now();
+    // - a section starts on a whole step (a row on a mosaic canvas); the errors print the y the call used
+    const step  = laneMetricOf(d).step;
 
     let next: SectionLane[];
     if (args.y !== undefined) {
       const y = args.y as number;
-      next = insertLaneAt(lanes, y, now, undefined, laneMetricOf(d).step);
+      next = insertLaneAt(lanes, y, now, undefined, step);
       if (next === lanes) {
-        return y < 0 ? 'error: y must be ≥ 0' : `error: a section already starts at y=${snapGrid(y)}`;
+        return y < 0 ? 'error: y must be ≥ 0' : `error: a section already starts at y=${Math.round(y / step) * step}`;
       }
     } else {
       // - append under the last section's fitted range, as the rail's + does
@@ -1521,8 +1549,8 @@ async function canvasAddSection(args: Record<string, unknown>): Promise<string> 
         const visible = d.nodes.filter(n => last.memberIds.includes(n.id) && !hidden.has(n.id));
         y = last.top + sectionTargetHeight(last, visible, laneMetricOf(d));
       }
-      next = insertLaneAt(lanes, y, now, undefined, laneMetricOf(d).step);
-      if (next === lanes) return `error: a section already starts at y=${snapGrid(y)}`;
+      next = insertLaneAt(lanes, y, now, undefined, step);
+      if (next === lanes) return `error: a section already starts at y=${Math.round(y / step) * step}`;
     }
 
     const created = next.find(l => !lanes.includes(l));
