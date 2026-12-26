@@ -4807,6 +4807,19 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     if (!el) return;
 
     const handler = (e: WheelEvent) => {
+      // - Alt + wheel pans from anywhere, over a node's scrolling content too: up and down with the wheel,
+      //   left and right with a sideways wheel. Not in an open editor or a text field, as Alt + drag
+      if (e.altKey && !(e.target as Element).closest?.('textarea, input, [contenteditable="true"], .monaco-editor')) {
+        e.stopPropagation();
+        e.preventDefault();
+        // - a line-mode wheel reports lines, not pixels
+        const k = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? el.clientHeight : 1;
+        const { x: tx, y: ty, zoom } = rfRef.current.getViewport();
+        const c = clampCam(tx - e.deltaX * k, ty - e.deltaY * k, zoom);
+        gestureRef.current?.wheel();
+        rfRef.current.setViewport({ x: c.x, y: c.y, zoom });
+        return;
+      }
       // - if the event originates inside a scrollable node content area,
       // - let ScrollableContent's own handler deal with it
       if ((e.target as HTMLElement).closest('.skena-scrollable')) return;
