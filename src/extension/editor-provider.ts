@@ -106,6 +106,7 @@ import { findDefinitions, showDefinitions } from './definition/goToDefinition';
 import { findReferences } from './definition/findReferences';
 import { failureReason } from '../shared/findReferences';
 import { markRunEnd, dropOutput } from '../shared/runEnd';
+import { tagAiNodes } from '../shared/nodeTags';
 
 // - a host step or message slower than this is logged to the Skena channel
 const SLOW_MS = 250;
@@ -121,14 +122,16 @@ const NEW_CODE_NODE = '__skena_new_code_node__';
 const NEW_URL       = '__skena_new_url__';
 
 /**
- * A canvas as the editor opens it from disk: lifted to the origin, sections seeded, and an edge the
- * file stores with no `keepRow` marked where holding its target moves nothing (§3.5). Nothing is
- * written here; the marks reach the file with the next save. `was` = the canvas the editor held before
- * a reload: a mark it holds and has not saved yet stays.
+ * A canvas as the editor opens it from disk: lifted to the origin, sections seeded, a node an agent made
+ * with no tags given the tag 'ai' (tagAiNodes), and an edge the file stores with no `keepRow` marked where
+ * holding its target moves nothing (§3.5). Nothing is written here; the marks reach the file with the
+ * next save. `was` = the canvas the editor held before a reload: a mark it holds and has not saved yet stays.
  */
 function openedCanvas(raw: CanvasData, was?: CanvasData): CanvasData {
   // - an empty canvas never put on or off the mosaic starts on it (skena.mosaic.default); the flags reach the file with the first save
-  const fresh = mosaicDefaultOn() ? startMosaic(raw) : raw;
+  const started = mosaicDefaultOn() ? startMosaic(raw) : raw;
+  const tagged = tagAiNodes(started.nodes);
+  const fresh = tagged === started.nodes ? started : { ...started, nodes: tagged };
   const canvas = normalizeCanvasToOrigin(migrateSections(fresh, Date.now()));
   const held = new Map((was?.edges ?? []).filter(e => e.keepRow !== undefined).map(e => [e.id, e.keepRow] as const));
   const stored = held.size ? canvas.edges.map(e => (e.keepRow === undefined && held.has(e.id) ? { ...e, keepRow: held.get(e.id) } : e)) : canvas.edges;

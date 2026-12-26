@@ -925,7 +925,7 @@ test('canvas_add_node makes a noderef to a section, in both forms, and canvas_li
   assert.deepEqual(ref('D2'), { type: 'noderef', canvas: 'notes/plan.canvas', label: 'S12', title: undefined }, 'a whole absolute reference is split and made workspace-relative');
   const list = await call('canvas_list', { canvasPath: p });
   assert.match(list, /^ {2}D1 +noderef +→ notes\/plan\.canvas#S3 \(section\) "Lesson 3"/m);
-  assert.match(list, /^ {2}D2 +noderef +→ notes\/plan\.canvas#S12 \(section\) 🤖$/m);
+  assert.match(list, /^ {2}D2 +noderef +→ notes\/plan\.canvas#S12 \(section\) 🤖 {2}\[ai\]$/m);
   assert.match(await call('canvas_read', { canvasPath: p, ref: 'D1' }), /\nReference: notes\/plan\.canvas#S3 \(section\)\nTitle: Lesson 3\n/);
 });
 
@@ -1095,4 +1095,16 @@ test('skena.mosaic.default: a canvas the server creates starts on the mosaic unl
     await off.call('canvas_create', { canvasPath: d });
     assert.deepEqual(flags(d), [null, null]);
   } finally { off.stop(); }
+});
+
+test('every node an agent makes is tagged ai, after the tags it was given, once', async () => {
+  const p = fresh('ai-tag');
+  await call('canvas_add_node', { canvasPath: p, type: 'text', content: 'a', x: 0, y: 0 });                        // - N1
+  await call('canvas_add_node', { canvasPath: p, type: 'text', content: 'b', x: 0, y: 600, tags: ['x'] });         // - N2
+  await call('canvas_add_node', { canvasPath: p, type: 'text', content: 'c', x: 0, y: 1200, tags: ['ai', 'x'] });  // - N3
+  await codeAt(p, 1600, 0);   // - E1
+  await call('canvas_pin_output', { canvasPath: p, sourceRef: 'E1', content: 'out', tags: ['y'] });
+  await call('canvas_add_knowledge', { canvasPath: p, ...HIT, x: 4000, y: 0 });
+  const tags = Object.fromEntries(read(p).nodes.map(n => [n.nodeLabel, n.tags]));
+  assert.deepEqual(tags, { N1: ['ai'], N2: ['x', 'ai'], N3: ['ai', 'x'], E1: ['ai'], C1: ['y', 'ai'], W1: ['ai'] });
 });

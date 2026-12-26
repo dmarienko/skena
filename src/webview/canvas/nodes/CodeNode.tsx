@@ -13,6 +13,7 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js';
 import { initVimMode } from 'monaco-vim';
 import { CodeNode } from '../../../shared/types';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
+import { NodeTagChips } from '../../components/NodeTagChips';
 import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
@@ -678,7 +679,8 @@ function CodeNodeInner({ data, id, selected }: NodeProps): JSX.Element {
   return (
     <>
       {/* - as tall as the header bar (24 px under the top border and the band inset), so its bottom meets the bar's line */}
-      <NodeLabelBadge label={node.nodeLabel} createdBy={(node as { createdBy?: string }).createdBy} height={`calc(24px + ${bw} + var(--skena-band-extra))`} vars={zoomVars} />
+      <NodeLabelBadge label={node.nodeLabel} height={`calc(24px + ${bw} + var(--skena-band-extra))`} vars={zoomVars} />
+      <NodeTagChips id={id} node={node} />
       <CodeMarks marks={marks} lineHeight={editorFont.lineHeight} scrollTop={codeScroll} height={Number(node.height ?? 0)} zoomVars={zoomVars} />
       <div
         ref={nodeElRef}

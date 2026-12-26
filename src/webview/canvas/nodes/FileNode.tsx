@@ -28,6 +28,7 @@ import { useFileContent } from '../../hooks/useFileContent';
 import { useZoomLevel } from '../../hooks/useZoomLevel';
 import { NodeHeader } from '../../components/NodeHeader';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
+import { NodeTagChips } from '../../components/NodeTagChips';
 import { ScrollableContent } from '../../components/ScrollableContent';
 import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
 import { NotebookRenderer } from '../../renderers/NotebookRenderer';
@@ -223,7 +224,8 @@ function FileNodeInner({ data, id, selected }: NodeProps): JSX.Element {
 
   return (
     <>
-    <NodeLabelBadge label={node.nodeLabel} createdBy={(node as any).createdBy} />
+    <NodeLabelBadge label={node.nodeLabel} />
+    <NodeTagChips id={id} node={node} />
     <div
       className={`skena-node skena-node--file ${ZOOM_WIDTH_CLASS}`}
       style={{

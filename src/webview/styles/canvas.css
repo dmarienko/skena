@@ -68,6 +68,14 @@ body.vscode-dark, body.vscode-high-contrast {
   z-index: 0;
   pointer-events: none;
 }
+
+/* - a node's tag chips (NodeTagChips.tsx). With no tags only a "+ tag" chip, shown while the node is
+     hovered or selected, or its tag list is open */
+.skena-tag-row--empty { visibility: hidden; }
+.react-flow__node:hover .skena-tag-row--empty,
+.react-flow__node.selected .skena-tag-row--empty,
+.skena-tag-row--open { visibility: visible; }
+.skena-tag-list-row:hover { background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15)); }
 :root[data-skena-band] .skena-node.skena-zoom-width { border-color: transparent !important; }
 :root:not([data-skena-band]) .skena-node-border { border-color: transparent !important; }
 

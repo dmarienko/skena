@@ -61,7 +61,29 @@ export const HANDLE_RGB = '0, 229, 255';   // - cyan; used as bg 0.06 / border 0
 // ─── node label badge (the "N4" / "M2" reference tag at a node's corner) ────────
 export const LABEL_TEXT_COLOR       = 'rgba(0, 255, 0, 0.92)';   // - label glyph (green)
 export const LABEL_BG_COLOR         = 'rgba(17, 165, 191, 0.27)';     // - label pill background
-export const LABEL_CREATED_BY_BG    = 'rgba(100, 60, 220, 0.80)'; // - "created by AI" badge bg
+
+// ─── node tag chips (a node's tags at its bottom-left corner, NodeTagChips.tsx) ──
+// - dark backgrounds, light text; a tag's colour is picked by a hash of its name (tagChipColor)
+export const TAG_CHIP_COLORS: readonly { bg: string; fg: string }[] = [
+  { bg: '#3b2a63', fg: '#d9ccff' },   // - purple
+  { bg: '#163f4a', fg: '#b8ecf5' },   // - cyan
+  { bg: '#4a3812', fg: '#f6deaa' },   // - amber
+  { bg: '#1d4228', fg: '#bfeccb' },   // - green
+  { bg: '#4d2224', fg: '#f6c4c4' },   // - red
+  { bg: '#3a3d44', fg: '#dfe2e8' },   // - grey
+  { bg: '#1f3256', fg: '#c3d6fa' },   // - blue
+  { bg: '#4a2340', fg: '#f3c6e6' },   // - magenta
+];
+// - the "+n" and "+ tag" chips
+export const TAG_CHIP_MORE = { bg: 'rgba(58, 61, 68, 0.85)', fg: '#c6cad2' };
+
+/** The colours of a tag's chip: the same name always gets the same pair. */
+export function tagChipColor(tag: string): { bg: string; fg: string } {
+  // - FNV-1a
+  let h = 0x811c9dc5;
+  for (let i = 0; i < tag.length; i++) h = Math.imul(h ^ tag.charCodeAt(i), 0x01000193);
+  return TAG_CHIP_COLORS[(h >>> 0) % TAG_CHIP_COLORS.length];
+}
 
 // - per-kernel accent colors — defined in shared/ so the host can use them too
 export { KERNEL_PALETTE, kernelColor, nextKernelColorIndex } from '../../shared/kernelPalette';
