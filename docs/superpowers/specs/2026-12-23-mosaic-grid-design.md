@@ -59,18 +59,26 @@ Only on a canvas whose metadata has `layout: "mosaic"`.
     output, under that member.
 - A fork column: a column whose first member has an edge from a code cell in another column (`Alt+X l` / `h`,
   today's `keepRow` edges). Its first member stays on that cell's row and follows it when it moves.
+- A column in a free cell of another column's outputs (decided by the user 2026-12-26): a column that starts
+  on the first output column of a column whose outputs were there before the change shares those output
+  columns. Its members keep their rows by rule A; those outputs go on their cell's row where it is free, else
+  on the first row below where they fit (so an output can start lower than its cell); the next column starts
+  past both. A first output or a wider output is not shared: the columns right of it move right, as before.
 - When a column changes, it is re-stacked:
   - add a node (`o`, `Alt+X j`, Ctrl+Shift+J, the add menu): it goes right under the node it was added after;
     the column below moves down;
+  - add right (Ctrl+Shift+L, `Alt+X l`): into the cell right of the node's column on its row when no node is
+    on it; when an output is on it, a new column past the outputs;
   - an output appears, grows or shrinks by a row; a code cell or note gains or loses a row while typing; a
     hand resize: the members below move by the difference;
   - delete a node or an output (including `xx` and a silent re-run): the column below moves up;
   - drag: the drop snaps to a cell. A drop on a column's member x inserts the node there at the drop row; a
-    drop in a column's output area starts a new column right after that column; a drop right of the last
-    column starts a new column there;
+    drop on a column's output starts a new column right after its outputs; a drop on a free cell of a
+    column's first output column puts the node there; a drop right of the last column starts a new column
+    there;
     the section the node was dragged out of is laid out again, so its first column stays at x 0;
   - Shift+j / Shift+k on a pinned node: it swaps places with the member below / above it in its column.
-    Shift+h / Shift+l: it moves to the column on the left / right, at its row;
+    Shift+h / Shift+l: it moves to the column on the left / right, at its row (Shift+l: the cell add right takes);
   - MCP tools: `canvas_add_node`, `canvas_update_node` and `canvas_layout` take x / y as a drop at that point
     and width / height as a hand size, rounded up to whole cells; the host and the MCP server run the same
     code as the webview.

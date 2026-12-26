@@ -862,7 +862,7 @@ function diff(before: EngineNode[], after: EngineNode[]): Patches {
  * (§3.2). Same input → same output; a second call changes nothing.
  */
 export function layoutSection(input: EngineNode[], opts: LayoutOpts = {}): Patches {
-  if (opts.mosaic) return mosaicSection(input, { riders: opts.riders, moverIds: opts.moverIds, draggedFrom: opts.draggedFrom });
+  if (opts.mosaic) return mosaicSection(input, { riders: opts.riders, moverIds: opts.moverIds, draggedFrom: opts.draggedFrom, resized: opts.resized });
   return layoutCall(input, opts, true);
 }
 

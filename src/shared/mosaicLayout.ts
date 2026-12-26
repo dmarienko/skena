@@ -61,6 +61,8 @@ export interface MosaicOpts {
   moverIds?: Iterable<string>;
   /** - where the moved nodes were before the move: a column whose top node moved keeps its top row */
   draggedFrom?: Map<string, { x: number; y: number }>;
+  /** - movers whose size changed: an output among them was there before the call, as a dragged one was */
+  resized?: Iterable<string>;
 }
 
 // - output id → code cell id, as layoutEngine's outputOwners
@@ -74,9 +76,19 @@ export function ownersOf(nodes: EngineNode[]): Map<string, string> {
 // - as layoutEngine's isMember: an output rides with its cell, and a kernel node is parked by hand
 const isMember = (n: { id: string; type: string }, owners: Map<string, string>): boolean => !owners.has(n.id) && n.type !== 'kernel';
 
+// - the cells a node covers: its corner's cell, and as many columns and rows as its size takes
+const cellsOf = (n: EngineNode) => ({ c: colOf(n.x), r: rowOf(n.y), w: colsFor(n.w), h: n.type === 'noderef' ? 1 : rowsFor(n.h) });
+type Cells = { c: number; r: number; w: number; h: number };
+const meets = (a: Cells, b: Cells): boolean => a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h;
+
 /**
  * Lay out one section on the mosaic by rule A with one x per column. Returns a patch (x, y, w, h) for every
  * node whose box changes; an empty object when the section is laid out already.
+ *
+ * A column that starts on the first of another column's output columns shares them, when one of those
+ * outputs was there before this call: its members keep their rows, and those outputs go on their cell's row
+ * where that is free, else on the first row below where they fit. Any other column starts past the outputs
+ * of the columns left of it, so a new or widened output still moves the columns right of it.
  */
 export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patches {
   const owners = ownersOf(input);
@@ -85,6 +97,9 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
   const movers = new Set(opts.moverIds ?? []);
   const members = input.filter(n => isMember(n, owners));
   if (members.length === 0) return {};
+  // - an output this call brought in: a first run's, not one resized or dragged
+  const existing = new Set([...opts.resized ?? [], ...(opts.draggedFrom ?? new Map()).keys()]);
+  const fresh = (o: EngineNode) => movers.has(o.id) && !existing.has(o.id);
   const cols = (n: EngineNode) => colsFor(n.w);
   const rows = (n: EngineNode) => (n.type === 'noderef' ? 1 : rowsFor(n.h));
   const outputOf = (n: EngineNode) => { const id = outputIdOf.get(n.id); return id ? byId.get(id) : undefined; };
@@ -97,12 +112,15 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
     const outCols = Math.max(0, ...list.map(n => { const o = outputOf(n); return o ? cols(o) : 0; }));
     return { start, memberEnd, end: memberEnd + outCols };
   });
+  const outputCells = input.filter(n => owners.has(n.id)).map(cellsOf);
   for (const n of members) {
     if (!movers.has(n.id)) continue;
-    const c = colOf(n.x);
-    const hit = spans.find(s => c >= s.start && c < s.end);
-    // - on a column's members: join it; on its outputs: a new column right after it; elsewhere: a column of its own
-    join(!hit ? c : c < hit.memberEnd ? hit.start : hit.start + 0.5, n);
+    const c = colOf(n.x), at = { c, r: rowOf(n.y), w: 1, h: 1 };
+    const on = spans.find(s => c >= s.start && c < s.memberEnd);
+    const lane = on ? undefined : spans.find(s => c >= s.memberEnd && c < s.end);
+    // - on a column's members: join it; on one of its outputs: a new column past them; on a free cell
+    //   of its outputs' columns, or elsewhere: a column of its own there
+    join(on ? on.start : lane && outputCells.some(o => meets(o, at)) ? lane.end - 0.5 : c, n);
   }
 
   const order = (a: EngineNode, b: EngineNode) =>
@@ -121,48 +139,74 @@ export function mosaicSection(input: EngineNode[], opts: MosaicOpts = {}): Patch
     if (n.x !== x || n.y !== y || n.w !== w || n.h !== h) patches[n.id] = { x, y, w, h };
   };
   const rowAt = new Map<string, number>();
+  const taken: Cells[] = [];
+  const outputs: { o: EngineNode; cells: Cells }[] = [];
+  // - the first output column of each column placed so far, as the input has it: key → its laid-out x
+  const shared = new Map<number, number>();
   let start = 0;
   for (const { key, list } of columns) {
     const memberCols = Math.max(...list.map(cols));
+    const at = shared.get(key) ?? start;
     let outCols = 0;
     let row = 0;
+    let oldOutput = false;
     list.forEach((n, i) => {
       const src = opts.riders?.get(n.id);
       const held = src !== undefined ? rowAt.get(src) : undefined;
       if (i === 0) row = held ?? Math.min(rowOf(n.y), leftRow.get(key) ?? Infinity);
       else if (held !== undefined) row = Math.max(row, held);
       const r = rows(n);
-      put(n, start * PITCH_X, row * PITCH_Y, spanW(cols(n)), heightOf(n.type, r));
+      put(n, at * PITCH_X, row * PITCH_Y, spanW(cols(n)), heightOf(n.type, r));
       rowAt.set(n.id, row);
-      let taken = r;
+      taken.push({ c: at, r: row, w: cols(n), h: r });
+      let tall = r;
       const o = outputOf(n);
       if (o) {
         const oc = cols(o), or = rows(o);
-        put(o, (start + memberCols) * PITCH_X, row * PITCH_Y, spanW(oc), spanH(or));
-        rowAt.set(o.id, row);
+        outputs.push({ o, cells: { c: at + memberCols, r: row, w: oc, h: or } });
+        oldOutput ||= !fresh(o);
         outCols = Math.max(outCols, oc);
-        taken = Math.max(taken, or);
+        tall = Math.max(tall, or);
       }
-      row += taken;
+      row += tall;
     });
-    start += memberCols + outCols;
+    if (oldOutput && Number.isInteger(key) && !shared.has(key + memberCols)) shared.set(key + memberCols, at + memberCols);
+    start = Math.max(start, at + memberCols + outCols);
+  }
+  // - outputs last, top down: the first row at or below their cell's where nothing placed is in the way
+  outputs.sort((a, b) => a.cells.r - b.cells.r || a.cells.c - b.cells.c);
+  for (const { o, cells } of outputs) {
+    while (taken.some(t => meets(t, cells))) cells.r++;
+    taken.push(cells);
+    put(o, cells.c * PITCH_X, cells.r * PITCH_Y, spanW(cells.w), spanH(cells.h));
   }
   return patches;
 }
 
-// - the column `id` stands in: its start index, its members' width and its widest output, in columns
-function columnAround(nodes: EngineNode[], id: string): { start: number; memberCols: number; outCols: number; starts: number[] } | null {
+// - the column `id` stands in: its start index, its members' width and its widest output, in columns; `end`:
+//   past its outputs and past any column that starts on them
+function columnAround(nodes: EngineNode[], id: string): { start: number; memberCols: number; outCols: number; starts: number[]; end: number } | null {
   const owners = ownersOf(nodes);
   const node = nodes.find(n => n.id === id);
   if (!node || !isMember(node, owners)) return null;
   const members = nodes.filter(n => isMember(n, owners));
-  const start = colOf(node.x);
-  const list = members.filter(n => colOf(n.x) === start);
   const byId = new Map(nodes.map(n => [n.id, n] as const));
-  const outCols = Math.max(0, ...list.map(n => { const o = n.outputNodeId ? byId.get(n.outputNodeId) : undefined; return o && owners.get(o.id) === n.id ? colsFor(o.w) : 0; }));
+  const widths = (at: number) => {
+    const list = members.filter(n => colOf(n.x) === at);
+    const outCols = Math.max(0, ...list.map(n => { const o = n.outputNodeId ? byId.get(n.outputNodeId) : undefined; return o && owners.get(o.id) === n.id ? colsFor(o.w) : 0; }));
+    return { memberCols: Math.max(...list.map(n => colsFor(n.w))), outCols };
+  };
+  const start = colOf(node.x);
+  const { memberCols, outCols } = widths(start);
   const starts = [...new Set(members.map(n => colOf(n.x)))].sort((a, b) => a - b);
-  return { start, memberCols: Math.max(...list.map(n => colsFor(n.w))), outCols, starts };
+  const end = starts.filter(s => s >= start + memberCols && s < start + memberCols + outCols)
+    .reduce((e, s) => { const w = widths(s); return Math.max(e, s + w.memberCols + w.outCols); }, start + memberCols + outCols);
+  return { start, memberCols, outCols, starts, end };
 }
+
+// - a node's box is on cell (c, r)
+const covers = (n: EngineNode, c: number, r: number): boolean =>
+  n.x < c * PITCH_X + MOSAIC.cellW && c * PITCH_X < n.x + n.w && n.y < r * PITCH_Y + MOSAIC.cellH && r * PITCH_Y < n.y + n.h;
 
 /** Where a node added under `fromId` goes: the row under the taller of that node and its output. An output stands for its code cell. */
 export function mosaicInsertAfter(nodes: EngineNode[], fromId: string): { x: number; y: number } | null {
@@ -178,9 +222,10 @@ export function mosaicInsertAfter(nodes: EngineNode[], fromId: string): { x: num
 
 /**
  * Where a node added from `anchorId` in direction `dir` goes (`Alt+X`, Ctrl+Shift+hjkl, `O`, a fork, a chat
- * note): J under it, K above it, L in the next column on its row (a new column past its outputs when there
- * is none), H in the previous column on its row (none left of the first column at the origin). An output
- * stands for its code cell.
+ * note): J under it, K above it, H in the previous column on its row (none left of the first column at the
+ * origin). L: the cell right of its column's members on its row when no node is on it; when an output is,
+ * the first column past the outputs (a new one when there is none); when another node is, the next column
+ * on its row. An output stands for its code cell.
  */
 export function mosaicSlot(nodes: EngineNode[], fromId: string, dir: 'H' | 'J' | 'K' | 'L'): { x: number; y: number } | null {
   const anchorId = ownersOf(nodes).get(fromId) ?? fromId;
@@ -192,8 +237,11 @@ export function mosaicSlot(nodes: EngineNode[], fromId: string, dir: 'H' | 'J' |
   const col = columnAround(nodes, anchorId);
   if (!col) return null;
   if (dir === 'L') {
-    const right = col.starts.find(s => s > col.start);
-    return { x: (right ?? col.start + col.memberCols + col.outCols) * PITCH_X, y };
+    const c = col.start + col.memberCols, on = nodes.filter(n => covers(n, c, rowOf(a.y)));
+    if (on.length === 0) return { x: c * PITCH_X, y };
+    const owners = ownersOf(nodes);
+    const right = on.some(n => owners.has(n.id)) ? col.starts.find(s => s >= col.end) : col.starts.find(s => s > col.start);
+    return { x: (right ?? col.end) * PITCH_X, y };
   }
   const left = [...col.starts].reverse().find(s => s < col.start);
   if (left !== undefined) return { x: left * PITCH_X, y };
@@ -211,7 +259,7 @@ export function mosaicOutput(nodes: EngineNode[], codeId: string, existing?: { w
 /**
  * Shift+hjkl on a pinned node: the point to move it to before re-stacking. J/K: past the member below /
  * onto the member above, so the two swap; K on a column's top member: one row up, the column following,
- * down to `topRow` (the section's first row); H/L: the previous / next column, on its row. Null when there
+ * down to `topRow` (the section's first row); H/L: the slot `mosaicSlot` gives a node added that way. Null when there
  * is nothing to swap with or no row or column that way. An output stands for its code cell.
  */
 export function mosaicStep(nodes: EngineNode[], fromId: string, key: 'H' | 'J' | 'K' | 'L', topRow = 0): { x: number; y: number } | null {

@@ -73,10 +73,11 @@ test('rule A: the output sits beside its cell, and the next node starts under th
 });
 
 test('a column starts right of the column to its left and that column\'s widest output', () => {
+  // - O1 has just grown to two columns; N1's column stood right of it at one
   const nodes = [
     box('E1', 'code', 0, 0, 1, 1, { outputNodeId: 'O1' }),
     box('O1', 'cell', 1, 0, 2, 1),
-    box('N1', 'text', 1, 3),
+    box('N1', 'text', 2, 3),
   ];
   const after = apply(nodes, mosaicSection(nodes));
   assert.equal(cell(after, 'N1')[0], 3);
@@ -307,4 +308,84 @@ test('a new canvas starts with the mosaic: an empty one with no flags gets both;
   assert.equal(startMosaic(withNode), withNode);
   const turnedOff = { nodes: [], edges: [], metadata: { sectionSpacing: 'mosaic' } };
   assert.equal(startMosaic(turnedOff), turnedOff);
+});
+
+// - section S1 of the dart 1.2.0 canvas: notes in columns 0 and 1; E1, E2, E3 in column 2, E3's output C4 in column 3; a column in 4
+const dart = () => [
+  box('N1', 'text', 0, 0),
+  box('N3', 'text', 1, 0),
+  box('E1', 'code', 2, 0, 1, 2),
+  box('E2', 'code', 2, 2),
+  box('E3', 'code', 2, 3, 1, 2, { outputNodeId: 'C4' }),
+  box('C4', 'cell', 3, 3, 1, 2),
+  box('E4', 'code', 2, 5),
+  box('E6', 'code', 4, 0),
+];
+const addAt = (nodes, id, at) => [...nodes, { id, type: 'code', x: at.x, y: at.y, w: 700, h: 100 }];
+
+test('Ctrl+Shift+L on E2 puts the new node in the free cell right of it, above E3\'s output', () => {
+  assert.deepEqual(mosaicSlot(dart(), 'E2', 'L'), { x: 3 * P, y: 2 * R });
+});
+
+test('a node added in the free cell of an output column stays there; the output and the column right of it do not move', () => {
+  const nodes = addAt(dart(), 'E10', mosaicSlot(dart(), 'E2', 'L'));
+  const after = apply(nodes, mosaicSection(nodes, { moverIds: ['E10'] }));
+  assert.deepEqual(cell(after, 'E10'), [3, 2, 1, 1]);
+  assert.deepEqual(cell(after, 'C4'), [3, 3, 1, 2]);
+  assert.deepEqual(cell(after, 'E6'), [4, 0, 1, 1]);
+  assert.deepEqual(mosaicSection(after), {});
+});
+
+test('a node added under it goes right under it, and the output moves down alone', () => {
+  const base = addAt(dart(), 'E10', mosaicSlot(dart(), 'E2', 'L'));
+  const laid = apply(base, mosaicSection(base, { moverIds: ['E10'] }));
+  const nodes = addAt(laid, 'E11', mosaicSlot(laid, 'E10', 'J'));
+  const after = apply(nodes, mosaicSection(nodes, { moverIds: ['E11'] }));
+  assert.deepEqual(cell(after, 'E11'), [3, 3, 1, 1]);
+  assert.deepEqual(cell(after, 'C4'), [3, 4, 1, 2]);
+  assert.deepEqual(['E1', 'E2', 'E3', 'E4'].map(id => cell(after, id).slice(0, 2)), [[2, 0], [2, 2], [2, 3], [2, 5]]);
+  assert.deepEqual(cell(after, 'E6'), [4, 0, 1, 1]);
+  assert.deepEqual(mosaicSection(after), {});
+  // - with both deleted the output goes back up to its cell's row
+  const gone = after.filter(n => n.id !== 'E10' && n.id !== 'E11');
+  assert.deepEqual(cell(apply(gone, mosaicSection(gone)), 'C4'), [3, 3, 1, 2]);
+});
+
+test('an output that grows under a column sharing its output column grows down; the column stays', () => {
+  const base = addAt(dart(), 'E10', mosaicSlot(dart(), 'E2', 'L'));
+  const laid = apply(base, mosaicSection(base, { moverIds: ['E10'] }));
+  const grown = laid.map(n => (n.id === 'C4' ? { ...n, h: spanH(3) } : n));
+  const after = apply(grown, mosaicSection(grown, { moverIds: ['C4'], resized: ['C4'] }));
+  assert.deepEqual(cell(after, 'E10'), [3, 2, 1, 1]);
+  assert.deepEqual(cell(after, 'C4'), [3, 3, 1, 3]);
+  assert.deepEqual(cell(after, 'E6'), [4, 0, 1, 1]);
+});
+
+test('Ctrl+Shift+L on a cell whose output is right of it goes past the outputs, as before', () => {
+  assert.deepEqual(mosaicSlot(dart(), 'E3', 'L'), { x: 4 * P, y: 3 * R });
+  const noRight = dart().filter(n => n.id !== 'E6');
+  assert.deepEqual(mosaicSlot(noRight, 'E3', 'L'), { x: 4 * P, y: 3 * R });
+  // - also past a column that took a free cell of that output column
+  const base = addAt(dart(), 'E10', mosaicSlot(dart(), 'E2', 'L'));
+  const laid = apply(base, mosaicSection(base, { moverIds: ['E10'] }));
+  assert.deepEqual(mosaicSlot(laid, 'E3', 'L'), { x: 4 * P, y: 3 * R });
+});
+
+test('a column in an output column\'s free cells gets its own outputs on its right, and the next column starts past them', () => {
+  // - E10 is run for the first time: its output C9 comes in right of it
+  const nodes = [...dart(), box('E10', 'code', 3, 2, 1, 1, { outputNodeId: 'C9' }), box('C9', 'cell', 4, 2)];
+  const after = apply(nodes, mosaicSection(nodes, { moverIds: ['C9'] }));
+  assert.deepEqual(cell(after, 'E10'), [3, 2, 1, 1]);
+  assert.deepEqual(cell(after, 'C9'), [4, 2, 1, 1]);
+  assert.deepEqual(cell(after, 'C4'), [3, 3, 1, 2]);
+  assert.deepEqual(cell(after, 'E6'), [5, 0, 1, 1]);
+  assert.deepEqual(mosaicSection(after), {});
+});
+
+test('a new output that lands on a node in its output column moves that node\'s column past the outputs', () => {
+  // - E1 is run for the first time: its output comes in on N3, which stood right next to E1
+  const nodes = [box('E1', 'code', 0, 0, 1, 1, { outputNodeId: 'O1' }), box('O1', 'cell', 1, 0), box('N3', 'text', 1, 0)];
+  const after = apply(nodes, mosaicSection(nodes, { moverIds: ['O1'] }));
+  assert.deepEqual(cell(after, 'O1'), [1, 0, 1, 1]);
+  assert.deepEqual(cell(after, 'N3'), [2, 0, 1, 1]);
 });

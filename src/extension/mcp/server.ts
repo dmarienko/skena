@@ -395,9 +395,10 @@ const CAPPED_NOTE = 'some overlaps could not be resolved; run canvas_reflow_sect
  * for it whatever their y, so a node placed past its bottom edge grows that section instead of
  * being adopted by the one below. `inserted` = the movers put right under the anchor (`after`): see
  * LayoutOpts.insertedIds. `draggedFrom` = where the moved nodes sat before the write (LayoutOpts.draggedFrom);
- * each section's job gets only the entries whose old y lies in that section.
+ * each section's job gets only the entries whose old y lies in that section. `existing` = movers that were on
+ * the canvas before the write (a move or a resize); only the mosaic reads it.
  */
-function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string; columnX: number }[] = [], report?: { capped?: boolean }, anchor?: { id: string; joining: string[] }, inserted: string[] = [], kept: string[] = [], draggedFrom?: Map<string, { x: number; y: number }>): Map<string, number> {
+function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string; columnX: number }[] = [], report?: { capped?: boolean }, anchor?: { id: string; joining: string[] }, inserted: string[] = [], kept: string[] = [], draggedFrom?: Map<string, { x: number; y: number }>, existing: string[] = []): Map<string, number> {
   const own = new Map<string, number>();
   const lanes = d.metadata?.sections ?? [];
   if (lanes.length === 0) return own;
@@ -434,7 +435,7 @@ function applyEngine(d: CanvasData, movers: string[], holes: { sectionId: string
     const members = toEngineNodes(d.nodes.filter(n => job.members.has(n.id)));
     // - the cells a sequence edge holds on another cell's row, and the nodes hanging below another node
     //   (§3.5), as the webview reads them
-    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, kept, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), draggedFrom: job.draggedFrom, report, mosaic: isMosaic(d) });
+    const patches = layoutSection(members, { moverIds: job.moverIds, columnX: job.columnX, insertedIds: inserted, kept, riders: ridersOf(members, d.edges), hanging: hangingBelow(members, d.edges), draggedFrom: job.draggedFrom, report, mosaic: isMosaic(d), ...(isMosaic(d) && existing.length ? { resized: existing } : {}) });
     if (Object.keys(patches).length === 0) continue;
     d.nodes = applyPatchesToCanvas(d.nodes, patches);
   }
@@ -994,7 +995,7 @@ async function canvasUpdateNode(args: Record<string, unknown>): Promise<string> 
   // - a section too dense for the bump walk to clear is reported, not silently left overlapping
   const report: { capped?: boolean } = {};
   const holes = from ? sectionsLeft(d, lanesBefore, [updated.id], from) : [];
-  const own  = geom ? applyEngine(d, [updated.id], holes, report, undefined, [], [], from) : new Map<string, number>();
+  const own  = geom ? applyEngine(d, [updated.id], holes, report, undefined, [], [], from, [updated.id]) : new Map<string, number>();
   Object.assign(d, applyLaneFit(d, Date.now(), own));   // - every write fits the sections
   const moved = geom ? movedLabels(d, before, [updated.id]) : [];
   await writeCanvas(p, d);
@@ -1243,7 +1244,7 @@ async function canvasLayout(args: Record<string, unknown>): Promise<string> {
     }
     const report: { capped?: boolean } = {};
     const holes = isMosaic(d) ? sectionsLeft(d, lanesBefore, movers, from) : [];
-    Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, movers, holes, report, undefined, [], [], isMosaic(d) ? from : undefined)));   // - every write fits the sections
+    Object.assign(d, applyLaneFit(d, Date.now(), applyEngine(d, movers, holes, report, undefined, [], [], isMosaic(d) ? from : undefined, movers)));   // - every write fits the sections
     const moved = movedLabels(d, before, movers);
     await writeCanvas(p, d);
     return `Laid out ${done.length} node(s): ${done.join(', ')}` +
