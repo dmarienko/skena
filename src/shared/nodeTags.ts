@@ -177,6 +177,9 @@ export function withAiTag(tags: readonly string[] | undefined): string[] {
  * array when no node needs it.
  */
 export function tagAiNodes<T extends CanvasNode>(nodes: T[]): T[] {
-  if (!nodes.some(n => n.createdBy === 'ai' && n.tags === undefined)) return nodes;
-  return nodes.map(n => (n.createdBy === 'ai' && n.tags === undefined ? { ...n, tags: ['ai'] } : n));
+  // - a run's output is marked createdBy 'ai' whoever ran the cell, and the AI badge was never drawn on it
+  const outputs = new Set(nodes.flatMap(n => (n.type === 'code' && n.outputNodeId ? [n.outputNodeId] : [])));
+  const tags = (n: T) => n.createdBy === 'ai' && n.tags === undefined && !outputs.has(n.id);
+  if (!nodes.some(tags)) return nodes;
+  return nodes.map(n => (tags(n) ? { ...n, tags: ['ai'] } : n));
 }

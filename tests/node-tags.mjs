@@ -107,3 +107,12 @@ test('on open, a node an agent made with no tags field gets ai; one with a tags 
   const untouched = nodes.slice(1);
   assert.equal(tagAiNodes(untouched), untouched, 'nothing to tag: the same array back');
 });
+
+test('on open, a code cell\'s output never gets ai, whoever ran the cell; the old AI badge was not drawn on outputs', () => {
+  const nodes = [
+    { id: 'e', type: 'code', code: 'x = 1', createdBy: 'ai', outputNodeId: 'o' },
+    { id: 'o', type: 'cell', format: 'html', content: '<pre>1</pre>', createdBy: 'ai' },
+    { id: 'c', type: 'cell', format: 'markdown', content: 'note', createdBy: 'ai' },
+  ];
+  assert.deepEqual(tagAiNodes(nodes).map(n => n.tags), [['ai'], undefined, ['ai']]);
+});

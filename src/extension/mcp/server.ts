@@ -1407,7 +1407,7 @@ async function runCellCore(
     const message = {
       type: 'runOutput', codeNodeId: cell.id, lastStatus: 'running',
       kernelNodeId: kernel.id, kernelId, source: 'mcp',
-      outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai', tags: withAiTag(undefined) },
+      outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' },
       edge: outEdge,
     };
     void fetch(`http://127.0.0.1:${ipc.port}/delta`, {
@@ -1475,7 +1475,7 @@ async function runCellCore(
         if (!d.edges.some(e => e.fromNode === cell.id && e.toNode === outId)) d.edges.push(outEdge);
         outLabel = existing.nodeLabel ?? existing.id;
       } else {
-        const outNode: CellNode = { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai', tags: withAiTag(undefined) };
+        const outNode: CellNode = { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' };
         const labeled = assignLabel(outNode, d.nodes);
         d.nodes.push(labeled);
         d.edges.push(outEdge);
@@ -1497,7 +1497,7 @@ async function runCellCore(
     // - deterministic final frame so the result doesn't depend on the (racy) soft-reload winning
     if (ipc) {
       const message = hasOutput
-        ? { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai', tags: withAiTag(undefined) }, edge: outEdge }
+        ? { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' }, edge: outEdge }
         : { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', ...(removedOutputId ? { removedOutputId } : {}) };
       void fetch(`http://127.0.0.1:${ipc.port}/delta`, {
         method: 'POST',
