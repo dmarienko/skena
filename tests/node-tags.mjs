@@ -50,8 +50,11 @@ test('in python, tags are only in the text after a comment #, never in a string'
   assert.deepEqual(codeTags("# it's #fine"), ['fine']);
 });
 
-test('the comment # itself starts no tag, so commented-out code is not tagged', () => {
-  assert.deepEqual(codeTags('#df.head()\n#wip'), []);
+test('in code a #word followed by a space or the line end is a tag, the comment\'s own # included; commented-out code is not', () => {
+  assert.deepEqual(codeTags('#tag1'), ['tag1']);
+  assert.deepEqual(codeTags('x = 1  #tag1'), ['tag1']);
+  assert.deepEqual(codeTags('#todo fix this'), ['todo']);
+  assert.deepEqual(codeTags('#df.head()\n#print(x)\n# see #ref.'), []);
 });
 
 test('code in a language whose comments are not # has no text tags', () => {
@@ -63,7 +66,7 @@ test('textTagsOf reads a text note and a markdown cell as markdown, a code cell 
   assert.deepEqual(textTagsOf({ id: 'a', type: 'text', text: '# H\n#t `#no`' }), ['t']);
   assert.deepEqual(textTagsOf({ id: 'b', type: 'cell', format: 'markdown', content: '#m' }), ['m']);
   assert.deepEqual(textTagsOf({ id: 'c', type: 'cell', format: 'html', content: '<p> #h</p>' }), []);
-  assert.deepEqual(textTagsOf({ id: 'd', type: 'code', code: '#c\nx  # #k' }), ['k']);
+  assert.deepEqual(textTagsOf({ id: 'd', type: 'code', code: '#c\nx  # #k' }), ['c', 'k']);
   assert.deepEqual(textTagsOf({ id: 'e', type: 'link', url: 'https://x #y' }), []);
 });
 

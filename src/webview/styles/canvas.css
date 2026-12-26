@@ -69,12 +69,24 @@ body.vscode-dark, body.vscode-high-contrast {
   pointer-events: none;
 }
 
-/* - a node's tag chips (NodeTagChips.tsx). With no tags only a "+ tag" chip, shown while the node is
-     hovered or selected, or its tag list is open */
-.skena-tag-row--empty { visibility: hidden; }
-.react-flow__node:hover .skena-tag-row--empty,
-.react-flow__node.selected .skena-tag-row--empty,
-.skena-tag-row--open { visibility: visible; }
+/* - a node's tag chips (NodeTagChips.tsx). The add button, a "#" between two corner marks in the
+     looking glass's cyan, shows while the node is hovered or selected, or its tag list is open */
+.skena-tag-add {
+  position: relative; flex: none; width: 18px; height: 18px;
+  display: flex; align-items: center; justify-content: center;
+  font: 700 12px/1 var(--vscode-editor-font-family, monospace); color: #7fe3ff;
+  visibility: hidden;
+}
+.skena-tag-add > span { text-shadow: 0 0 5px rgba(0, 200, 255, 0.8); }
+.skena-tag-add::before, .skena-tag-add::after {
+  content: ''; position: absolute; width: 6px; height: 6px; border: 0 solid #00c8ff;
+}
+.skena-tag-add::before { left: 0; top: 0; border-top-width: 1.5px; border-left-width: 1.5px; }
+.skena-tag-add::after { right: 0; bottom: 0; border-right-width: 1.5px; border-bottom-width: 1.5px; }
+.skena-tag-add:hover { background: rgba(0, 200, 255, 0.12); }
+.react-flow__node:hover .skena-tag-add,
+.react-flow__node.selected .skena-tag-add,
+.skena-tag-row--open .skena-tag-add { visibility: visible; }
 .skena-tag-list-row:hover { background: var(--vscode-list-hoverBackground, rgba(128, 128, 128, 0.15)); }
 :root[data-skena-band] .skena-node.skena-zoom-width { border-color: transparent !important; }
 :root:not([data-skena-band]) .skena-node-border { border-color: transparent !important; }

@@ -1,9 +1,9 @@
 /**
- * NodeTagChips — a node's tags as chips at its bottom-left corner: its stored `tags`, then the #words of
- * its text (shared/nodeTags.ts). At most MAX_CHIPS, then a "+n" chip. A node with no tags shows a
- * "+ tag" chip while it is hovered or selected (canvas.css).
+ * NodeTagChips — a node's tags as chips at its bottom-right corner: its stored `tags`, then the #words of
+ * its text (shared/nodeTags.ts). At most MAX_CHIPS, then a "+n" chip, then the add button, a "#" between
+ * two corner marks, shown while the node is hovered or selected (canvas.css).
  *
- * A click on the chips opens TagList beside them: every tag of the canvas, the node's own ticked. A
+ * A click on the chips or the button opens TagList beside them: every tag of the canvas, the node's own ticked. A
  * change goes to CanvasView as skena:nodeTags, which makes it one undo step and saves it.
  *
  * Like NodeLabelBadge, a sibling of .skena-node inside the React Flow node wrapper, sized in canvas px.
@@ -21,9 +21,9 @@ import { isVsCodeKey } from '../canvas/vscodeKeys';
 
 const MAX_CHIPS = 3;
 const NO_TAGS: readonly string[] = [];
-// - from the inner edge of the drawn border: at zoom 1 the chips start 8.7 px in from the left, clear of the
+// - from the inner edge of the drawn border: at zoom 1 the chips end 8.7 px in from the right, clear of the
 //   corner resize handle, which reaches 7 px in
-const INSET_LEFT = 6;
+const INSET_RIGHT = 6;
 const INSET_BOTTOM = 3;
 const BORDER = baseBorderWidth(1.5);
 
@@ -79,15 +79,17 @@ export function NodeTagChips({ id, node }: { id: string; node: CanvasNode }): JS
       <div
         ref={rowRef}
         data-sk-tag-anchor={id}
-        className={`skena-tag-row ${BAND_CLASS} nodrag nopan${shown.length === 0 ? ' skena-tag-row--empty' : ''}${anchor ? ' skena-tag-row--open' : ''}`}
+        className={`skena-tag-row ${BAND_CLASS} nodrag nopan${anchor ? ' skena-tag-row--open' : ''}`}
         title={shown.length ? shown.join(', ') : 'add a tag'}
         style={{
           ...bandVars,
           position:  'absolute',
-          left:      `calc(${BORDER} + ${INSET_LEFT}px + var(--skena-band-extra))`,
+          right:     `calc(${BORDER} + ${INSET_RIGHT}px + var(--skena-band-extra))`,
           bottom:    `calc(${BORDER} + ${INSET_BOTTOM}px + var(--skena-band-extra))`,
           zIndex:    10,
           display:   'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
           gap:       3,
           maxWidth:  'calc(100% - 64px)',
           cursor:    'pointer',
@@ -98,13 +100,12 @@ export function NodeTagChips({ id, node }: { id: string; node: CanvasNode }): JS
         onDoubleClick={stop}
         onClick={toggle}
       >
-        {shown.length === 0
-          ? <span style={{ ...CHIP, background: TAG_CHIP_MORE.bg, color: TAG_CHIP_MORE.fg, fontWeight: 500 }}>+ tag</span>
-          : chips.map(t => {
-              const c = tagChipColor(t);
-              return <span key={t} style={{ ...CHIP, background: c.bg, color: c.fg }}>{t}</span>;
-            })}
+        {chips.map(t => {
+          const c = tagChipColor(t);
+          return <span key={t} style={{ ...CHIP, background: c.bg, color: c.fg }}>{t}</span>;
+        })}
         {more > 0 && <span style={{ ...CHIP, flexShrink: 0, background: TAG_CHIP_MORE.bg, color: TAG_CHIP_MORE.fg }}>+{more}</span>}
+        <span className="skena-tag-add" title="tags"><span>#</span></span>
       </div>
       {anchor && <TagList anchor={anchor} nodeId={id} stored={stored} textTags={textTags} onClose={close} />}
     </>
@@ -183,7 +184,8 @@ function TagList({ anchor, nodeId, stored, textTags, onClose }: {
     const below = window.innerHeight - anchor.bottom - 8;
     setTop(h <= below || below >= anchor.top - 8 ? anchor.bottom + 4 : Math.max(4, anchor.top - 4 - h));
   }, [anchor, rows.length]);
-  const left = Math.max(4, Math.min(anchor.left, window.innerWidth - LIST_W - 4));
+  // - its right edge under the row's, as the row ends at the node's right
+  const left = Math.max(4, Math.min(anchor.right - LIST_W, window.innerWidth - LIST_W - 4));
 
   const toggle = (t: string): void => {
     setTags(nodeId, stored.includes(t) ? stored.filter(x => x !== t) : [...stored, t]);

@@ -2,11 +2,13 @@
  * A node's tags: the `tags` it stores plus the #words in its text. A #word is `#`, a letter, then
  * letters, digits, `_` or `-`, at the start of the text or after whitespace. A text note and a markdown
  * cell are read as markdown (nothing in a code span or a fenced block counts); a code cell only in its
- * comments, the text after a `#` that is outside a string. No vscode or DOM import.
+ * comments (from a `#` outside a string to the line end), where the word must also be followed by
+ * whitespace or the line end, so commented-out code (`#df.head()`) is no tag. No vscode or DOM import.
  */
 import type { CanvasNode } from './types';
 
 const TAG_RE = /(?<!\S)#(\p{L}[\p{L}\p{M}\p{Nd}_-]*)/gu;
+const CODE_TAG_RE = /(?<!\S)#(\p{L}[\p{L}\p{M}\p{Nd}_-]*)(?=\s|$)/gu;
 
 // - code languages whose line comments start with #; python's triple quotes are its strings too
 const HASH_COMMENT = new Set([
@@ -15,8 +17,8 @@ const HASH_COMMENT = new Set([
 ]);
 const TRIPLE_QUOTED = new Set(['python', 'py']);
 
-function tagsIn(text: string, into: string[] = []): string[] {
-  for (const m of text.matchAll(TAG_RE)) if (!into.includes(m[1])) into.push(m[1]);
+function tagsIn(text: string, into: string[] = [], re: RegExp = TAG_RE): string[] {
+  for (const m of text.matchAll(re)) if (!into.includes(m[1])) into.push(m[1]);
   return into;
 }
 
@@ -87,7 +89,7 @@ export function markdownTags(md: string): string[] {
   return tagsIn(maskCode(md));
 }
 
-// - the text after each comment's #, in a language whose line comments start with #
+// - each comment from its # to the line end, in a language whose line comments start with #
 function commentTexts(code: string, triple: boolean): string[] {
   const out: string[] = [];
   const n = code.length;
@@ -97,7 +99,7 @@ function commentTexts(code: string, triple: boolean): string[] {
     if (c === '#') {
       const nl = code.indexOf('\n', i);
       const end = nl < 0 ? n : nl;
-      out.push(code.slice(i + 1, end));
+      out.push(code.slice(i, end));
       i = end;
       continue;
     }
@@ -124,7 +126,7 @@ export function codeTags(code: string, language = 'python'): string[] {
   const lang = language.toLowerCase();
   if (!HASH_COMMENT.has(lang)) return [];
   const into: string[] = [];
-  for (const text of commentTexts(code, TRIPLE_QUOTED.has(lang))) tagsIn(text, into);
+  for (const text of commentTexts(code, TRIPLE_QUOTED.has(lang))) tagsIn(text, into, CODE_TAG_RE);
   return into;
 }
 
