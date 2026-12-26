@@ -4745,6 +4745,61 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     scheduleSave();
   }, [scheduleSave]);
 
+  // - Alt + left drag pans from anywhere, a node included: a mosaic canvas leaves little empty pane to
+  //   grab. Not in an open editor or a text field, where Alt+click and Alt+drag are theirs (more cursors,
+  //   column selection). The press, the mouse down and the click it makes are kept from the nodes, so
+  //   nothing is selected, dragged or opened; each step moves the camera as a reveal does, one gesture
+  //   from press to release
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el) return;
+    let pan: { id: number; x0: number; y0: number; vx: number; vy: number; zoom: number } | null = null;
+    let eatClick = false;
+    const inField = (t: EventTarget | null): boolean =>
+      t instanceof Element && !!t.closest('textarea, input, [contenteditable="true"], .monaco-editor');
+    const altPress = (e: MouseEvent): boolean => e.altKey && e.button === 0 && !inField(e.target);
+    const onDown = (e: PointerEvent) => {
+      // - a press with no click after it (released off the canvas) must not eat the next one's
+      if (!altPress(e)) { eatClick = false; return; }
+      e.preventDefault();
+      e.stopPropagation();
+      const v = rfRef.current.getViewport();
+      pan = { id: e.pointerId, x0: e.clientX, y0: e.clientY, vx: v.x, vy: v.y, zoom: v.zoom };
+      eatClick = true;
+      el.setPointerCapture(e.pointerId);
+      el.style.cursor = 'grabbing';
+      gestureRef.current?.moveStart();
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!pan || e.pointerId !== pan.id) return;
+      const p = pan;
+      const c = clampCam(p.vx + e.clientX - p.x0, p.vy + e.clientY - p.y0, p.zoom);
+      asReveal(() => rfRef.current.setViewport({ x: c.x, y: c.y, zoom: p.zoom }));
+    };
+    const onUp = (e: PointerEvent) => {
+      if (!pan || e.pointerId !== pan.id) return;
+      pan = null;
+      el.style.cursor = '';
+      gestureRef.current?.moveEnd();
+    };
+    const onMouseDown = (e: MouseEvent) => { if (pan || altPress(e)) { e.preventDefault(); e.stopPropagation(); } };
+    const onClick = (e: MouseEvent) => { if (eatClick) { eatClick = false; e.preventDefault(); e.stopPropagation(); } };
+    el.addEventListener('pointerdown', onDown, true);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointercancel', onUp);
+    el.addEventListener('mousedown', onMouseDown, true);
+    el.addEventListener('click', onClick, true);
+    return () => {
+      el.removeEventListener('pointerdown', onDown, true);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointercancel', onUp);
+      el.removeEventListener('mousedown', onMouseDown, true);
+      el.removeEventListener('click', onClick, true);
+    };
+  }, [clampCam, asReveal]);
+
   // ─── custom wheel zoom (smaller step, cursor-centred) ────────────────────────
 
   useEffect(() => {
