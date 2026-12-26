@@ -8,6 +8,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { NodeProps, Handle, Position, NodeResizer } from '@xyflow/react';
 import { KnowledgeNode } from '../../../shared/types';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
+import { NodeTagChips } from '../../components/NodeTagChips';
 import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
 import { useHighlightedHtml } from '../../lib/codeHighlight';
 import { useHostMarkdownOf } from '../../hooks/useHostMarkdown';
@@ -162,7 +163,8 @@ export function KnowledgeNodeComponent({ data, id, selected }: NodeProps): JSX.E
 
   return (
     <>
-    <NodeLabelBadge label={node.nodeLabel} createdBy={(node as { createdBy?: string }).createdBy} />
+    <NodeLabelBadge label={node.nodeLabel} />
+    <NodeTagChips id={id} node={node} />
     <div
       className={`skena-node skena-node--knowledge ${ZOOM_WIDTH_CLASS}`}
       style={{

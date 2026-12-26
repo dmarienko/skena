@@ -107,6 +107,8 @@ import { LanesContext } from './LanesContext';
 import { KernelsContext } from './KernelsContext';
 import { EdgeRoutesContext } from './EdgeRoutesContext';
 import { MosaicContext } from './MosaicContext';
+import { CanvasTagsContext } from './CanvasTagsContext';
+import { canvasTags } from '../../shared/nodeTags';
 import { merge3, rebaseHistory, uniqueLabels, labelsOf } from '../../shared/canvasMerge';
 import { borderPoint, facingSide, LANE_STEP, routeMetricOf, routeSection, sideOfHandle, type RouteEdge, type RouteNode, type RoutedEdge, type Side } from '../../shared/edgeRouting';
 import { routeOrthogonal } from '../../shared/orthogonalRoute';
@@ -4804,6 +4806,25 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     return () => window.removeEventListener('skena:nodeTextEdit', handler);
   }, [setNodes, scheduleSave, pushHistory]);
 
+  // - a node's stored tags set from its tag list (NodeTagChips): one undo step each. No tags left is
+  //   stored as [], not dropped, so tagAiNodes does not give an agent's node its 'ai' back on the next open
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const { id, tags } = (e as CustomEvent<{ id: string; tags: string[] }>).detail;
+      const original = canvasRef.current.nodes.find(n => n.id === id);
+      if (!original || JSON.stringify(original.tags ?? null) === JSON.stringify(tags)) return;
+      pushHistory();
+      canvasRef.current = {
+        ...canvasRef.current,
+        nodes: canvasRef.current.nodes.map(n => n.id === id ? { ...n, tags } : n),
+      };
+      setNodes(nds => nds.map(n => n.id === id ? { ...n, data: { ...n.data, tags } } : n));
+      scheduleSave();
+    };
+    window.addEventListener('skena:nodeTags', handler);
+    return () => window.removeEventListener('skena:nodeTags', handler);
+  }, [setNodes, scheduleSave, pushHistory]);
+
   // - listen for code edits committed by CodeNodeComponent's Monaco editor
   useEffect(() => {
     const handler = (e: Event) => {
@@ -5609,6 +5630,8 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
   // - the looking glass's pictures of every drawn node, made in the background (nodeSnapshots.ts), from
   //   when React Flow's node layer is there
   const hasNodes = nodes.length > 0;
+  // - canvasRef is a ref, always current: one function for the view's life
+  const tagsOfCanvas = useCallback(() => canvasTags(canvasRef.current.nodes), []);
   useEffect(() => {
     const layer = wrapperRef.current?.querySelector<HTMLElement>('.react-flow__nodes');
     return layer ? watchNodes(layer) : undefined;
@@ -5620,6 +5643,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
     <KernelsContext.Provider value={kernels}>
     <EdgeRoutesContext.Provider value={drawnRoutes}>
     <MosaicContext.Provider value={mosaicOn}>
+    <CanvasTagsContext.Provider value={tagsOfCanvas}>
     <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'row' }}>
     <SectionRail lanes={shownLanes} kernels={railKernels} selectedNodeId={selectedNodeId} selectedBandId={selectedBand} runningIds={runningSections}
       runningCells={runningCells} onJump={handleJumpToRunning}
@@ -5755,6 +5779,7 @@ function CanvasViewInner({ canvas, canvasVersion, canvasPath, refPath, onActiveN
       )}
     </div>
     </div>
+    </CanvasTagsContext.Provider>
     </MosaicContext.Provider>
     </EdgeRoutesContext.Provider>
     </KernelsContext.Provider>

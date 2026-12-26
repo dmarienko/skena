@@ -9,6 +9,7 @@ import { NodeProps, Handle, Position, NodeResizer } from '@xyflow/react';
 import { CellNode } from '../../../shared/types';
 import { capOutputHtml } from '../../../shared/outputCap';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
+import { NodeTagChips } from '../../components/NodeTagChips';
 import { MarkdownRenderer } from '../../renderers/MarkdownRenderer';
 import { PlotlyRenderer, parsePlotlyFigure } from '../../renderers/PlotlyRenderer';
 import { HtmlFrame } from '../../renderers/HtmlFrame';
@@ -152,6 +153,7 @@ export function CellNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
   return (
     <>
     <NodeLabelBadge label={node.nodeLabel} />
+    <NodeTagChips id={id} node={node} />
     <div
       ref={cellRef}
       className={`skena-node skena-node--cell ${ZOOM_WIDTH_CLASS}${hasFigure ? ' skena-cell--figure' : ''}`}

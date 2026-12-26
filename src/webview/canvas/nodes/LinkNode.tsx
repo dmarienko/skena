@@ -7,6 +7,7 @@ import React from 'react';
 import { NodeProps, Handle, Position, NodeResizer } from '@xyflow/react';
 import { LinkNode } from '../../../shared/types';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
+import { NodeTagChips } from '../../components/NodeTagChips';
 import { HANDLE_STYLE, ZOOM_WIDTH_CLASS, bandInsetPadding, baseBorderWidth, useZoomVars } from './nodeShared';
 import { NodeBorder } from './NodeBorder';
 import { nodeBorderColor } from '../palette';
@@ -41,7 +42,8 @@ export function LinkNodeComponent({ data, id, selected }: NodeProps): JSX.Elemen
 
   return (
     <>
-    <NodeLabelBadge label={node.nodeLabel} createdBy={(node as any).createdBy} />
+    <NodeLabelBadge label={node.nodeLabel} />
+    <NodeTagChips id={id} node={node} />
     <div
       className={`skena-node ${ZOOM_WIDTH_CLASS}`}
       style={{

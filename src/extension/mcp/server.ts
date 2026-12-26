@@ -37,6 +37,7 @@ import { readSettingsSync, workspaceDirAbove } from '../settingsFiles';
 import { parseNodeRef, isSectionLabel } from '../../shared/nodeRef';
 import { youtubeId, YOUTUBE_NODE } from '../../shared/youtube';
 import { ownedOutputId } from '../../shared/outputLink';
+import { withAiTag } from '../../shared/nodeTags';
 import { merge3 } from '../../shared/canvasMerge';
 import { withCanvasLock, lockWasLost } from '../canvasLock';
 import { writeCanvasJson, createCanvasJson, CanvasExists } from '../canvas-io';
@@ -845,7 +846,7 @@ async function canvasAddNode(args: Record<string, unknown>): Promise<string> {
     createdBy: 'ai' as const,
     ...(handSized ? { handSized: true } : {}),
     ...(args.color ? { color: args.color as CanvasNodeBase['color'] } : {}),
-    ...(args.tags  ? { tags:  args.tags  as string[] } : {}),
+    tags:      withAiTag(args.tags as string[] | undefined),
   };
 
   let newNode: CanvasNode;
@@ -1047,6 +1048,7 @@ async function canvasAddKnowledge(args: Record<string, unknown>): Promise<string
     text:      (args.text  as string | undefined) ?? '',
     fetchedAt: new Date().toISOString(),
     createdBy: 'ai',
+    tags:      withAiTag(undefined),
   } as CanvasNode;
 
   const labeled = assignLabel(node, d.nodes);
@@ -1303,7 +1305,7 @@ async function canvasPinOutput(args: Record<string, unknown>): Promise<string> {
     format,
     content,
     createdBy: 'ai',
-    ...(args.tags ? { tags: args.tags as string[] } : {}),
+    tags:      withAiTag(args.tags as string[] | undefined),
   } as CanvasNode;
 
   const labeled = assignLabel(cell, d.nodes);
@@ -1405,7 +1407,7 @@ async function runCellCore(
     const message = {
       type: 'runOutput', codeNodeId: cell.id, lastStatus: 'running',
       kernelNodeId: kernel.id, kernelId, source: 'mcp',
-      outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' },
+      outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai', tags: withAiTag(undefined) },
       edge: outEdge,
     };
     void fetch(`http://127.0.0.1:${ipc.port}/delta`, {
@@ -1473,7 +1475,7 @@ async function runCellCore(
         if (!d.edges.some(e => e.fromNode === cell.id && e.toNode === outId)) d.edges.push(outEdge);
         outLabel = existing.nodeLabel ?? existing.id;
       } else {
-        const outNode: CellNode = { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' };
+        const outNode: CellNode = { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai', tags: withAiTag(undefined) };
         const labeled = assignLabel(outNode, d.nodes);
         d.nodes.push(labeled);
         d.edges.push(outEdge);
@@ -1495,7 +1497,7 @@ async function runCellCore(
     // - deterministic final frame so the result doesn't depend on the (racy) soft-reload winning
     if (ipc) {
       const message = hasOutput
-        ? { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai' }, edge: outEdge }
+        ? { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', outputNode: { id: outId, type: 'cell', format, content, ...outGeom, createdBy: 'ai', tags: withAiTag(undefined) }, edge: outEdge }
         : { type: 'runOutput', codeNodeId: cell.id, lastStatus: cell.lastStatus, ...ended, kernelNodeId: kernel.id, kernelId, source: 'mcp', ...(removedOutputId ? { removedOutputId } : {}) };
       void fetch(`http://127.0.0.1:${ipc.port}/delta`, {
         method: 'POST',
@@ -2059,7 +2061,7 @@ const TOOLS = [
         canvas:     { type: 'string', description: 'portal: path of the target canvas relative to this canvas\'s folder, stored as given. noderef: the target .canvas — absolute (stored relative to the workspace folder, as Copy node reference writes it) or relative to the workspace folder — or the whole reference path.canvas#N3' },
         label:      { type: 'string', description: 'noderef: the target node\'s label (N3, E10) or a section\'s label (S3)' },
         title:      { type: 'string', description: 'noderef: optional text shown under the reference' },
-        tags:       { type: 'array',  items: { type: 'string' }, description: 'Optional tags for search/organisation' },
+        tags:       { type: 'array',  items: { type: 'string' }, description: 'Optional tags for search/organisation, shown as chips on the node; the tag ai is always added' },
         color:      { type: 'string', description: 'Node accent color: 1=red, 2=orange, 3=yellow, 4=green, 5=cyan, 6=purple' },
         x:          { type: 'number', description: 'X position (auto-placed if omitted; ignored with after/forkOf)' },
         y:          { type: 'number', description: 'Y position (auto-placed if omitted; ignored with after/forkOf)' },
@@ -2225,7 +2227,7 @@ const TOOLS = [
         format:     { type: 'string', description: 'Content format: html (default), markdown, image' },
         sourceRef:  { type: 'string', description: 'Optional: label/ID of the node this output came from (notebook, analysis). Creates an edge.' },
         edgeLabel:  { type: 'string', description: 'Label for the connecting edge (defaults to current timestamp yy-mm-dd hh:mm)' },
-        tags:       { type: 'array', items: { type: 'string' }, description: 'Optional tags' },
+        tags:       { type: 'array', items: { type: 'string' }, description: 'Optional tags, shown as chips on the node; the tag ai is always added' },
       },
       required: ['canvasPath', 'content'],
     },

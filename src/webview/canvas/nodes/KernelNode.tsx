@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import { NodeProps, Handle, Position } from '@xyflow/react';
 import { KernelNode } from '../../../shared/types';
 import type { CanvasNode, CanvasEdge, MsgAddNodeResult } from '../../../shared/types';
-import { NodeLabelBadge } from '../../components/NodeLabelBadge';
+import { NodeTagChips } from '../../components/NodeTagChips';
 import { HANDLE_STYLE } from './nodeShared';
 import { kernelColor } from '../palette';
 import { useKernelState, LED_COLOR } from '../../hooks/useKernelState';
@@ -67,9 +67,8 @@ function KernelNodeInner({ id, data }: NodeProps): JSX.Element {
 
   return (
     <>
-      {/* - kernel label lives INSIDE the circle (below), not as the generic corner badge;
-         - keep NodeLabelBadge only for the createdBy pill (label omitted) */}
-      <NodeLabelBadge label={undefined} createdBy={(node as { createdBy?: string }).createdBy} />
+      {/* - kernel label lives INSIDE the circle (below), not as the generic corner badge */}
+      <NodeTagChips id={id} node={node} />
       <div
         onContextMenu={onContextMenu}
         style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', height: '100%', justifyContent: 'center', gap: 8 }}

@@ -7,6 +7,7 @@ import React from 'react';
 import { NodeProps, Handle, Position, NodeResizer } from '@xyflow/react';
 import { PortalNode } from '../../../shared/types';
 import { NodeLabelBadge } from '../../components/NodeLabelBadge';
+import { NodeTagChips } from '../../components/NodeTagChips';
 import { ZOOM_WIDTH_CLASS, useZoomVars, zoomInvariantWidth } from './nodeShared';
 import { nodeBorderColor } from '../palette';
 
@@ -29,7 +30,8 @@ export function PortalNodeComponent({ data, id, selected }: NodeProps): JSX.Elem
   const open = () => vscodePostMessage({ type: 'openFile', uri: node.canvas });
   return (
     <>
-    <NodeLabelBadge label={node.nodeLabel} createdBy={(node as any).createdBy} />
+    <NodeLabelBadge label={node.nodeLabel} />
+    <NodeTagChips id={id} node={node} />
     <div
       className={ZOOM_WIDTH_CLASS}
       style={{
